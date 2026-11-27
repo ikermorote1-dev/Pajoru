@@ -47,17 +47,15 @@ class Settings(BaseSettings):
     hyperliquid_api_url: str = "https://api.hyperliquid.xyz"
     provider_timeout_s: float = 30.0
 
-    # AI layer
+    # AI layer (ADR-006): the offline provider needs no network and is always the last fallback
     llm_providers: list[str] = Field(
         default_factory=lambda: ["offline"],
-        description="Fallback chain, e.g. ['anthropic', 'offline']. 'offline' needs no network.",
+        description="Fallback chain, e.g. ['anthropic', 'offline'].",
     )
     anthropic_api_key: SecretStr | None = None
-    anthropic_model: str = "claude-sonnet-5-5"
-    openai_api_key: SecretStr | None = None
-    openai_base_url: str = "https://api.openai.com/v1"
-    openai_model: str | None = None
-    llm_timeout_s: float = 60.0
+    anthropic_model: str = "claude-opus-5-5"
+    llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
+    llm_timeout_s: float = 120.0
     llm_monthly_budget_usd: float = 25.0
 
     # resource caps (abuse protection, R16)

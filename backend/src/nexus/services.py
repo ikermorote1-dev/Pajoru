@@ -100,7 +100,7 @@ def register_all_handlers() -> None:
         "nexus.risk.jobs",
         "nexus.butterfly.jobs",
         "nexus.quant.jobs",
-        "nexus.investigator.jobs",
+        "nexus.investigator.service",
         "nexus.network.jobs",
     ):
         try:
