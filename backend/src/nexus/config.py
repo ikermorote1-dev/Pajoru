@@ -31,6 +31,7 @@ class Settings(BaseSettings):
         description="Allow anonymous read-only access to market analytics (public demo deployments).",
     )
     cors_origins: list[str] = Field(default_factory=list)
+    allow_registration: bool = False
 
     # rate limiting
     rate_limit_capacity: int = 120

@@ -80,10 +80,12 @@ ignore = [
   "PLC0415",  # local imports break import cycles and keep optional dependencies lazy
   "PLR0917",
   "SIM108",
+  "B008",  # FastAPI dependency/File/Form defaults are idiomatic
 ]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "PLR", "B017", "N802"]
+"**/methods.py" = ["E501"]  # long methodology strings are documentation
 
 [tool.mypy]
 python_version = "3.12"

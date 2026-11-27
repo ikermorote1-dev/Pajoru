@@ -103,8 +103,11 @@ def _upsert(s: Session, table: Any, rows: list[dict[str, Any]], update_cols: Ite
         return
     dialect = s.get_bind().dialect.name
     insert = pg_insert if dialect == "postgresql" else sqlite_insert
-    for i in range(0, len(rows), CHUNK):
-        chunk = rows[i : i + CHUNK]
+    # Stay below the bound-parameter limits (SQLite 32 766, PostgreSQL 65 535).
+    max_params = 60_000 if dialect == "postgresql" else 30_000
+    step = max(1, min(CHUNK, max_params // max(len(rows[0]), 1)))
+    for i in range(0, len(rows), step):
+        chunk = rows[i : i + step]
         stmt = insert(table).values(chunk)
         stmt = stmt.on_conflict_do_update(
             index_elements=["series_id", "ts"],

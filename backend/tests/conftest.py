@@ -19,16 +19,17 @@ REDIS_URL = os.environ.get("NEXUS_TEST_REDIS_URL")
 
 
 def make_settings(tmp_path: Path, database_url: str | None = None, **overrides: object) -> Settings:
-    return Settings(
-        env="test",
-        database_url=database_url or f"sqlite:///{tmp_path}/nexus-test.db",
-        object_store_path=tmp_path / "objects",
-        embedded_worker=False,
-        log_json=False,
-        rate_limit_capacity=1000,
-        rate_limit_refill_per_s=1000.0,
-        **overrides,  # type: ignore[arg-type]
-    )
+    values: dict[str, object] = {
+        "env": "test",
+        "database_url": database_url or f"sqlite:///{tmp_path}/nexus-test.db",
+        "object_store_path": tmp_path / "objects",
+        "embedded_worker": False,
+        "log_json": False,
+        "rate_limit_capacity": 1000,
+        "rate_limit_refill_per_s": 1000.0,
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
 
 
 @pytest.fixture
