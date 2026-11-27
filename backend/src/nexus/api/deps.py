@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import hmac
 from collections.abc import Callable, Iterator
-from typing import Annotated
+from typing import Annotated, cast
 
 from fastapi import Depends, Request
 from sqlalchemy.orm import Session
+from starlette.requests import HTTPConnection
 
 from nexus.control.users import ANONYMOUS, Principal, principal_from_api_key, principal_from_session
 from nexus.core.errors import AuthenticationRequired, PermissionDenied, RateLimited
@@ -20,8 +21,8 @@ CSRF_HEADER = "x-csrf-token"
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 
 
-def get_services(request: Request) -> Services:
-    services: Services = request.app.state.services
+def get_services(conn: HTTPConnection) -> Services:
+    services: Services = conn.app.state.services
     return services
 
 
@@ -81,7 +82,10 @@ def _cost(request: Request) -> float:
     return 1.0
 
 
-def rate_limit(request: Request, services: Annotated[Services, Depends(get_services)]) -> None:
+def rate_limit(conn: HTTPConnection, services: Annotated[Services, Depends(get_services)]) -> None:
+    if conn.scope.get("type") != "http":
+        return  # WebSockets authenticate on connect and are long-lived; they are not token-bucket limited
+    request = cast(Request, conn)
     limiter = services.limiter
     if limiter is None:
         return
@@ -94,9 +98,7 @@ def rate_limit(request: Request, services: Annotated[Services, Depends(get_servi
     request.state.rate_limit = decision
     if not decision.allowed:
         raise RateLimited(
-            "rate limit exceeded",
-            retry_after_s=decision.retry_after_s,
-            details={"capacity": decision.capacity},
+            "rate limit exceeded", retry_after_s=decision.retry_after_s, details={"capacity": decision.capacity}
         )
 
 

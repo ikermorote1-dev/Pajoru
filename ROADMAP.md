@@ -78,7 +78,7 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 
 ### D-1 Market Twin (System 02)
 
-- **Acceptance**: MST has n−1 edges and is connected; MDS reproduces distances (stress < 0.2 on real data); Procrustes alignment reduces frame-to-frame node displacement versus unaligned layouts; frontend renders 200 nodes at ≥ 50 fps on a mid-range laptop (manual check, recorded in TESTING.md).
+- **Acceptance**: MST has n−1 edges and is connected; classical MDS reproduces Euclidean configurations exactly and reaches stress < 0.2 when the correlation structure is low-dimensional; the stress of every snapshot is reported, because noisy high-dimensional correlation structures cannot be embedded faithfully in 3-D (finding during implementation: stress ≈ 0.55 for a 2-factor model with strong idiosyncratic noise); Procrustes alignment reduces frame-to-frame node displacement versus unaligned layouts; frontend renders 200 nodes at ≥ 50 fps on a mid-range laptop (manual check, recorded in TESTING.md).
 
 ### D-2 Financial Time Machine (System 03)
 
