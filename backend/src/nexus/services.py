@@ -98,10 +98,10 @@ def register_all_handlers() -> None:
     for module in (
         "nexus.data.jobs",
         "nexus.risk.jobs",
-        "nexus.butterfly.jobs",
+        "nexus.butterfly.service",
         "nexus.quant.jobs",
         "nexus.investigator.service",
-        "nexus.network.jobs",
+        "nexus.network.service",
     ):
         try:
             importlib.import_module(module)

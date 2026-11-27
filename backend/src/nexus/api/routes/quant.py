@@ -106,10 +106,10 @@ def rerun(exp_id: str, principal: ResearchPrincipal, s: SessionDep) -> dict[str,
     out = execute(exp.kind, s, dict(exp.params))
     old_data = {d.get("sha256") for d in (exp.manifest or {}).get("data", [])}
     new_data = {d.get("sha256") for d in out["manifest"]["data"]}
-    if out["result_hash"] == exp.result_hash:
+    if old_data != new_data:
+        status = "data_drift"  # different input data is never a reproduction
+    elif out["result_hash"] == exp.result_hash:
         status = "reproduced"
-    elif old_data != new_data:
-        status = "data_drift"
     else:
         status = "mismatch"
     return {

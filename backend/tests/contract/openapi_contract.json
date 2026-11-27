@@ -1,0 +1,600 @@
+{
+ "openapi": "3.1.0",
+ "operations": {
+  "DELETE /api/v1/auth/keys/{key_id}": {
+   "required_body": [],
+   "required_params": [
+    "key_id"
+   ]
+  },
+  "DELETE /api/v1/memory/items/{item_id}": {
+   "required_body": [],
+   "required_params": [
+    "item_id"
+   ]
+  },
+  "GET /api/v1/auth/keys": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/auth/me": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/auth/roles": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/butterfly/models": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/butterfly/simulations/{exp_id}/report.md": {
+   "required_body": [],
+   "required_params": [
+    "exp_id"
+   ]
+  },
+  "GET /api/v1/control/audit": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/data-sources": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/errors": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/jobs": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/models": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/status": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/usage": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/control/users": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/data/providers": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/data/synthetic/ground-truth/{symbol}": {
+   "required_body": [],
+   "required_params": [
+    "symbol"
+   ]
+  },
+  "GET /api/v1/dna/lead-lag": {
+   "required_body": [],
+   "required_params": [
+    "a",
+    "b"
+   ]
+  },
+  "GET /api/v1/dna/rolling-correlation": {
+   "required_body": [],
+   "required_params": [
+    "a",
+    "b"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/analogs": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/anomalies": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/fingerprint": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/garch": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/regimes": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/seasonality": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/dna/{series_id}/volatility": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/events": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/events/{event_id}": {
+   "required_body": [],
+   "required_params": [
+    "event_id"
+   ]
+  },
+  "GET /api/v1/health": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/investigations": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/investigations/agents": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/investigations/llm-usage": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/investigations/{inv_id}": {
+   "required_body": [],
+   "required_params": [
+    "inv_id"
+   ]
+  },
+  "GET /api/v1/jobs": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/jobs/{job_id}": {
+   "required_body": [],
+   "required_params": [
+    "job_id"
+   ]
+  },
+  "GET /api/v1/memory/hypotheses": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/memory/hypotheses/{hypothesis_id}": {
+   "required_body": [],
+   "required_params": [
+    "hypothesis_id"
+   ]
+  },
+  "GET /api/v1/memory/items": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/memory/items/{item_id}": {
+   "required_body": [],
+   "required_params": [
+    "item_id"
+   ]
+  },
+  "GET /api/v1/memory/search": {
+   "required_body": [],
+   "required_params": [
+    "q"
+   ]
+  },
+  "GET /api/v1/methods": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/network/leaderboard": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/network/publications": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/network/publications/{pub_id}": {
+   "required_body": [],
+   "required_params": [
+    "pub_id"
+   ]
+  },
+  "GET /api/v1/network/publications/{pub_id}/versions": {
+   "required_body": [],
+   "required_params": [
+    "pub_id"
+   ]
+  },
+  "GET /api/v1/quant/experiments": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/quant/experiments/{exp_id}": {
+   "required_body": [],
+   "required_params": [
+    "exp_id"
+   ]
+  },
+  "GET /api/v1/quant/experiments/{exp_id}/lineage": {
+   "required_body": [],
+   "required_params": [
+    "exp_id"
+   ]
+  },
+  "GET /api/v1/quant/notebooks/analyses": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/quant/signals": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/quant/signals/{name}/leakage-audit": {
+   "required_body": [],
+   "required_params": [
+    "name",
+    "series_id"
+   ]
+  },
+  "GET /api/v1/risk/accounts": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/risk/accounts/{account_id}/report": {
+   "required_body": [],
+   "required_params": [
+    "account_id"
+   ]
+  },
+  "GET /api/v1/risk/profiles": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/risk/series/{series_id}/tail": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/series": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/series/{series_id}": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/series/{series_id}/bars": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/series/{series_id}/funding": {
+   "required_body": [],
+   "required_params": [
+    "series_id"
+   ]
+  },
+  "GET /api/v1/timemachine/sessions": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/timemachine/sessions/{session_id}": {
+   "required_body": [],
+   "required_params": [
+    "session_id"
+   ]
+  },
+  "GET /api/v1/timemachine/sessions/{session_id}/frame": {
+   "required_body": [],
+   "required_params": [
+    "session_id"
+   ]
+  },
+  "GET /api/v1/version": {
+   "required_body": [],
+   "required_params": []
+  },
+  "PATCH /api/v1/control/users/{user_id}": {
+   "required_body": [],
+   "required_params": [
+    "user_id"
+   ]
+  },
+  "PATCH /api/v1/memory/items/{item_id}": {
+   "required_body": [],
+   "required_params": [
+    "item_id"
+   ]
+  },
+  "POST /api/v1/auth/keys": {
+   "required_body": [
+    "name"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/auth/login": {
+   "required_body": [
+    "email",
+    "password"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/auth/logout": {
+   "required_body": [],
+   "required_params": []
+  },
+  "POST /api/v1/auth/register": {
+   "required_body": [
+    "email",
+    "password"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/butterfly/compare": {
+   "required_body": [
+    "scenarios"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/butterfly/scenario": {
+   "required_body": [
+    "series_id"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/butterfly/sensitivity": {
+   "required_body": [
+    "base"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/butterfly/simulations": {
+   "required_body": [
+    "series_id"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/control/errors/{fingerprint}/resolve": {
+   "required_body": [],
+   "required_params": [
+    "fingerprint"
+   ]
+  },
+  "POST /api/v1/control/jobs/{job_id}/retry": {
+   "required_body": [],
+   "required_params": [
+    "job_id"
+   ]
+  },
+  "POST /api/v1/data/ingest": {
+   "required_body": [
+    "end",
+    "provider",
+    "start",
+    "symbol"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/data/upload": {
+   "required_body": [
+    "file",
+    "symbol"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/dna/correlation": {
+   "required_body": [
+    "series_ids"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/events": {
+   "required_body": [
+    "category",
+    "occurs_at",
+    "source_name",
+    "title"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/events/detect": {
+   "required_body": [
+    "series_id"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/events/study": {
+   "required_body": [
+    "series_ids"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/investigations": {
+   "required_body": [
+    "question"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/jobs/{job_id}/cancel": {
+   "required_body": [],
+   "required_params": [
+    "job_id"
+   ]
+  },
+  "POST /api/v1/memory/hypotheses": {
+   "required_body": [
+    "statement",
+    "title"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/memory/hypotheses/{hypothesis_id}/versions": {
+   "required_body": [
+    "status"
+   ],
+   "required_params": [
+    "hypothesis_id"
+   ]
+  },
+  "POST /api/v1/memory/items": {
+   "required_body": [
+    "title"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/network/publications": {
+   "required_body": [
+    "abstract",
+    "experiment_id",
+    "title"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/network/publications/{pub_id}/fork": {
+   "required_body": [],
+   "required_params": [
+    "pub_id"
+   ]
+  },
+  "POST /api/v1/network/publications/{pub_id}/reviews": {
+   "required_body": [
+    "checklist"
+   ],
+   "required_params": [
+    "pub_id"
+   ]
+  },
+  "POST /api/v1/network/publications/{pub_id}/verify": {
+   "required_body": [],
+   "required_params": [
+    "pub_id"
+   ]
+  },
+  "POST /api/v1/quant/experiments": {
+   "required_body": [
+    "spec"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/quant/experiments/{exp_id}/rerun": {
+   "required_body": [],
+   "required_params": [
+    "exp_id"
+   ]
+  },
+  "POST /api/v1/quant/hash": {
+   "required_body": [
+    "result"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/quant/notebooks": {
+   "required_body": [
+    "spec"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/accounts": {
+   "required_body": [
+    "kind",
+    "name",
+    "starting_balance"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/accounts/{account_id}/statement": {
+   "required_body": [
+    "file"
+   ],
+   "required_params": [
+    "account_id"
+   ]
+  },
+  "POST /api/v1/risk/accounts/{account_id}/sync": {
+   "required_body": [],
+   "required_params": [
+    "account_id"
+   ]
+  },
+  "POST /api/v1/risk/analyze-equity": {
+   "required_body": [
+    "equity"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/position-size": {
+   "required_body": [
+    "equity",
+    "price",
+    "risk_fraction",
+    "stop_distance_pct"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/profiles": {
+   "required_body": [
+    "name",
+    "params"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/prop-challenge": {
+   "required_body": [],
+   "required_params": []
+  },
+  "POST /api/v1/timemachine/compare": {
+   "required_body": [
+    "periods",
+    "series_id"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/timemachine/sessions": {
+   "required_body": [
+    "end",
+    "series_ids",
+    "start"
+   ],
+   "required_params": []
+  },
+  "POST /api/v1/timemachine/sessions/{session_id}/notes": {
+   "required_body": [
+    "cursor",
+    "text"
+   ],
+   "required_params": [
+    "session_id"
+   ]
+  },
+  "POST /api/v1/twin/network": {
+   "required_body": [
+    "series_ids"
+   ],
+   "required_params": []
+  }
+ }
+}

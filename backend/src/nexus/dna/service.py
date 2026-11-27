@@ -137,6 +137,20 @@ def garch(s: Session, series_id: int, start: int | None, end: int | None) -> Res
         }
 
     value = _cached(ANALYTICS_CACHE, "dna.garch", w, {}, compute)
+    from nexus.control.service import record_model_health
+
+    record_model_health(
+        s,
+        f"{methods.GARCH.id}:{w.series.key}",
+        methods.GARCH.id,
+        "ok" if value["converged"] and value["persistence"] < 0.999 else "degraded",
+        {
+            "persistence": value["persistence"],
+            "converged": value["converged"],
+            "n": value["n"],
+            "snapshot": w.snapshot.sha256,
+        },
+    )
     warnings = w.warnings()
     if not value["converged"]:
         warnings.append("GARCH optimiser did not converge; treat estimates as unreliable")
@@ -219,6 +233,20 @@ def regimes(
         return out
 
     value = _cached(ANALYTICS_CACHE, "dna.hmm", w, {"k": n_states, "seed": seed}, compute)
+    from nexus.control.service import record_model_health
+
+    record_model_health(
+        s,
+        f"{methods.REGIMES.id}:{w.series.key}:{n_states}",
+        methods.REGIMES.id,
+        "ok" if value["converged"] else "degraded",
+        {
+            "iterations": value["iterations"],
+            "bic": value["bic"],
+            "converged": value["converged"],
+            "snapshot": w.snapshot.sha256,
+        },
+    )
     warnings = w.warnings()
     if not value["converged"]:
         warnings.append("EM reached the iteration limit before converging")
