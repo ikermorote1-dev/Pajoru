@@ -53,6 +53,9 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
       <p className="mt-auto px-2 text-[10px] leading-relaxed text-ink-3">
         Research platform. Simulations are not forecasts. Nothing here is investment advice.
       </p>
+      <p className="mt-2 px-2 text-[10px] leading-relaxed text-ink-3">
+        Price charts: <a href="https://www.tradingview.com/" target="_blank" rel="noopener noreferrer" className="underline decoration-line-strong hover:text-ink-2">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc.
+      </p>
     </nav>
   );
 }

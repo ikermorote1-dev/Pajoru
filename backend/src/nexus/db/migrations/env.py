@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
+from sqlalchemy import engine_from_config, pool, text
 
 from nexus.db.models import Base
 
 config = context.config
+# Several processes (API, worker, seed) may migrate an empty database at the same time. On PostgreSQL a
+# transaction-scoped advisory lock serialises them: the later ones wait, then find the schema at head.
+MIGRATION_LOCK_ID = 0x4E585553  # "NXUS"
 target_metadata = Base.metadata
 
 
@@ -35,6 +38,8 @@ def run_migrations_online() -> None:
             compare_type=True,
         )
         with context.begin_transaction():
+            if connection.dialect.name == "postgresql":
+                connection.execute(text("SELECT pg_advisory_xact_lock(:id)"), {"id": MIGRATION_LOCK_ID})
             context.run_migrations()
 
 

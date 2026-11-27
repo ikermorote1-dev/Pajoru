@@ -181,3 +181,10 @@ class TestProductionSettings:
         with pytest.raises(ValidationError):
             Settings(env="production", secret_key=strong, cookie_secure=False)
         assert Settings(env="production", secret_key=strong, cookie_secure=True).env == "production"
+
+
+def test_demo_real_end_defaults_to_last_complete_month() -> None:
+    from nexus.cli import last_complete_month_end_ms
+
+    assert iso(last_complete_month_end_ms(to_ms("2026-11-27T23:38:00Z"))) == "2026-10-31T23:00:00Z"
+    assert iso(last_complete_month_end_ms(to_ms("2027-01-01T00:00:00Z"))) == "2026-12-31T23:00:00Z"

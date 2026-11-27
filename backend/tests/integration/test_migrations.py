@@ -37,3 +37,26 @@ def test_sqlite_roundtrip(tmp_path: Path) -> None:
 @pytest.mark.postgres
 def test_postgres_roundtrip(postgres_url: str) -> None:
     _roundtrip(postgres_url)
+
+
+@pytest.mark.postgres
+def test_concurrent_upgrades_on_an_empty_database(postgres_url: str) -> None:
+    """API and worker containers start together and both migrate; neither may fail.
+
+    Separate processes, as in deployment (Alembic's environment context is process-global).
+    """
+    import subprocess
+    import sys
+
+    code = "import sys; from nexus.db.migrate import upgrade; upgrade(sys.argv[1])"
+    procs = [
+        subprocess.Popen([sys.executable, "-c", code, postgres_url], stderr=subprocess.PIPE, text=True)
+        for _ in range(3)
+    ]
+    results = [(p.wait(timeout=120), p.stderr.read() if p.stderr else "") for p in procs]
+    assert all(rc == 0 for rc, _ in results), [err[-600:] for rc, err in results if rc != 0]
+    engine = create_engine(normalise_url(postgres_url))
+    try:
+        assert "series" in inspect(engine).get_table_names()
+    finally:
+        engine.dispose()

@@ -14,7 +14,7 @@ from typing import Any
 
 from nexus.config import Settings, get_settings
 from nexus.core.logging import configure_logging
-from nexus.core.timeutil import iso, to_ms
+from nexus.core.timeutil import iso, now_ms, to_ms
 
 log = logging.getLogger("nexus.cli")
 
@@ -125,7 +125,8 @@ def cmd_demo(args: argparse.Namespace) -> int:
             print(f"synthetic {asset.symbol}: ingested {iso(SYNTH_START)} → {iso(SYNTH_END)}")
         if args.real:
             binance = build_provider("binance_um", services)
-            start, end = to_ms(args.real_start), to_ms(args.real_end)
+            start = to_ms(args.real_start)
+            end = to_ms(args.real_end) if args.real_end else last_complete_month_end_ms()
             for symbol in args.symbols or DEMO_REAL:
                 try:
                     res = ingest(services, binance, symbol, "1h", start, end)
@@ -200,7 +201,9 @@ def build_parser() -> argparse.ArgumentParser:
     d = sub.add_parser("demo", help="seed a demo workspace")
     d.add_argument("--real", action="store_true", help="also download real Binance USD-M data (SHA-256 verified)")
     d.add_argument("--real-start", default="2022-01-01")
-    d.add_argument("--real-end", default="2026-10-31T23:00:00Z")
+    d.add_argument(
+        "--real-end", default=None, help="default: last hour of the last complete UTC month (latest monthly archive)"
+    )
     d.add_argument("--symbols", nargs="*")
     d.set_defaults(fn=cmd_demo)
 
@@ -209,6 +212,15 @@ def build_parser() -> argparse.ArgumentParser:
     u.add_argument("--role", default="researcher", choices=["viewer", "researcher", "admin"])
     u.set_defaults(fn=cmd_users)
     return p
+
+
+def last_complete_month_end_ms(now: int | None = None) -> int:
+    """Last hourly bar of the previous UTC month: Binance publishes monthly archives after the month ends."""
+    from datetime import UTC, datetime
+
+    t = datetime.fromtimestamp((now if now is not None else now_ms()) / 1000, tz=UTC)
+    first_of_month = datetime(t.year, t.month, 1, tzinfo=UTC)
+    return int(first_of_month.timestamp() * 1000) - 3_600_000
 
 
 def main(argv: list[str] | None = None) -> int:

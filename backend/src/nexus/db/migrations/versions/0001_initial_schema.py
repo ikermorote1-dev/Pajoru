@@ -665,9 +665,11 @@ def _create_hypertables() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS timescaledb")
     week_ms = 7 * 24 * 3600 * 1000
     for table in ("bars", "funding_rates"):
+        # No default (ts DESC) index: every query filters by series_id, which the (series_id, ts) primary key
+        # serves, and the schema stays identical to the ORM models on every backend.
         op.execute(
             f"SELECT create_hypertable('{table}', 'ts', chunk_time_interval => {week_ms * 4}, "
-            "if_not_exists => TRUE, migrate_data => TRUE)"
+            "if_not_exists => TRUE, migrate_data => TRUE, create_default_indexes => FALSE)"
         )
 
 
