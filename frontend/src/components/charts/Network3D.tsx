@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import { SERIES } from "./index";
+import { type Mat3, principalRotation, rotate } from "./orient";
 
 export interface TwinNode { id: number; label: string; x: number; y: number; z: number; cluster: number; vol: number; return: number; degree: number; centrality: number }
 export interface TwinEdge { source: number; target: number; rho: number; mst: boolean }
@@ -24,6 +25,8 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
     raf: number; t0: number;
   } | null>(null);
   const [hover, setHover] = useState<{ node: TwinNode; x: number; y: number } | null>(null);
+  // Viewpoint: one rotation per node set, reused across timeline frames so the animation stays coherent.
+  const orientation = useRef<{ ids: string; r: Mat3 } | null>(null);
 
   // one-time scene setup
   useEffect(() => {
@@ -113,12 +116,17 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
   useEffect(() => {
     const st = state.current;
     if (!st) return;
-    // Centre on the centroid and scale uniformly (the API layout is SMACOF-refined, so no distortion is needed).
+    // Centre, rotate the principal axes into the screen plane (rigid: distances unchanged) and scale
+    // uniformly. The API layout is already SMACOF-refined, so no distortion is applied.
     const m = nodes.length || 1;
     const [cx, cy, cz] = (["x", "y", "z"] as const).map((k) => nodes.reduce((a, n) => a + n[k], 0) / m);
-    const rmax = Math.max(1e-9, ...nodes.map((n) => Math.hypot(n.x - cx, n.y - cy, n.z - cz)));
+    const centred = nodes.map((n) => [n.x - cx, n.y - cy, n.z - cz] as [number, number, number]);
+    const ids = nodes.map((n) => n.id).join();
+    if (orientation.current?.ids !== ids) orientation.current = { ids, r: principalRotation(centred) };
+    const rotated = centred.map((p) => rotate(orientation.current!.r, p));
+    const rmax = Math.max(1e-9, ...rotated.map((p) => Math.hypot(p[0], p[1], p[2])));
     const k = 1.1 / rmax;
-    const target = nodes.map((n) => new THREE.Vector3((n.x - cx) * k, (n.y - cy) * k, (n.z - cz) * k));
+    const target = rotated.map((p) => new THREE.Vector3(p[0] * k, p[1] * k, p[2] * k));
     const sameSet = st.mesh && (st.mesh.userData.ids as number[]).join() === nodes.map((n) => n.id).join();
     if (!sameSet) {
       if (st.mesh) { st.scene.remove(st.mesh); st.mesh.geometry.dispose(); }

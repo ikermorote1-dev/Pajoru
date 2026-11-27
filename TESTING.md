@@ -1,0 +1,59 @@
+# Testing
+
+Quantitative software fails silently: a look-ahead bug or a mis-scaled estimator still returns a plausible number. The tests therefore check **mathematical properties and known answers**, not just that endpoints respond. Where each suite ran and with what result is recorded in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Suites
+
+| Suite | Location | What it establishes |
+|-------|----------|---------------------|
+| Unit: analytics | `backend/tests/unit/` | Estimators recover parameters of simulated processes (σ, GARCH α/β, HMM states, Hill index, Hurst); detectors are scored against the synthetic generator's ground truth; closed forms (GBM moments, gambler's ruin, PSR normal case); calibration under the null (PSR, DSR, PBO ≈ 0.5, placebo event dates) |
+| Unit: integrity | `backend/tests/unit/test_core.py`, `test_quant.py`, `test_verifier.py` | Snapshot hashes change with any value and ignore row/column order; truncation invariance of every signal (Hypothesis); walk-forward isolation; the claim verifier rejects fabricated numbers, dates, assets, forward-looking and causal language |
+| Unit: providers | `backend/tests/unit/test_providers.py` | Parsers for Binance archives (headered and headerless, µs timestamps, checksum mismatch rejected) and Hyperliquid responses, using **recorded real responses** in `backend/tests/fixtures/` |
+| Integration | `backend/tests/integration/` | Idempotent ingestion; point-in-time view; job queue (no double claim under concurrency, retries, stale recovery); migrations up/down and models = migrations; concurrent migrations from three processes; Control Center status with Redis, database and workers stopped |
+| API | `backend/tests/api/` | Auth (sessions, CSRF, API-key scopes ≤ role), rate limiting (429 + `Retry-After`), error envelope, every system's endpoints with synthetic data |
+| Contract | `backend/tests/contract/` | OpenAPI snapshot: removing an operation or adding a required input fails |
+| Python SDK | `sdk/python/tests/` | REST workflow and WebSocket replay against a live uvicorn server |
+| TypeScript SDK | `sdk/typescript/test/` | Client behaviour with a mocked `fetch` |
+| Frontend unit | `frontend/src/**/*.test.ts(x)` | Formatting, CSRF header and error-envelope handling, status badges always carry a text label |
+| End-to-end | `frontend/e2e/` | All pages render without page errors; anonymous replay and Monte Carlo; signed-in prop-challenge simulation and offline investigation |
+
+Tests that need PostgreSQL or Redis are skipped unless `NEXUS_TEST_POSTGRES_URL` / `NEXUS_TEST_REDIS_URL` are set. CI sets both, with **TimescaleDB** as the PostgreSQL server.
+
+## Running the suites
+
+```bash
+# backend + Python SDK
+cd backend && python3.13 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" -e ../sdk/python "websockets>=12"
+ruff check src tests && ruff format --check src tests && mypy
+export NEXUS_TEST_POSTGRES_URL=postgresql://postgres:postgres@localhost:5432/postgres   # optional
+export NEXUS_TEST_REDIS_URL=redis://localhost:6379/0                                    # optional
+pytest tests ../sdk/python/tests
+
+# TypeScript SDK
+cd sdk/typescript && npm ci && npm test
+
+# frontend
+cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
+
+# end-to-end: API with the synthetic demo + production web build
+export NEXUS_PUBLIC_READ=true NEXUS_DEMO_PASSWORD=e2e-researcher-pass
+(cd backend && nexus demo && nexus serve --port 8000 &)
+(cd frontend && npm run build && npm start &)
+cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
+```
+
+## Statistical tests and flakiness
+
+Every stochastic test uses a fixed seed. Tolerances are derived from the sampling error of the quantity being tested, not tuned until green. Example: PBO on pure noise has σ ≈ 0.15 per matrix, so the test averages 12 matrices before comparing with 0.5. Where an acceptance criterion turned out to be wrong, the ROADMAP records the revision and the reason (D-1 MDS stress, C-4 PSR/DSR).
+
+## Manual checks performed for v0.1.0
+
+- **UI review on real data.** API and production web build ran against a demo database of 8 Binance perpetuals (2023-01 → 2026-10, 368/368 archives SHA-256-verified). Every page was screenshotted anonymous and signed in: investigation, prop-challenge simulation, Monte Carlo scenario, saved replay and event study. The defects found and fixed are listed in PROJECT_STATUS.md.
+- **Investigator on real data** (offline provider): 17 of 17 claims verified, 45 numbers checked against cited evidence, run time about 6 s.
+
+## Not tested
+
+- A live call to the Anthropic API (no key in the test environment).
+- `docker compose up` of the full stack (images build in CI; no Docker daemon in the development container).
+- Frame rate of the 3-D network at 200 nodes on laptop hardware (ROADMAP D-1).
+- Formal accessibility audit (axe or screen reader).

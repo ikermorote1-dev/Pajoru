@@ -1,0 +1,138 @@
+# NEXUS Ω — Financial Intelligence Engine
+
+An open-source research and simulation platform for perpetual-futures markets. Twelve integrated systems take you from data to a defensible conclusion. You measure how a market behaves, replay history without look-ahead, simulate alternative histories, test strategy hypotheses against data mining, check an account against prop-firm rules, and publish research that others can re-run.
+
+**Every number carries its epistemic status** (`observed`, `calculated`, `estimated`, `hypothesis`, `simulated`, `unknown`). It also carries the method that produced it, the SHA-256 of the input data, the assumptions, the limitations and the seed.
+
+> Research software. Simulated scenarios did not happen and are not forecasts. Nothing here is investment advice.
+
+![Market DNA on real Binance data](docs/screenshots/market-dna.jpg)
+
+## The twelve systems
+
+| # | System | Question it answers | Core methods |
+|---|--------|--------------------|--------------|
+| 01 | **Market DNA** | How does this market behave? | Range-based volatility (Parkinson, Garman–Klass, Rogers–Satchell, Yang–Zhang), EWMA, GARCH(1,1) QML with standard errors and Ljung–Box, Gaussian HMM regimes (filtered vs smoothed), causal shock detection, variance breaks, seasonality (Kruskal–Wallis), behaviour fingerprint, historical analogs |
+| 02 | **Market Twin** | How are assets coupled, and how does that change? | Mantegna distance, minimum spanning tree, hierarchical clusters, classical MDS refined by SMACOF, Procrustes-aligned timeline, absorption ratio; 3-D view in Three.js |
+| 03 | **Financial Time Machine** | What was knowable at that moment? | Point-in-time view (no bar after the cursor; property-tested), causal indicators, events visible only once known (scheduled meetings shown as upcoming), reproducible sessions, period comparison, WebSocket playback |
+| 04 | **Butterfly Engine** | What could have happened instead? | GBM, stationary block bootstrap, GARCH filtered historical simulation, Merton jumps; volatility and shock perturbations; one-at-a-time sensitivity with common random numbers; fixed seeds and result hashes |
+| 05 | **AI Market Investigator** | Why did this happen, according to the evidence? | Eight agents with enforced tool permissions build an evidence ledger; the report may only cite it; a verifier checks every number, date, asset and causal phrase; works offline, Anthropic API optional |
+| 06 | **Risk Intelligence** | Will this account survive its rules? | Prop-firm rule engine (static and trailing drawdown, daily loss with time-zone reset, consistency, minimum days), evaluation simulator (validated against gambler's ruin), VaR/ES (historical, Gaussian, Cornish–Fisher, bootstrap CI), drawdown episodes, Kelly with uncertainty |
+| 07 | **Event Intelligence** | What did markets do around documented events? | Sourced event database with `occurs_at`/`known_at`, event studies with t-tests and a placebo test on random dates |
+| 08 | **Quant Laboratory** | Does this strategy survive honest testing? | Causal signals with a leakage audit, next-bar execution with commission, slippage and funding, walk-forward, Probabilistic and Deflated Sharpe (counting every version tried), PBO via CSCV, bootstrap CIs |
+| 09 | **Market Memory** | What have I already learned? | Auto-indexed results, hybrid BM25 + LSA search (local, no external model), immutable hypothesis versions |
+| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (106 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
+| 11 | **Control Center** | Is everything healthy? | Dependency checks, data freshness and checksums, model convergence, jobs, audit log, grouped errors, API usage |
+| 12 | **Research Network** | Can anyone reproduce this? | Publication of reproducibility manifests, independent re-runs (`reproduced` / `data_drift` / `failed`), review checklist, leaderboard ranked by research quality, never by returns |
+
+## Screens
+
+All screenshots use real Binance USD-M data (2023-01 → 2026-10, archives SHA-256-verified).
+
+| | |
+|---|---|
+| ![Market Twin](docs/screenshots/market-twin.jpg) | ![AI Investigator](docs/screenshots/investigator.jpg) |
+| **Market Twin**: correlation network with MST and clusters, a Procrustes-aligned timeline, and layout stress reported | **AI Investigator**: 17 of 17 claims verified against cited evidence, offline provider |
+| ![Prop Challenge Simulator](docs/screenshots/risk-simulator.jpg) | ![Butterfly Engine](docs/screenshots/butterfly.jpg) |
+| **Risk Intelligence**: pass/fail probabilities by risk per trade under an unverified MyFundedPerps profile | **Butterfly Engine**: block-bootstrap scenario, fan chart, VaR/ES with Monte Carlo standard errors |
+| ![Financial Time Machine](docs/screenshots/time-machine.jpg) | ![Command](docs/screenshots/command.jpg) |
+| **Time Machine**: what was visible at the cursor, causal indicators only | **Command**: data universe, the epistemic contract, methods registry |
+
+## Quickstart
+
+### Docker Compose
+
+```bash
+docker compose up -d --build                      # TimescaleDB, Redis, API, worker, web
+docker compose --profile demo run --rm seed       # synthetic universe + real Binance archives (SHA-256 verified)
+open http://localhost:3000                        # API docs: http://localhost:8000/api/v1/docs
+```
+
+The seed prints the demo credentials once. `docker-compose.yml` targets local use: read [SECURITY.md](SECURITY.md) before exposing it.
+
+### Local development (Python 3.13, Node 22)
+
+```bash
+cd backend && python3.13 -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"
+nexus demo                     # synthetic universe on SQLite; add --real for Binance archives
+NEXUS_PUBLIC_READ=true nexus serve --port 8000
+
+cd frontend && npm ci && npm run dev              # http://localhost:3000 (proxies /api to :8000)
+```
+
+PostgreSQL/TimescaleDB and Redis are optional (`NEXUS_DATABASE_URL`, `NEXUS_REDIS_URL`). Without them, NEXUS runs on SQLite with in-process rate limits.
+
+## Data
+
+| Source | Kind | Integrity |
+|--------|------|-----------|
+| Binance USD-M public data archive | Real hourly OHLCV and funding | Each monthly archive verified against its published SHA-256 before parsing |
+| Hyperliquid `info` API | Real candles, funding, and read-only accounts **by public address** | No keys requested or stored |
+| CSV upload | Your own OHLCV or trade statements | Validated (timestamps, OHLC consistency, gaps) and quality-scored |
+| Synthetic generator | 8 assets, 2021–2025, hourly | Documented process (regimes, GARCH factor, jumps, volume spikes) with **ground truth**, so detectors can be scored |
+
+Real and synthetic series are labelled everywhere and **never mixed** in one analysis.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Web["Next.js web app"]
+    UI[12 system pages<br/>design system · charts · Three.js]
+  end
+  subgraph API["FastAPI modular monolith"]
+    R[REST + WebSocket<br/>auth · CSRF · rate limits]
+    S[Systems 01–12<br/>analytics · simulation · agents]
+    E[Epistemic contract<br/>status · provenance · method cards]
+  end
+  W[Job workers]
+  DB[(PostgreSQL / TimescaleDB<br/>or SQLite)]
+  RD[(Redis)]
+  OS[(Object store<br/>raw archives)]
+  LLM[[LLM providers<br/>offline · Anthropic]]
+  EXT[[Binance archive<br/>Hyperliquid info API]]
+  UI -- "/api (same origin)" --> R --> S --> E
+  S <--> DB
+  R <--> RD
+  W <--> DB
+  W --> EXT
+  W --> OS
+  S --> LLM
+```
+
+Details: [ARCHITECTURE.md](ARCHITECTURE.md) · decisions: [DECISIONS.md](DECISIONS.md) · risks: [docs/RISK_REGISTER.md](docs/RISK_REGISTER.md).
+
+## Using the API
+
+```python
+from nexus_sdk import NexusClient
+
+nx = NexusClient("http://localhost:8000", api_key="nxk_…")
+btc = nx.find_series("BTCUSDT")
+garch = nx.garch(btc["id"])
+print(garch.status, garch.value["persistence"], garch.provenance["limitations"])
+
+report = nx.investigate("Why was BTC volatile and how did it move with ETH?")   # waits for the job
+```
+
+Long-running work (ingestion, experiments, investigations, verifications) runs as a background job, which you poll at `GET /api/v1/jobs/{id}` (the SDKs wait for you). Errors use one envelope: `{"error": {"code", "message", "details", "request_id"}}`. The interactive reference is at `/api/v1/docs`.
+
+## AI Investigator and LLMs
+
+By default, the Investigator uses a deterministic **offline provider**: no network, no key, reproducible. To let Claude plan and write the reports, set `NEXUS_LLM_PROVIDERS='["anthropic","offline"]'` and `NEXUS_ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5` with structured JSON output and Anthropic's server-side model fallback enabled. A monthly budget guard (`NEXUS_LLM_MONTHLY_BUDGET_USD`) applies, and every call's tokens and cost are recorded. Whichever provider writes, the same verifier checks every claim against the evidence ledger.
+
+## MyFundedPerps
+
+Risk Intelligence includes MyFundedPerps evaluation tiers as **unverified rule profiles**, built from public third-party listings and a press release. Each shows its sources and assumptions. Confirm the current rules with the firm. No official account API was found, so there is no account integration. Analyse a statement CSV, or a Hyperliquid account by address.
+
+## Quality
+
+Lint, strict typing, about 270 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+
+## Documentation
+
+[PROJECT_STATUS.md](PROJECT_STATUS.md) · [ARCHITECTURE.md](ARCHITECTURE.md) · [ROADMAP.md](ROADMAP.md) · [DECISIONS.md](DECISIONS.md) · [TESTING.md](TESTING.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md) · [release notes](docs/RELEASE_NOTES.md)
+
+## License
+
+[Apache License 2.0](LICENSE). Third-party notices: [NOTICE](NOTICE).

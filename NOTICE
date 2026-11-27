@@ -1,0 +1,18 @@
+NEXUS Ω — Financial Intelligence Engine
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes third-party software:
+
+TradingView Lightweight Charts™ (https://www.tradingview.com/lightweight-charts/)
+Copyright (c) TradingView, Inc. https://www.tradingview.com/
+Licensed under the Apache License, Version 2.0. The chart attribution logo linking to
+https://www.tradingview.com/ is kept enabled, and the web app shows this attribution.
+
+three.js — Copyright © 2010-present three.js authors. MIT License.
+D3 — Copyright Mike Bostock. ISC License.
+IBM Plex Sans and IBM Plex Mono — Copyright 2017, 2019 IBM Corp. SIL Open Font License 1.1
+(distributed through the @fontsource packages, which include the license text).
+
+Market data is not distributed with this repository. The demo downloads Binance public data
+archives (https://data.binance.vision) and reads the Hyperliquid public info API at run time,
+subject to those providers' terms.

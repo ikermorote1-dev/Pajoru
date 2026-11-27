@@ -73,11 +73,23 @@ def current_principal(request: Request, services: Annotated[Services, Depends(ge
     return resolve_principal(request, services)
 
 
+# Compute-heavy POSTs (Monte Carlo, walk-forward, investigations, network timelines, event studies, ingestion)
+# draw 10 tokens from the caller's bucket; anonymous visitors of a public deployment can reach several of them.
+HEAVY_POST_SEGMENTS = (
+    "/butterfly/",
+    "/quant/",
+    "/investigations",
+    "/network/",
+    "/data/ingest",
+    "/risk/prop-challenge",
+    "/twin/",
+    "/events/study",
+)
+
+
 def _cost(request: Request) -> float:
     path = request.url.path
-    if request.method in UNSAFE_METHODS and any(
-        seg in path for seg in ("/butterfly/", "/quant/", "/investigations", "/network/", "/data/ingest")
-    ):
+    if request.method in UNSAFE_METHODS and any(seg in path for seg in HEAVY_POST_SEGMENTS):
         return 10.0
     return 1.0
 

@@ -121,6 +121,17 @@ class TestRateLimit:
             assert r.json()["error"]["code"] == "rate_limited"
         services.close()
 
+    def test_heavy_anonymous_posts_cost_ten_tokens(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
+        settings = make_settings(tmp_path, public_read=True, rate_limit_capacity=15, rate_limit_refill_per_s=0.01)
+        services = Services.create(settings)
+        body = {"profile_id": "mfp-signature-reported", "account_size": 50_000, "model": {"win_rate": 0.45}}
+        with TestClient(create_app(settings, services)) as c:
+            first = c.post("/api/v1/risk/prop-challenge", json=body)
+            assert first.status_code == 200 and int(first.headers["X-RateLimit-Remaining"]) == 5
+            assert c.post("/api/v1/risk/prop-challenge", json=body).status_code == 429
+            assert c.get("/api/v1/series").status_code == 200  # light requests still fit in the bucket
+        services.close()
+
     def test_public_read_allows_anonymous_get_only(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
         settings = make_settings(tmp_path, public_read=True)
         services = Services.create(settings)

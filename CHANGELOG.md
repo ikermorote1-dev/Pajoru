@@ -1,0 +1,35 @@
+# Changelog
+
+All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
+
+## [0.1.0] — 2026-11-27
+
+First public release. Twelve systems, the web app, the API with Python and TypeScript SDKs, Docker images and CI.
+
+### Added
+
+- **Foundation.** Epistemic contract (status + provenance + method cards for 22 methods), UTC epoch-ms time model, canonical data snapshots (SHA-256), reproducibility manifests and result hashes. Database-backed job queue (`SKIP LOCKED` on PostgreSQL) with heartbeats, retries and stale-job recovery. Structured logging with redaction, Prometheus metrics, grouped error tracking.
+- **Data layer.** Binance USD-M archive provider (SHA-256-verified monthly files), Hyperliquid `info` provider, CSV import, synthetic generator with ground truth, quality scoring, idempotent ingestion, point-in-time view, optional TimescaleDB hypertables.
+- **01 Market DNA.** Volatility estimators, EWMA, GARCH(1,1), Gaussian HMM regimes, shocks, volume spikes and variance breaks, correlation (Fisher CI, Ledoit–Wolf, rolling, lead–lag), seasonality, fingerprint, analog search.
+- **02 Market Twin.** Correlation network (MST, clusters, MDS refined by SMACOF, Procrustes-aligned timeline, absorption ratio) and a Three.js 3-D view.
+- **03 Financial Time Machine.** Point-in-time replay (saved sessions with data hashes and notes, or stateless frames), knowable-events feed, WebSocket playback, period comparison.
+- **04 Butterfly Engine.** GBM, stationary bootstrap, GARCH-FHS and jump models; perturbations; sensitivity with common random numbers; saved reproducible simulations.
+- **05 AI Market Investigator.** Eight agents with a tool permission table, an evidence ledger, a claim verifier, a grounding score, an offline provider, the Anthropic provider (structured output, server-side fallback, budget guard) and per-call token and cost accounting.
+- **06 Risk Intelligence.** Prop-firm rule engine, MyFundedPerps profiles (marked unverified, with sources), Prop Challenge Simulator, VaR/ES, drawdowns, position sizing, read-only accounts (Hyperliquid by address, CSV statements).
+- **07 Event Intelligence.** 49 curated events with sources and `known_at`, event studies with a placebo test, detected shocks stored with an unknown cause.
+- **08 Quant Laboratory.** Signal catalogue with a leakage audit, backtester with costs and funding, walk-forward and holdout, PSR, DSR, PBO, bootstrap CIs, Benjamini–Hochberg, experiment versioning and re-runs, notebook.
+- **09 Market Memory.** Auto-indexing, hybrid BM25 + LSA search, notes and bookmarks, versioned hypotheses.
+- **10 Global API & SDK.** 106 REST operations, WebSocket replay, sessions with CSRF, scoped API keys, Redis-backed rate limits, usage analytics, Python and TypeScript SDKs.
+- **11 Control Center.** Status (database, Redis, workers, jobs, cache), data freshness and checksums, model health, jobs, audit log, errors, usage, users.
+- **12 Research Network.** Publications, independent verification (`reproduced` / `data_drift` / `failed`), reviews, forks, and a quality leaderboard that ignores returns.
+- **Web app.** Next.js 16 with a dark navy design system, loading, empty and error states, a methodology drawer on every result, and sign-in or account creation.
+- **Operations.** Non-root Docker images, Docker Compose (TimescaleDB, Redis, API, worker, web, seed), and a GitHub Actions pipeline (lint, types, tests on TimescaleDB + Redis, audits, Playwright, Docker builds).
+
+### Fixed during the release review
+
+- Candle charts now aggregate OHLCV instead of selecting points (true highs and lows are kept).
+- The Market Twin layout no longer collapses equicorrelated assets.
+- TimescaleDB schema drift: default hypertable indexes are no longer created.
+- Concurrent migrations from several containers are serialised with an advisory lock.
+- Production refuses the documented placeholder secret.
+- Compute-heavy anonymous POSTs (simulator, network timeline, event study) cost 10 rate-limit tokens.

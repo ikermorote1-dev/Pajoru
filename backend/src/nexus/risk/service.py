@@ -83,6 +83,8 @@ PROP_SIM = register(
             "Results are only as good as the assumed edge: a positive expectancy in the model is an input, "
             "not a finding.",
             "Real outcomes are serially dependent (streaks, regime changes, behavioural tilt).",
+            "The number of winning trades needed to reach the target is an integer, so P(pass) can jump "
+            "between neighbouring risk levels and need not be monotonic in risk per trade.",
         ),
         references=("Feller (1968) gambler's ruin",),
     )
