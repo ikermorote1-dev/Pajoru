@@ -35,13 +35,13 @@ Format: context → decision → consequences. Newest last.
 ## ADR-006 — Offline deterministic LLM provider as default
 
 - **Context**: The AI Investigator must work without keys, in CI and for reproducibility; LLMs can hallucinate.
-- **Decision**: Default provider builds plans and narratives deterministically from the evidence ledger. Anthropic and OpenAI-compatible providers are optional and go through the same structured-output and verification path.
+- **Decision**: Default provider builds plans and narratives deterministically from the evidence ledger. An Anthropic provider is optional and goes through the same structured-output and verification path; other vendors can be added behind the same `LLMProvider` interface (none is shipped).
 - **Consequences**: The system is fully functional offline; LLM mode improves language and planning, not facts.
 
 ## ADR-007 — Real data from public archives, not committed to the repository
 
 - **Context**: Credibility needs real data; redistribution terms are unclear.
-- **Decision**: `nexus data fetch-demo` downloads from the official Binance public data archive (SHA-256 verified) and the Hyperliquid info API. Tests use synthetic data plus small recorded response fixtures.
+- **Decision**: `nexus demo --real` and `nexus ingest` download from the official Binance public data archive (SHA-256 verified) and the Hyperliquid info API. Tests use synthetic data plus small recorded response fixtures.
 - **Consequences**: Reproducible downloads with checksums; repository stays small and licence-clean.
 
 ## ADR-008 — MyFundedPerps integration through rule profiles and simulation

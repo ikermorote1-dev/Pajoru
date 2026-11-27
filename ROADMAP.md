@@ -71,14 +71,14 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 - **Purpose**: Test strategy hypotheses honestly.
 - **Acceptance**:
   - Backtester: a signal known only at bar *t* is executed at *t+1*; a test with a "perfect foresight" signal shifted correctly yields no impossible returns.
-  - PSR/DSR match published worked examples (Bailey & López de Prado).
+  - PSR reduces to the closed form for normal returns; PSR is calibrated under the null (≈ 5 % of noise series exceed 0.95); DSR deflates the best of 50 noise strategies (naive PSR flags > 50 % of them, DSR ≤ 10 %). *Revised during implementation*: the original criterion ("match published worked examples") was replaced by these calibration tests, because no worked example was transcribed into a fixture.
   - PBO of pure-noise strategies ≈ 0.5 (± 0.15) over a large grid.
   - Walk-forward never uses test-window data for parameter selection (asserted by instrumentation).
   - Experiment re-run with the same manifest reproduces the result hash.
 
 ### D-1 Market Twin (System 02)
 
-- **Acceptance**: MST has n−1 edges and is connected; classical MDS reproduces Euclidean configurations exactly and reaches stress < 0.2 when the correlation structure is low-dimensional; the stress of every snapshot is reported, because noisy high-dimensional correlation structures cannot be embedded faithfully in 3-D (finding during implementation: stress ≈ 0.55 for a 2-factor model with strong idiosyncratic noise); Procrustes alignment reduces frame-to-frame node displacement versus unaligned layouts; frontend renders 200 nodes at ≥ 50 fps on a mid-range laptop (manual check, recorded in TESTING.md).
+- **Acceptance**: MST has n−1 edges and is connected; classical MDS reproduces Euclidean configurations exactly and reaches stress < 0.2 when the correlation structure is low-dimensional; the stress of every snapshot is reported, because noisy high-dimensional correlation structures cannot be embedded faithfully in 3-D (finding during implementation: stress ≈ 0.55 for a 2-factor model with strong idiosyncratic noise); *added after the UI review*: the classical solution is refined by SMACOF stress majorisation, which never increases stress (tested) and stops nearly equicorrelated groups collapsing onto one point (equicorrelated test case: stress 0.40 → 0.18; real 8-asset demo, 60-day frames: 0.27 → 0.17 on the latest frame); Procrustes alignment reduces frame-to-frame node displacement versus unaligned layouts; frontend renders 200 nodes at ≥ 50 fps on a mid-range laptop (manual check, recorded in TESTING.md).
 
 ### D-2 Financial Time Machine (System 03)
 
@@ -114,13 +114,13 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 
 | Milestone | Content | Status |
 |-----------|---------|--------|
-| M1 | Foundation + data layer + Market DNA slice through API and UI | in progress |
-| M2 | Risk Intelligence with MyFundedPerps profiles + Prop Challenge Simulator | planned |
-| M3 | Events + Quant Lab | planned |
-| M4 | Twin + Time Machine + Butterfly | planned |
-| M5 | Investigator + Memory | planned |
-| M6 | API/SDK + Control Center + Research Network | planned |
-| M7 | Hardening + release | planned |
+| M1 | Foundation + data layer + Market DNA slice through API and UI | done |
+| M2 | Risk Intelligence with MyFundedPerps profiles + Prop Challenge Simulator | done (profiles unverified, see PROJECT_STATUS.md) |
+| M3 | Events + Quant Lab | done |
+| M4 | Twin + Time Machine + Butterfly | done |
+| M5 | Investigator + Memory | done |
+| M6 | API/SDK + Control Center + Research Network | done |
+| M7 | Hardening + release | v0.1.0 released; open items in PROJECT_STATUS.md |
 
 ## External dependencies and costs
 
@@ -129,5 +129,5 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 | Binance public data archive | Free, no key | Optional (real data) |
 | Hyperliquid info API | Free, no key, rate-limited by provider | Optional (real data, read-only accounts) |
 | PostgreSQL / TimescaleDB / Redis | Free (self-hosted) | Optional (SQLite + memory fallback) |
-| LLM API (Anthropic or OpenAI-compatible) | Pay per token | Optional (offline provider is default) |
+| LLM API (Anthropic) | Pay per token; monthly budget guard (`NEXUS_LLM_MONTHLY_BUDGET_USD`) | Optional (offline provider is default) |
 | GitHub Actions | Free tier for public repos | CI |

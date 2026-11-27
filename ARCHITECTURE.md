@@ -196,7 +196,7 @@ Hallucination safeguards:
 4. Historical causes can only be attributed to events that exist in the Event database; otherwise the cause is reported as `unknown`.
 5. A grounding score (supported claims / total claims) is shown with every report.
 
-LLM access goes through a provider-independent interface (`LLMProvider`) with: an offline deterministic provider (default, no network), an Anthropic provider, an OpenAI-compatible provider, a fallback chain, timeouts, structured (JSON-schema) responses, and per-call token/cost accounting.
+LLM access goes through a provider-independent interface (`LLMProvider`) with: an offline deterministic provider (default, no network), an Anthropic provider (official `anthropic` SDK, JSON-schema structured output, server-side model fallback enabled), a fallback chain that always ends with the offline provider, timeouts, a monthly budget guard, and per-call token/cost accounting. Other vendors can be added by implementing `LLMProvider.complete`; none is shipped.
 
 ### System 06 — Risk Intelligence (`nexus.risk`)
 
