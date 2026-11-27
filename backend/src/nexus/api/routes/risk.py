@@ -233,7 +233,7 @@ def sync_account(
     if acc.kind != "hyperliquid":
         raise ValidationFailed("only hyperliquid accounts can be synced")
     job = services.queue.enqueue(
-        "risk.sync_hyperliquid", {"account_id": account_id, "days": days}, owner_id=principal.user_id
+        "risk.sync_hyperliquid", {"account_id": account_id, "days": days}, owner_id=principal.user_id, session=s
     )
     return JobRef(job_id=job.id, status=job.status, poll=f"/api/v1/jobs/{job.id}")
 

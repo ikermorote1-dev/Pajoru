@@ -81,6 +81,7 @@ ignore = [
   "PLR0917",
   "SIM108",
   "B008",  # FastAPI dependency/File/Form defaults are idiomatic
+  "SIM905",  # word lists written as split strings are easier to read
 ]
 
 [tool.ruff.lint.per-file-ignores]

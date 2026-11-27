@@ -13,6 +13,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from sqlalchemy import func, select, update
+from sqlalchemy.orm import Session
 
 from nexus.core.errors import NexusError, NotFound
 from nexus.core.timeutil import now_ms
@@ -91,20 +92,26 @@ class JobQueue:
         priority: int = 0,
         max_attempts: int = 3,
         delay_ms: int = 0,
+        session: Session | None = None,
     ) -> Job:
-        with self.db.session() as s:
-            job = Job(
-                type=job_type,
-                params=params,
-                owner_id=owner_id,
-                priority=priority,
-                max_attempts=max_attempts,
-                run_after=now_ms() + delay_ms,
-            )
-            s.add(job)
-            s.flush()
-            s.refresh(job)
-            s.expunge(job)
+        """Queue a job. Pass ``session`` to insert it in the caller's transaction (atomic with other writes)."""
+        job = Job(
+            type=job_type,
+            params=params,
+            owner_id=owner_id,
+            priority=priority,
+            max_attempts=max_attempts,
+            run_after=now_ms() + delay_ms,
+        )
+        if session is not None:
+            session.add(job)
+            session.flush()
+        else:
+            with self.db.session() as s:
+                s.add(job)
+                s.flush()
+                s.refresh(job)
+                s.expunge(job)
         log.info("job enqueued", extra={"job": job.id, "job_type": job_type})
         return job
 
