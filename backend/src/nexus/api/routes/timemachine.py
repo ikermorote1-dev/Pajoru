@@ -7,7 +7,7 @@ import contextlib
 import json
 from typing import Any
 
-from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Query, WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -71,6 +71,19 @@ def frame(
     if save:
         rs.cursor_ts = c
     return service.frame(s, rs, c)
+
+
+@router.get("/frame", summary="Point-in-time frame without saving a session (read scope)")
+def ephemeral_frame(
+    _: ReadPrincipal,
+    s: SessionDep,
+    start: str,
+    end: str,
+    cursor: str,
+    series_ids: list[int] = Query(),
+    lookback: int = Query(300, ge=10, le=5000),
+) -> dict[str, Any]:
+    return service.ephemeral_frame(s, series_ids, to_ms(start), to_ms(end), to_ms(cursor), lookback)
 
 
 class NoteIn(BaseModel):

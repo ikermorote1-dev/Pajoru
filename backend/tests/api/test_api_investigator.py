@@ -68,6 +68,8 @@ def test_investigation_end_to_end(api: Ctx) -> None:
 def test_agents_catalogue(api: Ctx) -> None:
     items = api.get("/api/v1/investigations/agents").json()["items"]
     assert len(items) == 8
+    # A static catalogue with no user data: readable with the read scope alone.
+    assert api.get("/api/v1/investigations/agents", who="viewer").json()["items"] == items
     assert next(i for i in items if i["agent"] == "report_generator")["tools"] == []
 
 

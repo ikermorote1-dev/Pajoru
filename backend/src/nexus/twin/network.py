@@ -2,8 +2,10 @@
 
 * Mantegna distance d = √(2(1−ρ)) and minimum spanning tree (Mantegna 1999).
 * Average-linkage hierarchical clusters on the distance matrix.
-* 3-D layout by classical multidimensional scaling; successive snapshots are aligned with
-  orthogonal Procrustes so nodes do not jump between frames (rotation/reflection only).
+* 3-D layout: classical multidimensional scaling as the starting point, refined by SMACOF stress
+  majorisation (de Leeuw 1977), which minimises stress directly and never increases it. Nearly
+  equicorrelated groups collapse towards the centre under classical MDS alone. Successive snapshots are
+  aligned with orthogonal Procrustes so nodes do not jump between frames (rotation/reflection only).
 * Absorption ratio (Kritzman et al. 2011): share of variance explained by the top
   eigenvectors — a systemic-coupling indicator.
 """
@@ -24,6 +26,59 @@ from nexus.core.errors import InsufficientData
 from nexus.dna.correlation import correlation_matrix, mantegna_distance
 
 
+def kruskal_stress(X: FloatArray, D: FloatArray) -> float:
+    """Kruskal stress-1 of a layout X against target distances D."""
+    dx = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(-1))
+    iu = np.triu_indices(len(D), 1)
+    denom = float((D[iu] ** 2).sum())
+    return float(np.sqrt(((dx[iu] - D[iu]) ** 2).sum() / denom)) if denom > 0 else 0.0
+
+
+def smacof(D: FloatArray, X0: FloatArray, *, max_iter: int = 200, tol: float = 1e-4) -> tuple[FloatArray, float]:
+    """Unweighted SMACOF (Guttman transform) from a starting layout; returns the layout and its stress-1.
+
+    Each iteration minimises a majorising function of raw stress, so stress never increases; the centroid of
+    the layout stays at the origin. Stops when stress improves by less than ``tol`` (relative).
+    """
+    n = len(D)
+    iu = np.triu_indices(n, 1)
+    denom = float((D[iu] ** 2).sum())
+    if denom <= 0:
+        return X0, 0.0
+    X = X0 - X0.mean(axis=0)
+
+    def dist(Y: FloatArray) -> FloatArray:
+        out: FloatArray = np.sqrt(((Y[:, None, :] - Y[None, :, :]) ** 2).sum(-1))
+        return out
+
+    dx = dist(X)
+    s_prev = float(np.sqrt(((dx[iu] - D[iu]) ** 2).sum() / denom))
+    for _ in range(max_iter):
+        B = -np.divide(D, dx, out=np.zeros_like(D), where=dx > 1e-12)
+        np.fill_diagonal(B, 0.0)
+        np.fill_diagonal(B, -B.sum(axis=1))
+        X_new = B @ X / n
+        dx_new = dist(X_new)
+        s = float(np.sqrt(((dx_new[iu] - D[iu]) ** 2).sum() / denom))
+        if s > s_prev:  # numerical guard; majorisation guarantees s <= s_prev in exact arithmetic
+            break
+        X, dx = X_new, dx_new
+        if s_prev - s < tol * s_prev:
+            s_prev = s
+            break
+        s_prev = s
+    return X, s_prev
+
+
+def layout_3d(D: FloatArray) -> tuple[FloatArray, float]:
+    """Classical MDS start, SMACOF refinement; the result's stress is never above the classical solution's."""
+    X0, s0 = classical_mds(D, 3)
+    if s0 < 1e-9 or len(D) < 4:
+        return X0, s0
+    X, s = smacof(D, X0)
+    return (X, s) if s <= s0 else (X0, s0)
+
+
 def classical_mds(D: FloatArray, dims: int = 3) -> tuple[FloatArray, float]:
     """Coordinates whose Euclidean distances approximate D, plus Kruskal stress-1."""
     n = len(D)
@@ -35,11 +90,7 @@ def classical_mds(D: FloatArray, dims: int = 3) -> tuple[FloatArray, float]:
     X = vecs[:, order] * np.sqrt(lam)
     if X.shape[1] < dims:
         X = np.pad(X, ((0, 0), (0, dims - X.shape[1])))
-    dx = np.sqrt(((X[:, None, :] - X[None, :, :]) ** 2).sum(-1))
-    iu = np.triu_indices(n, 1)
-    denom = float((D[iu] ** 2).sum())
-    stress = float(np.sqrt(((dx[iu] - D[iu]) ** 2).sum() / denom)) if denom > 0 else 0.0
-    return X, stress
+    return X, kruskal_stress(X, D)
 
 
 def procrustes_align(reference: FloatArray, X: FloatArray) -> FloatArray:
@@ -143,7 +194,7 @@ def snapshot(
         clusters = fcluster(Z, t=k, criterion="maxclust").astype(np.int64)
     else:
         clusters = np.ones(len(labels), dtype=np.int64)
-    coords, stress = classical_mds(D, 3)
+    coords, stress = layout_3d(D)
     iu = np.triu_indices(len(labels), 1)
     return Snapshot(
         start=start,

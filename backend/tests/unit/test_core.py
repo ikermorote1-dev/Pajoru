@@ -102,6 +102,19 @@ class TestBars:
         assert out.low.tolist() == [5, 9]
         assert out.volume.tolist() == [4, 4]
 
+    def test_aggregate_to_picks_the_finest_step_that_fits(self) -> None:
+        h = 3_600_000
+        rows = [(i * h, 100.0, 101.0 + (i % 7), 99.0 - (i % 5), 100.5, 2.0) for i in range(3 * 8760)]
+        bars = Bars.from_rows(rows)
+        same, step = bars.aggregate_to(30_000, h)
+        assert same is bars and step == h
+        daily, step = bars.aggregate_to(1200, h)
+        assert step == 24 * h and len(daily) <= 1200
+        multi_day, step = bars.aggregate_to(300, h)
+        assert step == 4 * 24 * h and len(multi_day) <= 300  # ceil(26280 h / 299 / 24 h) = 4 days
+        assert multi_day.high.max() == bars.high.max() and multi_day.low.min() == bars.low.min()
+        assert multi_day.volume.sum() == bars.volume.sum()
+
     def test_slice_inclusive(self) -> None:
         bars = Bars.from_rows([(i, 1, 1, 1, 1, 1) for i in range(10)])
         assert bars.slice(3, 5).ts.tolist() == [3, 4, 5]
@@ -148,3 +161,23 @@ class TestObjectStore:
         for bad in ("../x", "a/../../x", "/etc/passwd", "a/"):
             with pytest.raises(ValidationFailed):
                 store.put(bad, b"x")
+
+
+class TestProductionSettings:
+    def test_production_refuses_weak_or_placeholder_secrets_and_insecure_cookies(self) -> None:
+        import secrets as _secrets
+
+        from pydantic import ValidationError
+
+        from nexus.config import Settings
+
+        strong = _secrets.token_urlsafe(48)
+        with pytest.raises(ValidationError):
+            Settings(env="production", secret_key=None, cookie_secure=True)
+        with pytest.raises(ValidationError):
+            Settings(env="production", secret_key="short", cookie_secure=True)
+        with pytest.raises(ValidationError):
+            Settings(env="production", secret_key="change-me-to-a-long-random-string-of-32-chars", cookie_secure=True)
+        with pytest.raises(ValidationError):
+            Settings(env="production", secret_key=strong, cookie_secure=False)
+        assert Settings(env="production", secret_key=strong, cookie_secure=True).env == "production"

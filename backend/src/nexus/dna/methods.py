@@ -102,6 +102,9 @@ ANOMALIES = register(
             "A statistical anomaly is not an explanation; causes are only attributed through documented "
             "events in System 07.",
             "Variance breaks use the full sample and can move as data is added.",
+            "Volume z-scores are not adjusted for intraday seasonality, which widens the trailing MAD of hourly "
+            "log volume: on real hourly crypto data only extreme surges pass 6 robust σ (lower the threshold "
+            "to see more).",
         ),
         references=("Killick et al. (2012) on change-point detection",),
     )

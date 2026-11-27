@@ -20,14 +20,21 @@ TWIN = register(
         system="market_twin",
         status=Status.ESTIMATED,
         summary="Correlation of log returns → Mantegna distance → minimum spanning tree, average-linkage clusters, "
-        "classical MDS 3-D layout (Procrustes-aligned between frames) and absorption ratio.",
+        "3-D layout by classical MDS refined with SMACOF stress majorisation (Procrustes-aligned between frames), "
+        "and absorption ratio.",
         assumptions=("Correlation is a meaningful similarity for the chosen window and resolution.",),
         limitations=(
             "Network topology changes with the window length; compare several windows.",
-            "MDS compresses the distance matrix into three dimensions (see the stress value).",
+            "The 3-D layout compresses the distance matrix into three dimensions; distances are approximate "
+            "(see the stress value). The MST and clusters are computed on exact distances.",
             "Edges are statistical co-movement, not causal links.",
         ),
-        references=("Mantegna (1999)", "Kritzman, Li, Page & Rigobon (2011)", "Gower (1975) Procrustes"),
+        references=(
+            "Mantegna (1999)",
+            "Kritzman, Li, Page & Rigobon (2011)",
+            "Gower (1975) Procrustes",
+            "de Leeuw (1977) SMACOF; Borg & Groenen (2005) Modern Multidimensional Scaling",
+        ),
     )
 )
 

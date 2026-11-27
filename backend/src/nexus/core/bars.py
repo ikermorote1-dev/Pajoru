@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -9,6 +10,9 @@ import numpy.typing as npt
 
 from nexus.core.errors import InsufficientData, ValidationFailed
 from nexus.core.hashing import snapshot_hash
+
+_MINUTE_MS = 60_000
+_AGGREGATION_STEPS_MS = tuple(m * _MINUTE_MS for m in (5, 15, 30, 60, 120, 240, 360, 480, 720, 1440))
 
 FloatArray = npt.NDArray[np.float64]
 IntArray = npt.NDArray[np.int64]
@@ -142,6 +146,23 @@ class Bars:
             trades=tr,
             meta=dict(self.meta),
         )
+
+    def aggregate_to(self, max_bars: int, native_step_ms: int) -> tuple[Bars, int]:
+        """Resample to the finest standard step that yields at most ``max_bars`` bars.
+
+        Unlike point-selection downsampling (e.g. LTTB on closes), aggregation keeps the true range of every
+        period: open = first, high = max, low = min, close = last, volume = sum. Buckets are UTC-aligned.
+        Returns the aggregated bars and the step used.
+        """
+        if len(self) <= max_bars:
+            return self, native_step_ms
+        span = int(self.ts[-1] - self.ts[0]) + native_step_ms
+        for step in _AGGREGATION_STEPS_MS:
+            if step > native_step_ms and step % native_step_ms == 0 and span / step <= max_bars - 1:
+                return self.resample(step), step
+        days = max(2, math.ceil(span / (max_bars - 1) / 86_400_000))
+        step = days * 86_400_000
+        return self.resample(step), step
 
     def to_records(self) -> list[dict[str, float | int]]:
         out: list[dict[str, float | int]] = []

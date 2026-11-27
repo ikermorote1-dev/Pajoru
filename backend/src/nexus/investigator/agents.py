@@ -226,9 +226,10 @@ def deterministic_report(question: str, plan: Plan, ledger: Ledger) -> dict[str,
             )
         elif ev.tool == "events.near":
             if v["matches"]:
+                n = v["matches"]
                 text = (
-                    f"{v['matches']} documented events lie within the search window of the anomalies, "
-                    f"for example '{v['match_1_event']}' on {v['match_1_event_date']}; proximity in time "
+                    f"{n} documented {'event lies' if n == 1 else 'events lie'} within the search window of the "
+                    f"anomalies, for example '{v['match_1_event']}' on {v['match_1_event_date']}; proximity in time "
                     f"does not establish cause."
                 )
             else:

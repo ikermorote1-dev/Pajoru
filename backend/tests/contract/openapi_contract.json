@@ -298,6 +298,15 @@
     "series_id"
    ]
   },
+  "GET /api/v1/timemachine/frame": {
+   "required_body": [],
+   "required_params": [
+    "cursor",
+    "end",
+    "series_ids",
+    "start"
+   ]
+  },
   "GET /api/v1/timemachine/sessions": {
    "required_body": [],
    "required_params": []

@@ -54,6 +54,21 @@ class TestTimeMachine:
         assert any(e["slug"] == "fomc-2022-03-16" and e["upcoming"] for e in fr["events"])  # scheduled, announced
         assert not any(e["slug"] == "terra-ust-depeg" for e in fr["events"])  # unscheduled, in the future
 
+    def test_ephemeral_frame_matches_session_frame_and_needs_only_read(self, api: Ctx) -> None:
+        sess = self._session(api)
+        cursor = "2022-03-01T12:00:00Z"
+        saved = api.get(f"/api/v1/timemachine/sessions/{sess['id']}/frame", params={"cursor": cursor}).json()
+        params = {"series_ids": sess["series_ids"], "start": str(sess["start"]), "end": str(sess["end"])}
+        params |= {"cursor": cursor, "lookback": sess["lookback"]}
+        r = api.get("/api/v1/timemachine/frame", who="viewer", params=params)
+        assert r.status_code == 200, r.text
+        eph = r.json()
+        assert eph["session_id"] is None
+        assert eph["series"] == saved["series"]
+        assert [e["slug"] for e in eph["events"]] == [e["slug"] for e in saved["events"]]
+        bad = api.get("/api/v1/timemachine/frame", who="viewer", params={**params, "cursor": "2030-01-01"})
+        assert bad.status_code == 422
+
     @settings(max_examples=15, deadline=None, suppress_health_check=[HealthCheck.function_scoped_fixture])
     @given(offset_h=st.integers(min_value=0, max_value=58 * 24))
     def test_property_no_bar_after_cursor(self, api: Ctx, offset_h: int) -> None:

@@ -39,6 +39,7 @@ class MeOut(BaseModel):
     email: str | None
     role: str | None
     scopes: list[str]
+    registration_open: bool = False
 
 
 def _set_session_cookies(response: Response, token: str, csrf: str, *, secure: bool, ttl_hours: int) -> None:
@@ -83,13 +84,14 @@ def register(body: RegisterIn, services: ServicesDep, s: SessionDep) -> dict[str
 
 
 @router.get("/me", response_model=MeOut, summary="The calling principal and its scopes")
-def me(principal: AnyPrincipal) -> MeOut:
+def me(principal: AnyPrincipal, services: ServicesDep) -> MeOut:
     return MeOut(
         kind=principal.kind,
         user_id=principal.user_id,
         email=principal.email,
         role=principal.role.value if principal.role else None,
         scopes=sorted(principal.scopes),
+        registration_open=services.settings.allow_registration,
     )
 
 

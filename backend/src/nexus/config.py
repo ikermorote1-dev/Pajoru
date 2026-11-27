@@ -73,6 +73,8 @@ class Settings(BaseSettings):
         if self.env == "production":
             if self.secret_key is None or len(self.secret_key.get_secret_value()) < 32:
                 raise ValueError("NEXUS_SECRET_KEY (>= 32 chars) is required in production")
+            if "change-me" in self.secret_key.get_secret_value().lower():
+                raise ValueError("NEXUS_SECRET_KEY still holds the documented placeholder; generate a random one")
             if not self.cookie_secure:
                 raise ValueError("NEXUS_COOKIE_SECURE must be true in production")
         return self

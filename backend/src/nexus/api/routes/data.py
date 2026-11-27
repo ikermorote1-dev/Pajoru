@@ -12,8 +12,7 @@ from sqlalchemy import select
 from nexus.api.deps import ReadPrincipal, ResearchPrincipal, ServicesDep, SessionDep
 from nexus.api.schemas import JobRef
 from nexus.core.errors import NotFound, ValidationFailed
-from nexus.core.numerics import lttb
-from nexus.core.timeutil import iso, to_ms
+from nexus.core.timeutil import RESOLUTIONS, iso, to_ms
 from nexus.data.ingest import PROVIDERS, build_provider
 from nexus.data.providers.csv_import import parse_ohlcv_csv
 from nexus.data.providers.synthetic import UNIVERSE, ground_truth
@@ -104,20 +103,28 @@ def get_bars(
     start: str | None = None,
     end: str | None = None,
     limit: int | None = Query(default=None, ge=1, le=200_000, description="most recent N bars"),
-    max_points: int | None = Query(default=None, ge=10, le=20_000, description="LTTB downsampling for charts"),
+    max_points: int | None = Query(
+        default=None,
+        ge=10,
+        le=20_000,
+        description="Aggregate into coarser UTC buckets (open first, high max, low min, close last, volume sum) "
+        "so that at most this many bars are returned; the response states the resolution used.",
+    ),
 ) -> dict[str, Any]:
     row = get_series(s, series_id)
     bars = load_bars(s, series_id, to_ms(start) if start else None, to_ms(end) if end else None, limit=limit)
     if len(bars) > services.settings.max_bars_per_request:
         raise ValidationFailed("too many bars requested; narrow the range or use max_points")
-    downsampled = False
+    native = RESOLUTIONS.get(row.resolution) or (int(np.min(np.diff(bars.ts))) if len(bars) > 1 else 3_600_000)
+    step = native
     if max_points and len(bars) > max_points:
-        bars = bars.take(lttb(bars.ts.astype(np.float64), bars.close, max_points))
-        downsampled = True
+        bars, step = bars.aggregate_to(max_points, native)
     return {
         "status": "observed",
         "series": series_out(row),
-        "downsampled": downsampled,
+        "downsampled": step != native,
+        "resolution": _step_label(step),
+        "aggregation": "ohlcv_resample" if step != native else None,
         "columns": ["ts", "open", "high", "low", "close", "volume"],
         "rows": [
             [
@@ -131,6 +138,13 @@ def get_bars(
             for i in range(len(bars))
         ],
     }
+
+
+def _step_label(step_ms: int) -> str:
+    for unit, ms in (("d", 86_400_000), ("h", 3_600_000), ("m", 60_000)):
+        if step_ms % ms == 0:
+            return f"{step_ms // ms}{unit}"
+    return f"{step_ms}ms"
 
 
 @router.get("/series/{series_id}/funding", summary="Funding rates (observed data)")

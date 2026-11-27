@@ -8,7 +8,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from nexus.api.deps import AdminPrincipal, ResearchPrincipal, ServicesDep, SessionDep
+from nexus.api.deps import AdminPrincipal, ReadPrincipal, ResearchPrincipal, ServicesDep, SessionDep
 from nexus.api.schemas import ERROR_RESPONSES
 from nexus.core.timeutil import to_ms
 from nexus.db.models import Investigation
@@ -57,7 +57,7 @@ def list_(principal: ResearchPrincipal, s: SessionDep, limit: int = Query(50, ge
 
 
 @router.get("/agents", summary="Agents, roles and their tool permissions")
-def agents(_: ResearchPrincipal) -> dict[str, Any]:
+def agents(_: ReadPrincipal) -> dict[str, Any]:
     return {"items": service.agents_catalogue()}
 
 

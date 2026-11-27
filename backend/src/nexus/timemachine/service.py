@@ -192,6 +192,36 @@ def frame(s: Session, rs: ReplaySession, cursor: int, *, include_upcoming: bool 
     }
 
 
+def ephemeral_frame(
+    s: Session, series_ids: list[int], start: int, end: int, cursor: int, lookback: int
+) -> dict[str, Any]:
+    """The same point-in-time frame as a session frame, for a caller that does not save a session.
+
+    Nothing is persisted (no notes, no stored snapshot); the read scope is enough. Saved sessions remain the
+    reproducible form because they record the SHA-256 of the replayed data.
+    """
+    if not 1 <= len(series_ids) <= MAX_SERIES:
+        raise ValidationFailed(f"a replay needs 1–{MAX_SERIES} series")
+    if end <= start:
+        raise ValidationFailed("end must be after start")
+    for sid in series_ids:
+        if get_series(s, sid).kind != "ohlcv":
+            raise ValidationFailed(f"series {sid} is not OHLCV")
+    transient = ReplaySession(
+        name="ephemeral",
+        series_ids=series_ids,
+        start_ts=start,
+        end_ts=end,
+        cursor_ts=cursor,
+        speed=1.0,
+        lookback_bars=lookback,
+        notes=[],
+    )
+    out = frame(s, transient, cursor)
+    out["session_id"] = None
+    return out
+
+
 def step_ms(s: Session, rs: ReplaySession) -> int:
     return min(resolution_ms(get_series(s, int(sid)).resolution) for sid in rs.series_ids)
 

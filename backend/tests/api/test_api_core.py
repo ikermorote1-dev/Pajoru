@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 from nexus.api.app import create_app
@@ -96,6 +98,7 @@ class TestAuth:
         assert r.status_code == 403  # viewer lacks the research scope needed to manage keys
 
     def test_registration(self, api: Ctx) -> None:
+        assert api.client.get("/api/v1/auth/me").json()["registration_open"] is True
         r = api.client.post("/api/v1/auth/register", json={"email": "new@test.local", "password": "long enough pw"})
         assert r.status_code == 200 and r.json()["role"] == "researcher"
         assert (
@@ -154,6 +157,15 @@ class TestData:
         assert full["status"] == "observed" and len(full["rows"]) == 181 * 24
         small = api.get(f"/api/v1/series/{sid}/bars", params={"max_points": 500}).json()
         assert small["downsampled"] and len(small["rows"]) <= 500
+        assert small["resolution"] == "12h" and small["aggregation"] == "ohlcv_resample"
+        # Aggregation keeps the true range: extremes, first open, last close and total volume are preserved.
+        f, d = np.array(full["rows"]), np.array(small["rows"])
+        assert d[:, 2].max() == f[:, 2].max() and d[:, 3].min() == f[:, 3].min()
+        assert d[0, 1] == f[0, 1] and d[-1, 4] == f[-1, 4]
+        assert d[:, 5].sum() == pytest.approx(f[:, 5].sum())
+        assert (d[:, 0] % (12 * 3_600_000) == 0).all()
+        same = api.get(f"/api/v1/series/{sid}/bars", params={"max_points": 10_000}).json()
+        assert not same["downsampled"] and same["resolution"] == "1h" and same["aggregation"] is None
 
     def test_ingest_job_roundtrip(self, api: Ctx) -> None:
         body = {

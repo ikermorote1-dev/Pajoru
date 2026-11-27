@@ -8,9 +8,11 @@ import numpy as np
 import pytest
 
 from nexus.butterfly.models import calibrate, path_statistics, simulate, stationary_bootstrap_matrix
+from nexus.dna.correlation import mantegna_distance
 from nexus.twin.network import (
     absorption_ratio,
     classical_mds,
+    layout_3d,
     mean_displacement,
     procrustes_align,
     snapshot,
@@ -49,6 +51,32 @@ class TestTwin:
         D = np.sqrt(((X[:, None] - X[None]) ** 2).sum(-1))
         _, stress = classical_mds(D, 3)
         assert stress < 1e-8
+
+    def test_smacof_never_increases_stress_and_uncollapses_equicorrelated_groups(self) -> None:
+        """Classical MDS projects a nearly equicorrelated group onto the top eigenvectors, where it collapses."""
+        n = 8
+        C = np.full((n, n), 0.75)
+        C[7, :] = C[:, 7] = 0.3
+        np.fill_diagonal(C, 1.0)
+        D = mantegna_distance(C)
+        np.fill_diagonal(D, 0.0)
+        X0, s0 = classical_mds(D, 3)
+        X, s = layout_3d(D)
+        assert s < 0.5 * s0
+
+        def closest_pair(Y: np.ndarray) -> float:
+            d = np.sqrt(((Y[:7, None] - Y[None, :7]) ** 2).sum(-1))
+            return float(d[np.triu_indices(7, 1)].min())
+
+        assert closest_pair(X0) < 0.1 < 0.45 < closest_pair(X)  # target distance √0.5 ≈ 0.71
+        rng = np.random.default_rng(5)
+        for _ in range(5):
+            Dn = mantegna_distance(np.corrcoef(rng.standard_normal((120, 12)).T))
+            np.fill_diagonal(Dn, 0.0)
+            assert layout_3d(Dn)[1] <= classical_mds(Dn, 3)[1] + 1e-12
+        exact = rng.standard_normal((10, 3))
+        De = np.sqrt(((exact[:, None] - exact[None]) ** 2).sum(-1))
+        assert layout_3d(De)[1] < 1e-8
 
     def test_mds_stress_reflects_dimensionality(self) -> None:
         """Low-dimensional correlation structure embeds well in 3-D; noisy, high-dimensional structure does not.
