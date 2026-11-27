@@ -165,9 +165,9 @@ def load_bars(
     *,
     limit: int | None = None,
 ) -> Bars:
-    stmt = select(
-        Bar.ts, Bar.open, Bar.high, Bar.low, Bar.close, Bar.volume, Bar.quote_volume, Bar.trades
-    ).where(Bar.series_id == series_id)
+    stmt = select(Bar.ts, Bar.open, Bar.high, Bar.low, Bar.close, Bar.volume, Bar.quote_volume, Bar.trades).where(
+        Bar.series_id == series_id
+    )
     if start_ms is not None:
         stmt = stmt.where(Bar.ts >= start_ms)
     if end_ms is not None:
@@ -195,9 +195,7 @@ def load_bars(
     )
 
 
-def load_funding(
-    s: Session, series_id: int, start_ms: int | None = None, end_ms: int | None = None
-) -> Funding:
+def load_funding(s: Session, series_id: int, start_ms: int | None = None, end_ms: int | None = None) -> Funding:
     stmt = select(FundingRate.ts, FundingRate.rate, FundingRate.interval_hours, FundingRate.premium).where(
         FundingRate.series_id == series_id
     )

@@ -181,9 +181,7 @@ class Job(Base):
     __table_args__ = (Index("ix_jobs_status_priority", "status", "priority", "created_at"),)
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("job"))
     type: Mapped[str] = mapped_column(String(80), index=True)
-    status: Mapped[str] = mapped_column(
-        String(20), default="queued"
-    )  # queued|running|succeeded|failed|cancelled
+    status: Mapped[str] = mapped_column(String(20), default="queued")  # queued|running|succeeded|failed|cancelled
     priority: Mapped[int] = mapped_column(Integer, default=0)
     params: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
     result: Mapped[dict[str, Any] | None] = mapped_column(JSONType)
@@ -370,9 +368,7 @@ class AccountFill(Base):
 
 class AccountEquity(Base):
     __tablename__ = "account_equity"
-    account_id: Mapped[str] = mapped_column(
-        ForeignKey("trading_accounts.id", ondelete="CASCADE"), primary_key=True
-    )
+    account_id: Mapped[str] = mapped_column(ForeignKey("trading_accounts.id", ondelete="CASCADE"), primary_key=True)
     ts: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     equity: Mapped[float] = mapped_column(Float)
 

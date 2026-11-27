@@ -83,9 +83,7 @@ def ingest(
     try:
         if kind == "ohlcv":
             fetched = provider.fetch_bars(info.symbol, resolution, start_ms, end_ms)
-            quality = (
-                assess_quality(fetched.bars, resolution_ms(resolution)).to_dict() if len(fetched.bars) else {}
-            )
+            quality = assess_quality(fetched.bars, resolution_ms(resolution)).to_dict() if len(fetched.bars) else {}
             received = len(fetched.bars)
             sources, warnings = fetched.sources, fetched.warnings
         else:
@@ -95,9 +93,7 @@ def ingest(
         with services.db.session() as s:
             series = s.get_one(type(series), series_id)
             written = (
-                upsert_bars(s, series, fetched.bars)
-                if kind == "ohlcv"
-                else upsert_funding(s, series, fres.funding)
+                upsert_bars(s, series, fetched.bars) if kind == "ohlcv" else upsert_funding(s, series, fres.funding)
             )
             refresh_series_stats(s, series)
             snap = snapshot(s, series, start_ms, end_ms).to_dict() if kind == "ohlcv" else None
@@ -109,9 +105,7 @@ def ingest(
             run.sources = [src.to_dict() for src in sources]
             run.warnings = list(warnings)
             run.quality = quality
-        log.info(
-            "ingestion succeeded", extra={"series_id": series_id, "rows": written, "provider": provider.name}
-        )
+        log.info("ingestion succeeded", extra={"series_id": series_id, "rows": written, "provider": provider.name})
         return {
             "run_id": run_id,
             "series_id": series_id,

@@ -109,7 +109,5 @@ class RedisRateLimiter:
 
 def build_rate_limiter(settings: Settings) -> RateLimiter:
     if settings.redis_url:
-        return RedisRateLimiter(
-            settings.redis_url, settings.rate_limit_capacity, settings.rate_limit_refill_per_s
-        )
+        return RedisRateLimiter(settings.redis_url, settings.rate_limit_capacity, settings.rate_limit_refill_per_s)
     return MemoryRateLimiter(settings.rate_limit_capacity, settings.rate_limit_refill_per_s)

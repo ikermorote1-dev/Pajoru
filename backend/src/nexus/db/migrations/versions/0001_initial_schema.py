@@ -570,9 +570,7 @@ def upgrade() -> None:
         sa.UniqueConstraint("hypothesis_id", "version", name="uq_hypothesis_version"),
     )
     with op.batch_alter_table("hypothesis_versions", schema=None) as batch_op:
-        batch_op.create_index(
-            batch_op.f("ix_hypothesis_versions_hypothesis_id"), ["hypothesis_id"], unique=False
-        )
+        batch_op.create_index(batch_op.f("ix_hypothesis_versions_hypothesis_id"), ["hypothesis_id"], unique=False)
 
     op.create_table(
         "ingestion_runs",
@@ -661,9 +659,7 @@ def _create_hypertables() -> None:
     bind = op.get_bind()
     if bind.dialect.name != "postgresql":
         return
-    available = bind.execute(
-        sa.text("SELECT 1 FROM pg_available_extensions WHERE name = 'timescaledb'")
-    ).first()
+    available = bind.execute(sa.text("SELECT 1 FROM pg_available_extensions WHERE name = 'timescaledb'")).first()
     if available is None:
         return
     op.execute("CREATE EXTENSION IF NOT EXISTS timescaledb")

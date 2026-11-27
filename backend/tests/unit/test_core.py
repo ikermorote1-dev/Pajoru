@@ -109,9 +109,7 @@ class TestBars:
 
 class TestEpistemics:
     def test_non_causal_methods_declare_limitation(self) -> None:
-        card = MethodCard(
-            id="t.x", name="x", system="test", status=Status.ESTIMATED, summary="s", causal=False
-        )
+        card = MethodCard(id="t.x", name="x", system="test", status=Status.ESTIMATED, summary="s", causal=False)
         res = card.result(1.0)
         assert res.status == Status.ESTIMATED
         assert any("non-causal" in lim for lim in res.provenance.limitations)

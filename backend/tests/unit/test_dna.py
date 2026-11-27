@@ -257,9 +257,7 @@ class TestFingerprint:
 
     def test_analogs_do_not_overlap_the_query(self) -> None:
         b = gbm_bars(3000, 0.01, 4)
-        q, analogs, n_candidates = find_analogs(
-            b, window=200, step=20, k=5, horizon=50, periods_per_year=8760
-        )
+        q, analogs, n_candidates = find_analogs(b, window=200, step=20, k=5, horizon=50, periods_per_year=8760)
         assert len(analogs) == 5 and n_candidates > 5
         q_start = int(b.ts[len(b) - 200])
         for a in analogs:

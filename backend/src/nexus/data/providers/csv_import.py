@@ -82,9 +82,7 @@ def parse_ohlcv_csv(text: str, *, source_timezone: str | None = None) -> Bars:
                     float(row[index["high"]]),
                     float(row[index["low"]]),
                     float(row[index["close"]]),
-                    float(row[index["volume"]])
-                    if "volume" in index and row[index["volume"]].strip()
-                    else 0.0,
+                    float(row[index["volume"]]) if "volume" in index and row[index["volume"]].strip() else 0.0,
                 )
             )
         except (ValueError, IndexError) as exc:

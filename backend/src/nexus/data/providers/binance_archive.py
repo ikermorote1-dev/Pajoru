@@ -115,9 +115,7 @@ class BinanceArchiveProvider(Provider):
     supported_resolutions = ("1m", "5m", "15m", "30m", "1h", "4h", "1d")
     supports_funding = True
 
-    def __init__(
-        self, base_url: str, store: ObjectStore | None = None, http: HttpClient | None = None
-    ) -> None:
+    def __init__(self, base_url: str, store: ObjectStore | None = None, http: HttpClient | None = None) -> None:
         self.base_url = base_url.rstrip("/")
         self.store = store
         self.http = http or HttpClient()
@@ -143,9 +141,7 @@ class BinanceArchiveProvider(Provider):
         expected = chk.text.strip().split()[0].lower()
         actual = sha256_hex(blob)
         if actual != expected:
-            raise ChecksumMismatch(
-                f"SHA-256 mismatch for {url}", details={"expected": expected, "actual": actual}
-            )
+            raise ChecksumMismatch(f"SHA-256 mismatch for {url}", details={"expected": expected, "actual": actual})
         key = None
         if self.store is not None:
             key = f"raw/{self.name}/{rel_path.removeprefix('data/futures/um/')}"
@@ -194,9 +190,7 @@ class BinanceArchiveProvider(Provider):
             if got is None and month is not None:
                 # Monthly archive not published yet (first days of a month): use daily files.
                 y, m = month
-                daily = [
-                    self._daily_path(sub, stem, date(y, m, d)) for d in range(1, monthrange(y, m)[1] + 1)
-                ]
+                daily = [self._daily_path(sub, stem, date(y, m, d)) for d in range(1, monthrange(y, m)[1] + 1)]
                 found = 0
                 for drel in daily:
                     dgot = self._download_verified(drel)

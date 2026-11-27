@@ -73,9 +73,7 @@ def seasonality(ts: IntArray, r: FloatArray, volume: FloatArray | None = None) -
                 se_abs_return=float(a[m].std(ddof=1) / np.sqrt(cnt)),
                 realized_vol=float(np.sqrt(np.mean(r[m] ** 2))),
                 mean_return=float(r[m].mean()),
-                relative_volume=float(np.mean(volume[m]) / vol_mean)
-                if volume is not None and vol_mean
-                else 1.0,
+                relative_volume=float(np.mean(volume[m]) / vol_mean) if volume is not None and vol_mean else 1.0,
             )
         )
     stat, p = kruskal(*groups)

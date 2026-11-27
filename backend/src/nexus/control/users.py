@@ -69,9 +69,7 @@ def create_user(
         pw = hash_password(password)
     except ValueError as exc:
         raise ValidationFailed(str(exc)) from exc
-    user = User(
-        email=email, display_name=display_name or email.split("@")[0], password_hash=pw, role=role.value
-    )
+    user = User(email=email, display_name=display_name or email.split("@")[0], password_hash=pw, role=role.value)
     s.add(user)
     s.flush()
     return user
@@ -83,11 +81,7 @@ def user_count(s: Session) -> int:
 
 def authenticate(s: Session, email: str, password: str) -> User:
     user = s.scalar(select(User).where(User.email == email.strip().lower()))
-    if (
-        not verify_password(password, user.password_hash if user else None)
-        or user is None
-        or not user.is_active
-    ):
+    if not verify_password(password, user.password_hash if user else None) or user is None or not user.is_active:
         raise AuthenticationRequired("invalid email or password")
     return user
 
@@ -141,9 +135,7 @@ def principal_from_api_key(s: Session, key: str) -> Principal | None:
     scopes = frozenset(Scope(x) for x in row.scopes) & ROLE_SCOPES[role]
     if row.last_used_at is None or t - row.last_used_at > 60_000:
         row.last_used_at = t
-    return Principal(
-        kind="api_key", user_id=user.id, api_key_id=row.id, role=role, scopes=scopes, email=user.email
-    )
+    return Principal(kind="api_key", user_id=user.id, api_key_id=row.id, role=role, scopes=scopes, email=user.email)
 
 
 def create_api_key(

@@ -121,9 +121,7 @@ def generate_market(seed: int = 7) -> SyntheticMarket:
     z = _student_t(rng, 5.0, n)
     n_market_jumps = int(rng.poisson(3.0 * n / HOURS_PER_YEAR))
     jump_idx = np.sort(rng.choice(np.arange(500, n - 500), size=n_market_jumps, replace=False))
-    jump_size = rng.uniform(7, 12, size=n_market_jumps) * rng.choice(
-        [-1.0, 1.0], size=n_market_jumps, p=[0.6, 0.4]
-    )
+    jump_size = rng.uniform(7, 12, size=n_market_jumps) * rng.choice([-1.0, 1.0], size=n_market_jumps, p=[0.6, 0.4])
     jumps = np.zeros(n)
     jumps[jump_idx] = jump_size
     f = np.empty(n)
@@ -201,14 +199,10 @@ def generate_market(seed: int = 7) -> SyntheticMarket:
         f_idx = np.flatnonzero(hours % 8 == 0)
         trailing = np.array([r[max(0, i - 8) : i].sum() for i in f_idx])
         rate = np.clip(0.0001 + 0.02 * trailing + 0.00005 * rng.standard_normal(len(f_idx)), -0.0075, 0.0075)
-        funding[asset.symbol] = Funding(
-            ts=ts[f_idx].copy(), rate=rate, interval_hours=np.full(len(f_idx), 8.0)
-        )
+        funding[asset.symbol] = Funding(ts=ts[f_idx].copy(), rate=rate, interval_hours=np.full(len(f_idx), 8.0))
 
     shocks.sort(key=lambda s: (s.ts, s.kind, s.symbols))
-    return SyntheticMarket(
-        seed=seed, ts=ts, regimes=regimes, bars=bars, funding=funding, shocks=tuple(shocks)
-    )
+    return SyntheticMarket(seed=seed, ts=ts, regimes=regimes, bars=bars, funding=funding, shocks=tuple(shocks))
 
 
 def ground_truth(symbol: str | None = None, seed: int = 7) -> dict[str, object]:
@@ -219,8 +213,7 @@ def ground_truth(symbol: str | None = None, seed: int = 7) -> dict[str, object]:
         "regime_changes": int(np.count_nonzero(np.diff(m.regimes))),
         "stressed_fraction": float(m.regimes.mean()),
         "shocks": [
-            {"ts": s.ts, "symbols": list(s.symbols), "kind": s.kind, "size_sigma": s.size_sigma}
-            for s in shocks
+            {"ts": s.ts, "symbols": list(s.symbols), "kind": s.kind, "size_sigma": s.size_sigma} for s in shocks
         ],
     }
 
@@ -239,9 +232,7 @@ class SyntheticProvider(Provider):
 
     def symbol_info(self, symbol: str) -> SymbolInfo:
         if symbol not in {a.symbol for a in UNIVERSE}:
-            raise NotFound(
-                f"unknown synthetic symbol {symbol}", details={"available": [a.symbol for a in UNIVERSE]}
-            )
+            raise NotFound(f"unknown synthetic symbol {symbol}", details={"available": [a.symbol for a in UNIVERSE]})
         base = symbol.split("-", 1)[1]
         return SymbolInfo(symbol, base, "USD", "synthetic", f"Synthetic perpetual {base} (seed {self.seed})")
 

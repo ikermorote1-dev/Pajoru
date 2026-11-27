@@ -38,9 +38,7 @@ class Services:
         db = Database(settings.database_url)
         if migrate:
             init_schema(db)
-        store: ObjectStore = (
-            MemoryObjectStore() if memory_store else LocalObjectStore(settings.object_store_path)
-        )
+        store: ObjectStore = MemoryObjectStore() if memory_store else LocalObjectStore(settings.object_store_path)
         services = cls(
             settings=settings,
             db=db,
@@ -99,6 +97,7 @@ def register_all_handlers() -> None:
 
     for module in (
         "nexus.data.jobs",
+        "nexus.risk.jobs",
         "nexus.butterfly.jobs",
         "nexus.quant.jobs",
         "nexus.investigator.jobs",

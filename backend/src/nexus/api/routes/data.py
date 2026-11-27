@@ -104,9 +104,7 @@ def get_bars(
     start: str | None = None,
     end: str | None = None,
     limit: int | None = Query(default=None, ge=1, le=200_000, description="most recent N bars"),
-    max_points: int | None = Query(
-        default=None, ge=10, le=20_000, description="LTTB downsampling for charts"
-    ),
+    max_points: int | None = Query(default=None, ge=10, le=20_000, description="LTTB downsampling for charts"),
 ) -> dict[str, Any]:
     row = get_series(s, series_id)
     bars = load_bars(s, series_id, to_ms(start) if start else None, to_ms(end) if end else None, limit=limit)

@@ -12,9 +12,7 @@ from nexus.config import Settings
 from nexus.services import Services
 
 FIXTURES = Path(__file__).parent / "fixtures"
-POSTGRES_URL = os.environ.get(
-    "NEXUS_TEST_POSTGRES_URL"
-)  # e.g. postgresql://postgres@127.0.0.1:55432/postgres
+POSTGRES_URL = os.environ.get("NEXUS_TEST_POSTGRES_URL")  # e.g. postgresql://postgres@127.0.0.1:55432/postgres
 REDIS_URL = os.environ.get("NEXUS_TEST_REDIS_URL")
 
 
@@ -50,9 +48,7 @@ def postgres_url() -> Iterator[str]:
     if not POSTGRES_URL:
         pytest.skip("NEXUS_TEST_POSTGRES_URL not set")
     name = f"nexus_t_{secrets.token_hex(4)}"
-    admin = create_engine(
-        POSTGRES_URL.replace("postgresql://", "postgresql+psycopg://"), isolation_level="AUTOCOMMIT"
-    )
+    admin = create_engine(POSTGRES_URL.replace("postgresql://", "postgresql+psycopg://"), isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
         conn.execute(text(f'CREATE DATABASE "{name}"'))
     base = POSTGRES_URL.rsplit("/", 1)[0]

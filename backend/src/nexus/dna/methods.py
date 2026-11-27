@@ -115,9 +115,7 @@ CORRELATION = register(
         status=Status.ESTIMATED,
         summary="Pearson or Spearman correlation of log returns on the common timestamps; Fisher-z 95 % intervals; "
         "Ledoit–Wolf shrinkage towards a scaled identity for a well-conditioned covariance.",
-        assumptions=(
-            "Independent observations for the Fisher interval (returns are not i.i.d. in practice).",
-        ),
+        assumptions=("Independent observations for the Fisher interval (returns are not i.i.d. in practice).",),
         limitations=(
             "Correlations are unstable across regimes; inspect rolling correlations.",
             "Volatility clustering makes Fisher intervals too narrow.",
@@ -146,9 +144,7 @@ SEASONALITY = register(
         status=Status.ESTIMATED,
         summary="Mean |return|, realised volatility and relative volume by UTC hour and weekday, with standard errors "
         "and a Kruskal–Wallis test of equality across hours.",
-        limitations=(
-            "Daylight-saving shifts of traditional markets move UTC patterns by one hour twice a year.",
-        ),
+        limitations=("Daylight-saving shifts of traditional markets move UTC patterns by one hour twice a year.",),
     )
 )
 

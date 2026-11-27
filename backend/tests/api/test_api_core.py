@@ -79,16 +79,12 @@ class TestAuth:
         # new key works, then revoke it
         key = r.json()["key"]
         assert c.get("/api/v1/series", headers={"Authorization": f"Bearer {key}"}).status_code == 200
-        assert (
-            c.delete(f"/api/v1/auth/keys/{r.json()['id']}", headers={"X-CSRF-Token": csrf}).status_code == 200
-        )
+        assert c.delete(f"/api/v1/auth/keys/{r.json()['id']}", headers={"X-CSRF-Token": csrf}).status_code == 200
         assert api.client.get("/api/v1/series", headers={"Authorization": f"Bearer {key}"}).status_code == 401
         assert c.post("/api/v1/auth/logout", headers={"X-CSRF-Token": csrf}).status_code == 200
 
     def test_wrong_password(self, api: Ctx) -> None:
-        r = api.client.post(
-            "/api/v1/auth/login", json={"email": "researcher@test.local", "password": "nope nope nope"}
-        )
+        r = api.client.post("/api/v1/auth/login", json={"email": "researcher@test.local", "password": "nope nope nope"})
         assert r.status_code == 401
 
     def test_key_scopes_cannot_exceed_role(self, api: Ctx) -> None:
@@ -96,15 +92,11 @@ class TestAuth:
         csrf = c.post("/api/v1/auth/login", json={"email": "viewer@test.local", "password": PASSWORD}).json()[
             "csrf_token"
         ]
-        r = c.post(
-            "/api/v1/auth/keys", json={"name": "x", "scopes": ["admin"]}, headers={"X-CSRF-Token": csrf}
-        )
+        r = c.post("/api/v1/auth/keys", json={"name": "x", "scopes": ["admin"]}, headers={"X-CSRF-Token": csrf})
         assert r.status_code == 403  # viewer lacks the research scope needed to manage keys
 
     def test_registration(self, api: Ctx) -> None:
-        r = api.client.post(
-            "/api/v1/auth/register", json={"email": "new@test.local", "password": "long enough pw"}
-        )
+        r = api.client.post("/api/v1/auth/register", json={"email": "new@test.local", "password": "long enough pw"})
         assert r.status_code == 200 and r.json()["role"] == "researcher"
         assert (
             api.client.post(
@@ -116,9 +108,7 @@ class TestAuth:
 
 class TestRateLimit:
     def test_429_with_retry_after(self, tmp_path) -> None:  # type: ignore[no-untyped-def]
-        settings = make_settings(
-            tmp_path, public_read=True, rate_limit_capacity=3, rate_limit_refill_per_s=0.01
-        )
+        settings = make_settings(tmp_path, public_read=True, rate_limit_capacity=3, rate_limit_refill_per_s=0.01)
         services = Services.create(settings)
         with TestClient(create_app(settings, services)) as c:
             codes = [c.get("/api/v1/series").status_code for _ in range(5)]

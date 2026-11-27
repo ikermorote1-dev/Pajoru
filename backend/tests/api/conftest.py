@@ -52,9 +52,7 @@ def api(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Ctx]:
     series: dict[str, int] = {}
     for sym in ("SYN-BTC", "SYN-ETH", "SYN-SOL"):
         series[sym] = int(ingest(services, p, sym, "1h", START, END)["series_id"])
-    series["SYN-BTC-funding"] = int(
-        ingest(services, p, "SYN-BTC", "1h", START, END, kind="funding")["series_id"]
-    )
+    series["SYN-BTC-funding"] = int(ingest(services, p, "SYN-BTC", "1h", START, END, kind="funding")["series_id"])
     keys: dict[str, str] = {}
     with services.db.session() as s:
         for role in (Role.VIEWER, Role.RESEARCHER, Role.ADMIN):

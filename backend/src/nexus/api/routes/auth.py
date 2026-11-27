@@ -43,18 +43,12 @@ class MeOut(BaseModel):
 
 def _set_session_cookies(response: Response, token: str, csrf: str, *, secure: bool, ttl_hours: int) -> None:
     max_age = ttl_hours * 3600
-    response.set_cookie(
-        SESSION_COOKIE, token, max_age=max_age, httponly=True, samesite="lax", secure=secure, path="/"
-    )
-    response.set_cookie(
-        CSRF_COOKIE, csrf, max_age=max_age, httponly=False, samesite="lax", secure=secure, path="/"
-    )
+    response.set_cookie(SESSION_COOKIE, token, max_age=max_age, httponly=True, samesite="lax", secure=secure, path="/")
+    response.set_cookie(CSRF_COOKIE, csrf, max_age=max_age, httponly=False, samesite="lax", secure=secure, path="/")
 
 
 @router.post("/login", summary="Start a browser session (httpOnly cookie + CSRF token)")
-def login(
-    body: LoginIn, request: Request, response: Response, services: ServicesDep, s: SessionDep
-) -> dict[str, Any]:
+def login(body: LoginIn, request: Request, response: Response, services: ServicesDep, s: SessionDep) -> dict[str, Any]:
     user = users.authenticate(s, body.email, body.password)
     token = users.open_session(
         s, user, ttl_hours=services.settings.session_ttl_hours, user_agent=request.headers.get("user-agent")
@@ -84,9 +78,7 @@ def logout(request: Request, response: Response, s: SessionDep, principal: AnyPr
 def register(body: RegisterIn, services: ServicesDep, s: SessionDep) -> dict[str, Any]:
     if not services.settings.allow_registration:
         raise PermissionDenied("registration is disabled on this deployment")
-    user = users.create_user(
-        s, body.email, body.password, display_name=body.display_name, role=Role.RESEARCHER
-    )
+    user = users.create_user(s, body.email, body.password, display_name=body.display_name, role=Role.RESEARCHER)
     return {"user_id": user.id, "email": user.email, "role": user.role}
 
 
@@ -123,9 +115,7 @@ def _key_out(row: ApiKey) -> dict[str, Any]:
 
 @router.get("/keys", summary="List your API keys (secrets are never returned)")
 def list_keys(principal: ResearchPrincipal, s: SessionDep) -> dict[str, Any]:
-    rows = s.scalars(
-        select(ApiKey).where(ApiKey.user_id == principal.user_id).order_by(ApiKey.created_at.desc())
-    )
+    rows = s.scalars(select(ApiKey).where(ApiKey.user_id == principal.user_id).order_by(ApiKey.created_at.desc()))
     return {"items": [_key_out(r) for r in rows]}
 
 

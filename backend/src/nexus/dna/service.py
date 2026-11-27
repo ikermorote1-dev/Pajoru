@@ -124,9 +124,7 @@ def garch(s: Session, series_id: int, start: int | None, end: int | None) -> Res
             "half_life_hours": None
             if fit.half_life is None
             else fit.half_life * ({"1h": 1, "4h": 4, "1d": 24}.get(w.resolution, 1)),
-            "long_run_vol_annualised": None
-            if fit.long_run_var is None
-            else math.sqrt(fit.long_run_var * ppy),
+            "long_run_vol_annualised": None if fit.long_run_var is None else math.sqrt(fit.long_run_var * ppy),
             "loglik": fit.loglik,
             "aic": fit.aic,
             "bic": fit.bic,
@@ -267,11 +265,7 @@ def anomalies(
         if w.series.provider == "synthetic":
             gt_shocks = cast(list[dict[str, Any]], ground_truth(w.series.symbol)["shocks"])
             shocks_gt = np.array(
-                [
-                    g["ts"]
-                    for g in gt_shocks
-                    if g["kind"] in ("market_jump", "idio_jump") and ts[0] <= g["ts"] <= ts[-1]
-                ]
+                [g["ts"] for g in gt_shocks if g["kind"] in ("market_jump", "idio_jump") and ts[0] <= g["ts"] <= ts[-1]]
             )
             spikes_gt = np.array(
                 [g["ts"] for g in gt_shocks if g["kind"] == "volume_spike" and ts[0] <= g["ts"] <= ts[-1]]
@@ -299,16 +293,12 @@ def anomalies(
 
 
 # --------------------------------------------------------------------------- seasonality & fingerprint
-def seasonal_profile(
-    s: Session, series_id: int, start: int | None, end: int | None
-) -> Result[dict[str, Any]]:
+def seasonal_profile(s: Session, series_id: int, start: int | None, end: int | None) -> Result[dict[str, Any]]:
     w = load_window(s, series_id, start, end, min_bars=24 * 14 + 1)
     if int(w.bars.ts[1] - w.bars.ts[0]) > HOUR_MS:
         raise ValidationFailed("seasonality requires hourly (or finer) data")
     r = w.bars.log_returns()
-    res = _cached(
-        ANALYTICS_CACHE, "dna.season", w, {}, lambda: seasonality(w.bars.ts[1:], r, w.bars.volume[1:])
-    )
+    res = _cached(ANALYTICS_CACHE, "dna.season", w, {}, lambda: seasonality(w.bars.ts[1:], r, w.bars.volume[1:]))
     warnings = w.warnings()
     if res.kruskal_p >= 0.05:
         warnings.append("no statistically significant difference across hours (Kruskal–Wallis p ≥ 0.05)")
@@ -320,9 +310,7 @@ def seasonal_profile(
     )
 
 
-def behaviour_fingerprint(
-    s: Session, series_id: int, start: int | None, end: int | None
-) -> Result[dict[str, Any]]:
+def behaviour_fingerprint(s: Session, series_id: int, start: int | None, end: int | None) -> Result[dict[str, Any]]:
     w = load_window(s, series_id, start, end, min_bars=11)
     f = fingerprint(w.bars, periods_per_year(w.resolution))
     value = {"features": f, "descriptions": dict(FEATURES)}
@@ -398,9 +386,7 @@ def _aligned(
     assert common is not None
     if len(common) < 30:
         raise InsufficientData("fewer than 30 common timestamps across the series")
-    closes = {
-        w.series.symbol + f"#{w.series.id}": w.bars.close[np.searchsorted(w.bars.ts, common)] for w in windows
-    }
+    closes = {w.series.symbol + f"#{w.series.id}": w.bars.close[np.searchsorted(w.bars.ts, common)] for w in windows}
     return windows, common, closes
 
 
@@ -447,9 +433,7 @@ def correlation(
             "names": names,
         },
         snapshots=[w.snapshot.sha256 for w in windows],
-        uncertainty=Uncertainty(
-            kind="ci", level=0.95, note="Fisher-z intervals per pair in value.ci_low/ci_high"
-        ),
+        uncertainty=Uncertainty(kind="ci", level=0.95, note="Fisher-z intervals per pair in value.ci_low/ci_high"),
         warnings=sorted(set(warnings)),
     )
 

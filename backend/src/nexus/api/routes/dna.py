@@ -55,9 +55,7 @@ def regimes(
     resolution: str | None = Query(None, pattern="^(1h|4h|1d)$"),
     seed: int = Query(0, ge=0),
 ) -> dict[str, Any]:
-    return _out(
-        service.regimes(s, series_id, *_range(start, end), n_states=states, resolution=resolution, seed=seed)
-    )
+    return _out(service.regimes(s, series_id, *_range(start, end), n_states=states, resolution=resolution, seed=seed))
 
 
 @router.get("/{series_id}/anomalies", response_model=ResultEnvelope, summary="Statistical anomalies")
@@ -107,9 +105,7 @@ def analogs(
     horizon: int | None = Query(None, ge=1, le=2000),
     resolution: str | None = Query("1d", pattern="^(1h|4h|1d)$"),
 ) -> dict[str, Any]:
-    return _out(
-        service.analogs(s, series_id, window_bars=window, k=k, horizon_bars=horizon, resolution=resolution)
-    )
+    return _out(service.analogs(s, series_id, window_bars=window, k=k, horizon_bars=horizon, resolution=resolution))
 
 
 class CorrelationIn(BaseModel):
@@ -143,9 +139,7 @@ def lead_lag(
     return _out(service.lead_lag_scan(s, a, b, *_range(start, end), max_lag=max_lag, resolution=resolution))
 
 
-@router.get(
-    "/rolling-correlation", response_model=ResultEnvelope, summary="Rolling correlation of two series"
-)
+@router.get("/rolling-correlation", response_model=ResultEnvelope, summary="Rolling correlation of two series")
 def rolling_correlation(
     a: int,
     b: int,

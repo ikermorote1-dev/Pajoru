@@ -84,16 +84,12 @@ def _binance_transport(files: dict[str, bytes], checksums: dict[str, str]) -> ht
 class TestBinanceArchiveProvider:
     REL = "data/futures/um/monthly/klines/BTCUSDT/1h/BTCUSDT-1h-2024-01.zip"
 
-    def _provider(
-        self, blob: bytes, checksum: str, store: MemoryObjectStore | None = None
-    ) -> BinanceArchiveProvider:
+    def _provider(self, blob: bytes, checksum: str, store: MemoryObjectStore | None = None) -> BinanceArchiveProvider:
         http = HttpClient(transport=_binance_transport({self.REL: blob}, {self.REL: checksum}), retries=0)
         return BinanceArchiveProvider("https://data.binance.vision", store=store, http=http)
 
     def test_verified_download_is_parsed_and_archived(self) -> None:
-        blob = _zip(
-            "BTCUSDT-1h-2024-01.csv", (FIXTURES / "binance_um_BTCUSDT_1h_2024-01_head.csv").read_text()
-        )
+        blob = _zip("BTCUSDT-1h-2024-01.csv", (FIXTURES / "binance_um_BTCUSDT_1h_2024-01_head.csv").read_text())
         store = MemoryObjectStore()
         p = self._provider(blob, hashlib.sha256(blob).hexdigest(), store)
         res = p.fetch_bars("BTCUSDT", "1h", to_ms("2024-01-01"), to_ms("2024-01-31T23:00:00Z"))
@@ -103,9 +99,7 @@ class TestBinanceArchiveProvider:
 
     def test_checksum_mismatch_is_rejected(self) -> None:
         """Acceptance B-1."""
-        blob = _zip(
-            "BTCUSDT-1h-2024-01.csv", (FIXTURES / "binance_um_BTCUSDT_1h_2024-01_head.csv").read_text()
-        )
+        blob = _zip("BTCUSDT-1h-2024-01.csv", (FIXTURES / "binance_um_BTCUSDT_1h_2024-01_head.csv").read_text())
         p = self._provider(blob, "0" * 64)
         with pytest.raises(ChecksumMismatch):
             p.fetch_bars("BTCUSDT", "1h", to_ms("2024-01-01"), to_ms("2024-01-31T23:00:00Z"))
@@ -122,17 +116,13 @@ class TestBinanceArchiveProvider:
 
 class TestHyperliquid:
     def test_parse_recorded_candles(self) -> None:
-        bars = parse_candles(
-            json.loads((FIXTURES / "hyperliquid_candles_BTC_1h_2026-11-27.json").read_text())
-        )
+        bars = parse_candles(json.loads((FIXTURES / "hyperliquid_candles_BTC_1h_2026-11-27.json").read_text()))
         assert len(bars) == 6
         assert np.all(np.diff(bars.ts) == 3_600_000)
         assert np.all(bars.high >= bars.low)
 
     def test_early_daily_history_has_zero_volume(self) -> None:
-        bars = parse_candles(
-            json.loads((FIXTURES / "hyperliquid_candles_BTC_1d_2023-01-01.json").read_text())
-        )
+        bars = parse_candles(json.loads((FIXTURES / "hyperliquid_candles_BTC_1d_2023-01-01.json").read_text()))
         assert np.all(bars.volume == 0)  # real provider quirk the quality checker must flag
 
     def test_parse_funding_rounds_to_hour(self) -> None:
@@ -148,9 +138,7 @@ class TestHyperliquid:
             calls.append(body)
             return httpx.Response(200, json=candles if len(calls) == 1 else [])
 
-        p = HyperliquidProvider(
-            "https://api.hyperliquid.xyz", http=HttpClient(transport=httpx.MockTransport(handler))
-        )
+        p = HyperliquidProvider("https://api.hyperliquid.xyz", http=HttpClient(transport=httpx.MockTransport(handler)))
         start = candles[0]["t"]
         res = p.fetch_bars("BTC", "1h", start, start + 3_600_000 * 12_000)
         assert len(calls) == 3  # 12 000 candles / 5 000 per page
@@ -163,11 +151,7 @@ class TestHyperliquid:
 
 class TestCsvImport:
     def test_aliases_and_timezone(self) -> None:
-        text = (
-            "Date,Open,High,Low,Close,Volume\n"
-            "2024-01-01 09:00,1,2,0.5,1.5,10\n"
-            "2024-01-01 10:00,1.5,2,1,1.8,12\n"
-        )
+        text = "Date,Open,High,Low,Close,Volume\n2024-01-01 09:00,1,2,0.5,1.5,10\n2024-01-01 10:00,1.5,2,1,1.8,12\n"
         bars = parse_ohlcv_csv(text, source_timezone="Europe/Madrid")
         assert bars.ts[0] == to_ms("2024-01-01T08:00:00Z")
 

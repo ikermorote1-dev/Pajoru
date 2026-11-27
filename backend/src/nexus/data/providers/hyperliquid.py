@@ -97,9 +97,7 @@ class HyperliquidProvider(Provider):
 
     def symbol_info(self, symbol: str) -> SymbolInfo:
         coin = coin_from_symbol(symbol)
-        return SymbolInfo(
-            coin, coin, "USD", "crypto_perpetual", f"{coin} perpetual (Hyperliquid, USDC margin)"
-        )
+        return SymbolInfo(coin, coin, "USD", "crypto_perpetual", f"{coin} perpetual (Hyperliquid, USDC margin)")
 
     def universe(self) -> list[dict[str, Any]]:
         meta = self._info({"type": "meta"})
@@ -162,9 +160,7 @@ class HyperliquidProvider(Provider):
             ts=np.concatenate([p.ts for p in parts]),
             rate=np.concatenate([p.rate for p in parts]),
             interval_hours=np.concatenate([p.interval_hours for p in parts]),
-            premium=np.concatenate(
-                [p.premium if p.premium is not None else np.full(len(p), np.nan) for p in parts]
-            ),
+            premium=np.concatenate([p.premium if p.premium is not None else np.full(len(p), np.nan) for p in parts]),
         ).normalised()
         return FundingResult(f, sources, [])
 

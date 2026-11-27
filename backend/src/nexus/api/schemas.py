@@ -23,9 +23,7 @@ class ErrorEnvelope(BaseModel):
 class ResultEnvelope(BaseModel):
     """Every analytical response: value + epistemic status + provenance."""
 
-    model_config = ConfigDict(
-        json_schema_extra={"description": "See ARCHITECTURE.md §2 (epistemic contract)."}
-    )
+    model_config = ConfigDict(json_schema_extra={"description": "See ARCHITECTURE.md §2 (epistemic contract)."})
 
     status: Status
     value: Any

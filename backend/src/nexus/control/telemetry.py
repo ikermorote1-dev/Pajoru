@@ -74,9 +74,7 @@ class TelemetryRecorder:
                 if audit:
                     s.bulk_insert_mappings(AuditLog.__mapper__, audit)
         except Exception:
-            log.exception(
-                "failed to flush telemetry", extra={"usage_rows": len(usage), "audit_rows": len(audit)}
-            )
+            log.exception("failed to flush telemetry", extra={"usage_rows": len(usage), "audit_rows": len(audit)})
 
     def start(self, interval_s: float = 2.0) -> None:
         if self._thread is not None:

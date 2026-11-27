@@ -53,9 +53,9 @@ def _normalise(obj: Any, float_digits: int | None) -> Any:
 
 def canonical_json(obj: Any, *, float_digits: int | None = None) -> bytes:
     """Deterministic JSON bytes: sorted keys, no whitespace, normalised numbers."""
-    return json.dumps(
-        _normalise(obj, float_digits), sort_keys=True, separators=(",", ":"), ensure_ascii=False
-    ).encode("utf-8")
+    return json.dumps(_normalise(obj, float_digits), sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode(
+        "utf-8"
+    )
 
 
 def hash_object(obj: Any, *, float_digits: int | None = None) -> str:

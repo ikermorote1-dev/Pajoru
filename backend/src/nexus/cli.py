@@ -101,11 +101,7 @@ def cmd_ingest(args: argparse.Namespace) -> int:
                 to_ms(args.end),
                 kind=args.kind,
             )
-            print(
-                json.dumps(
-                    {"symbol": symbol, **{k: v for k, v in res.items() if k != "snapshot"}}, default=str
-                )
-            )
+            print(json.dumps({"symbol": symbol, **{k: v for k, v in res.items() if k != "snapshot"}}, default=str))
     finally:
         services.close()
     return 0
@@ -152,9 +148,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
                 admin_pw = os.environ.get("NEXUS_DEMO_ADMIN_PASSWORD") or secrets.token_urlsafe(12)
                 demo_pw = os.environ.get("NEXUS_DEMO_PASSWORD") or secrets.token_urlsafe(12)
                 create_user(s, "admin@nexus.local", admin_pw, display_name="Admin", role=Role.ADMIN)
-                create_user(
-                    s, "researcher@nexus.local", demo_pw, display_name="Researcher", role=Role.RESEARCHER
-                )
+                create_user(s, "researcher@nexus.local", demo_pw, display_name="Researcher", role=Role.RESEARCHER)
                 print("users created (passwords shown once):")
                 print(f"  admin@nexus.local       {admin_pw}")
                 print(f"  researcher@nexus.local  {demo_pw}")
@@ -204,9 +198,7 @@ def build_parser() -> argparse.ArgumentParser:
     i.set_defaults(fn=cmd_ingest)
 
     d = sub.add_parser("demo", help="seed a demo workspace")
-    d.add_argument(
-        "--real", action="store_true", help="also download real Binance USD-M data (SHA-256 verified)"
-    )
+    d.add_argument("--real", action="store_true", help="also download real Binance USD-M data (SHA-256 verified)")
     d.add_argument("--real-start", default="2022-01-01")
     d.add_argument("--real-end", default="2026-10-31T23:00:00Z")
     d.add_argument("--symbols", nargs="*")

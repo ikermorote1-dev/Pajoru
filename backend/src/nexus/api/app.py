@@ -104,9 +104,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
         )
 
     @app.middleware("http")
-    async def request_context(
-        request: Request, call_next: Callable[[Request], Awaitable[Response]]
-    ) -> Response:
+    async def request_context(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
         rid = request.headers.get("x-request-id") or secrets.token_hex(8)
         rid = rid[:64]
         token = request_id_var.set(rid)
@@ -151,9 +149,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
                             "path": request.url.path[:400],
                             "status_code": status,
                             "request_id": rid,
-                            "ip_hash": ip_fingerprint(
-                                request.client.host if request.client else None, secret
-                            ),
+                            "ip_hash": ip_fingerprint(request.client.host if request.client else None, secret),
                             "details": {"api_key_id": getattr(principal, "api_key_id", None)},
                         }
                     )
@@ -177,9 +173,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
 
     @app.exception_handler(RequestValidationError)
     async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
-        errors = [
-            {"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()
-        ]
+        errors = [{"loc": list(e.get("loc", [])), "msg": e.get("msg"), "type": e.get("type")} for e in exc.errors()]
         return _error(422, "validation_failed", "request validation failed", {"errors": errors})
 
     @app.exception_handler(StarletteHTTPException)

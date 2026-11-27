@@ -152,9 +152,7 @@ class HttpClient:
                     return resp
             if attempt < self.retries:
                 sleep = self.backoff_s * (2**attempt)
-                log.info(
-                    "retrying provider request", extra={"url": url, "attempt": attempt + 1, "sleep_s": sleep}
-                )
+                log.info("retrying provider request", extra={"url": url, "attempt": attempt + 1, "sleep_s": sleep})
                 time.sleep(sleep)
         raise ProviderError(f"request to {url} failed after {self.retries + 1} attempts: {last_exc}")
 

@@ -62,9 +62,7 @@ def resolve_principal(request: Request, services: Services) -> Principal:
             raise PermissionDenied("missing or invalid CSRF token")
     if principal is None:
         principal = (
-            Principal(kind="anonymous", scopes=frozenset({Scope.READ}))
-            if services.settings.public_read
-            else ANONYMOUS
+            Principal(kind="anonymous", scopes=frozenset({Scope.READ})) if services.settings.public_read else ANONYMOUS
         )
     request.state.principal = principal
     return principal
