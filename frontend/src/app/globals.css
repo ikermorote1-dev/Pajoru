@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+/*
+ * NEXUS Ω design tokens. Dark, navy surfaces with a restrained cyan accent.
+ * Series colours are the validated categorical palette (dataviz validator: all checks pass
+ * on #0b1424 — worst adjacent CVD ΔE 10.1, all ≥ 3:1 contrast). Status colours are reserved
+ * for good/warning/serious/critical and always ship with an icon and a label.
+ */
+@theme {
+  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: #060b16;
+  --color-surface: #0b1424;
+  --color-surface-2: #0f1b30;
+  --color-surface-3: #14233c;
+  --color-line: #1c2a40;
+  --color-line-strong: #2b3b55;
+
+  --color-ink: #e6edf7;
+  --color-ink-2: #a8b7cc;
+  --color-ink-3: #7489a6;
+
+  --color-accent: #22d3ee;
+  --color-accent-strong: #67e8f9;
+  --color-accent-dim: #0e7490;
+
+  --color-good: #0aac23;
+  --color-warning: #fbb315;
+  --color-serious: #f18a59;
+  --color-critical: #dc3c3d;
+
+  --color-s1: #338ced;
+  --color-s2: #e76624;
+  --color-s3: #00a888;
+  --color-s4: #d28e05;
+  --color-s5: #e24d8b;
+  --color-s6: #0aac23;
+  --color-s7: #9887ef;
+  --color-s8: #eb6263;
+
+  --color-st-observed: #8fb3ff;
+  --color-st-calculated: #22d3ee;
+  --color-st-estimated: #9887ef;
+  --color-st-hypothesis: #d28e05;
+  --color-st-simulated: #e24d8b;
+  --color-st-unknown: #7489a6;
+
+  --radius-panel: 10px;
+  --shadow-panel: 0 0 0 1px rgb(28 42 64 / 1), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+}
+
+:root {
+  color-scheme: dark;
+  --chart-grid: #17253a;
+  --chart-axis: #2b3b55;
+  --chart-ink: #a8b7cc;
+  --chart-ink-strong: #e6edf7;
+  --chart-surface: #0b1424;
+}
+
+html,
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  min-height: 100dvh;
+  background-image:
+    radial-gradient(1200px 500px at 15% -10%, rgb(34 211 238 / 0.06), transparent 60%),
+    radial-gradient(900px 400px at 100% 0%, rgb(51 140 237 / 0.05), transparent 60%);
+  background-attachment: fixed;
+}
+
+.num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: rgb(34 211 238 / 0.3);
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2b3b55 transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+.skeleton {
+  background: linear-gradient(90deg, #0f1b30 0%, #14233c 50%, #0f1b30 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  0% { background-position: 100% 0; }
+  100% { background-position: -100% 0; }
+}
