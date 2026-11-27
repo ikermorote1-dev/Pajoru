@@ -1,0 +1,120 @@
+name: CI
+
+on:
+  push:
+    branches: ["main", "claude/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (lint, types, tests on TimescaleDB + Redis, audit)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: timescale/timescaledb:latest-pg16
+        env: { POSTGRES_PASSWORD: postgres }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    defaults: { run: { working-directory: backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - name: Install
+        run: |
+          pip install uv
+          uv venv .venv && . .venv/bin/activate
+          uv pip install -e ".[dev]" -e ../sdk/python "websockets>=12"
+      - name: Ruff
+        run: . .venv/bin/activate && ruff check src tests && ruff format --check src tests
+      - name: Mypy (strict)
+        run: . .venv/bin/activate && mypy
+      - name: Tests (SQLite + PostgreSQL/TimescaleDB + SDK against a live server)
+        env:
+          NEXUS_TEST_POSTGRES_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          NEXUS_TEST_REDIS_URL: redis://localhost:6379/0
+        run: . .venv/bin/activate && pytest tests ../sdk/python/tests -o addopts="" -q --cov=nexus --cov-report=term-missing:skip-covered
+      - name: Dependency audit
+        run: . .venv/bin/activate && pip-audit --skip-editable
+
+  sdk-typescript:
+    name: TypeScript SDK
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: sdk/typescript } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: sdk/typescript/package-lock.json }
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+
+  frontend:
+    name: Frontend (lint, types, unit tests, build, audit)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+        env: { NEXT_TELEMETRY_DISABLED: "1" }
+      - run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: End-to-end (Playwright against API + web)
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22", cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - name: Start API with the synthetic demo universe
+        working-directory: backend
+        env:
+          NEXUS_DATABASE_URL: sqlite:///./var/e2e.db
+          NEXUS_PUBLIC_READ: "true"
+          NEXUS_DEMO_PASSWORD: e2e-researcher-pass
+          NEXUS_DEMO_ADMIN_PASSWORD: e2e-admin-password
+        run: |
+          pip install -e .
+          nexus demo
+          nohup nexus serve --port 8000 > api.log 2>&1 &
+      - name: Build and start web
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          nohup npm start > web.log 2>&1 &
+          npx playwright install --with-deps chromium
+          for i in $(seq 1 60); do curl -fsS http://127.0.0.1:3000/ >/dev/null && break; sleep 1; done
+      - name: Playwright
+        working-directory: frontend
+        env: { E2E_PASSWORD: e2e-researcher-pass }
+        run: npx playwright test --trace off
+
+  docker:
+    name: Docker images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f infra/docker/backend.Dockerfile -t nexus-omega-api .
+      - run: docker build -f infra/docker/frontend.Dockerfile -t nexus-omega-web .
+      - run: docker compose config --quiet

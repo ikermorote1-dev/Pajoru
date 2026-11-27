@@ -1,0 +1,65 @@
+# NEXUS Ω — full stack: TimescaleDB, Redis, API, worker, web.
+#   docker compose up -d --build
+#   docker compose --profile demo run --rm seed     # synthetic universe + real Binance archives
+# Local development defaults. Before exposing the stack: set NEXUS_ENV=production, a random NEXUS_SECRET_KEY
+# (production refuses the placeholder), NEXUS_COOKIE_SECURE=true behind TLS, and decide on registration.
+name: nexus-omega
+
+x-backend: &backend
+  build: { context: ., dockerfile: infra/docker/backend.Dockerfile }
+  environment:
+    NEXUS_ENV: ${NEXUS_ENV:-development}
+    NEXUS_DATABASE_URL: postgresql://nexus:nexus@db:5432/nexus
+    NEXUS_REDIS_URL: redis://redis:6379/0
+    NEXUS_SECRET_KEY: ${NEXUS_SECRET_KEY:-change-me-to-a-long-random-string-of-32-chars}
+    NEXUS_PUBLIC_READ: ${NEXUS_PUBLIC_READ:-true}
+    NEXUS_ALLOW_REGISTRATION: ${NEXUS_ALLOW_REGISTRATION:-true}
+    NEXUS_EMBEDDED_WORKER: "false"
+    NEXUS_LLM_PROVIDERS: ${NEXUS_LLM_PROVIDERS:-["offline"]}
+    NEXUS_ANTHROPIC_API_KEY: ${NEXUS_ANTHROPIC_API_KEY:-}
+  volumes: [objects:/data]
+  depends_on:
+    db: { condition: service_healthy }
+    redis: { condition: service_healthy }
+  restart: unless-stopped
+
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment: { POSTGRES_USER: nexus, POSTGRES_PASSWORD: nexus, POSTGRES_DB: nexus }
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus"], interval: 5s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck: { test: ["CMD", "redis-cli", "ping"], interval: 5s, timeout: 3s, retries: 20 }
+    restart: unless-stopped
+
+  api:
+    <<: *backend
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *backend
+    command: ["nexus", "worker"]
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/frontend.Dockerfile
+      args: { NEXUS_API_URL: http://api:8000 }  # baked into the rewrite table at build time
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  seed:
+    <<: *backend
+    profiles: [demo]
+    restart: "no"
+    command: ["nexus", "demo", "--real", "--real-start", "2023-01-01"]
+
+volumes:
+  pgdata:
+  objects:
