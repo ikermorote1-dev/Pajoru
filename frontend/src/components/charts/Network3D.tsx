@@ -113,11 +113,12 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
   useEffect(() => {
     const st = state.current;
     if (!st) return;
-    const scale = (() => {
-      const r = Math.max(1e-6, ...nodes.map((n) => Math.hypot(n.x, n.y, n.z)));
-      return 1.1 / r;
-    })();
-    const target = nodes.map((n) => new THREE.Vector3(n.x * scale, n.y * scale, n.z * scale));
+    // Centre on the centroid and scale uniformly (the API layout is SMACOF-refined, so no distortion is needed).
+    const m = nodes.length || 1;
+    const [cx, cy, cz] = (["x", "y", "z"] as const).map((k) => nodes.reduce((a, n) => a + n[k], 0) / m);
+    const rmax = Math.max(1e-9, ...nodes.map((n) => Math.hypot(n.x - cx, n.y - cy, n.z - cz)));
+    const k = 1.1 / rmax;
+    const target = nodes.map((n) => new THREE.Vector3((n.x - cx) * k, (n.y - cy) * k, (n.z - cz) * k));
     const sameSet = st.mesh && (st.mesh.userData.ids as number[]).join() === nodes.map((n) => n.id).join();
     if (!sameSet) {
       if (st.mesh) { st.scene.remove(st.mesh); st.mesh.geometry.dispose(); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { CandleChart, type ChartMarker } from "@/components/charts/CandleChart";
 import { Heatmap, LineChart, SERIES, type Point } from "@/components/charts";
 import { SeriesPicker, MultiSeriesPicker, familyOf } from "@/components/SeriesPicker";
@@ -36,20 +36,19 @@ function useAnalysis<T>(key: string, sid: number | undefined, path: string, quer
 
 export default function MarketDNA() {
   const series = useSeries();
-  const [sid, setSid] = usePersistentState<number | undefined>("dna.series", undefined);
+  const [stored, setSid] = usePersistentState<number | undefined>("dna.series", undefined);
   const [range, setRange] = usePersistentState("dna.range", "365");
   const [tab, setTab] = useState<"behaviour" | "regimes" | "anomalies" | "correlation">("behaviour");
   const items = useMemo(() => series.data ?? [], [series.data]);
-  useEffect(() => {
-    if (items.length && (sid === undefined || !items.some((s) => s.id === sid))) setSid(defaultSeries(items)?.id);
-  }, [items, sid, setSid]);
+  const sid = stored !== undefined && items.some((s) => s.id === stored) ? stored : defaultSeries(items)?.id;
   const current = items.find((s) => s.id === sid);
   const days = RANGES.find((r) => r.id === range)?.days ?? 365;
   const start = current?.last_ts && days ? new Date(current.last_ts - days * 86_400_000).toISOString() : undefined;
   const q = { start };
   const bars = useQuery({
     queryKey: ["bars", sid, start],
-    queryFn: () => api.get<{ rows: [number, number, number, number, number, number][] }>(`/series/${sid}/bars`, { start, max_points: 3000 }),
+    // ~1 candle per pixel: longer windows are aggregated server-side (true OHLC ranges, not point selection).
+    queryFn: () => api.get<{ rows: [number, number, number, number, number, number][]; resolution: string; downsampled: boolean }>(`/series/${sid}/bars`, { start, max_points: 1000 }),
     enabled: sid !== undefined,
   });
   const vol = useAnalysis<Vol>("vol", sid, `/dna/${sid}/volatility`, { ...q, window: 168 });
@@ -80,10 +79,10 @@ export default function MarketDNA() {
         <Stat label="Volatility (Yang–Zhang)" status="calculated" value={vol.data ? pct(vol.data.value.annualised.yang_zhang) : "…"} hint={vol.data ? `close-to-close ${pct(vol.data.value.annualised.close_to_close)} · annualised 24/7` : undefined} />
         <Stat label="GARCH persistence" status="estimated" value={garch.data ? num(garch.data.value.persistence, 3) : "…"} hint={garch.data?.value.half_life_bars ? `shock half-life ${num(garch.data.value.half_life_bars, 1)} bars` : undefined} />
         <Stat label="P(turbulent regime)" status="estimated" value={regimes.data ? pct(regimes.data.value.current.filtered_probabilities.turbulent ?? 0) : "…"} hint="filtered probability at the last bar" />
-        <Stat label="Return shocks ≥ 5σ" status="calculated" value={anomalies.data ? anomalies.data.value.counts.return_shocks : "…"} hint={anomalies.data ? `${anomalies.data.value.counts.volume_spikes} volume spikes · ${anomalies.data.value.counts.variance_breaks} variance breaks` : undefined} />
+        <Stat label="Return shocks |z| ≥ 5" status="calculated" value={anomalies.data ? anomalies.data.value.counts.return_shocks : "…"} hint={anomalies.data ? `${anomalies.data.value.counts.volume_spikes} volume spikes · ${anomalies.data.value.counts.variance_breaks} variance breaks` : undefined} />
       </Grid>
 
-      <Panel title="Price and detected shocks" subtitle="Observed OHLCV; arrows mark causal return shocks (z vs the prior bar's EWMA forecast)" actions={<StatusBadge status="observed" />} className="mb-4">
+      <Panel title="Price and detected shocks" subtitle={`Observed OHLCV${bars.data?.downsampled ? ` aggregated to ${bars.data.resolution} candles for display` : ""}; arrows mark causal return shocks (z vs the prior bar's EWMA forecast)`} actions={<StatusBadge status="observed" />} className="mb-4">
         {bars.isLoading ? <Skeleton h={360} /> : bars.isError ? <ErrorState error={bars.error} /> : <CandleChart rows={bars.data?.rows ?? []} markers={markers} />}
       </Panel>
 

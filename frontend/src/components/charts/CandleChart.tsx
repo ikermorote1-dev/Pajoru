@@ -53,6 +53,10 @@ export function CandleChart({ rows, markers = [], height = 360, fit = true }: { 
 
   useEffect(() => {
     if (!candleRef.current || !volRef.current) return;
+    // Precision follows the price level: 61,234 not 61234.00; 0.004712 not 0.00.
+    const last = rows.length ? Math.abs(rows[rows.length - 1][4]) : 1;
+    const precision = last >= 1000 ? 0 : last >= 1 ? 2 : last >= 0.01 ? 4 : 6;
+    candleRef.current.applyOptions({ priceFormat: { type: "price", precision, minMove: 10 ** -precision } });
     candleRef.current.setData(rows.map((r) => ({ time: Math.floor(r[0] / 1000) as UTCTimestamp, open: r[1], high: r[2], low: r[3], close: r[4] })));
     volRef.current.setData(rows.map((r) => ({ time: Math.floor(r[0] / 1000) as UTCTimestamp, value: r[5], color: r[4] >= r[1] ? "rgba(0,168,136,0.35)" : "rgba(235,98,99,0.35)" })));
     if (fit) chartRef.current?.timeScale().fitContent();

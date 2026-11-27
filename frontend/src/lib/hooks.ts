@@ -10,10 +10,27 @@ export interface Me {
   email: string | null;
   role: string | null;
   scopes: string[];
+  registration_open?: boolean;
 }
 
 export function useMe() {
   return useQuery({ queryKey: ["me"], queryFn: () => api.get<Me>("/auth/me"), staleTime: 60_000, retry: false });
+}
+
+/**
+ * Who is calling. `signedIn` gates queries for private resources (investigations, experiments, memory),
+ * so anonymous visitors of a public read-only deployment see a sign-in prompt instead of 401 errors.
+ */
+export function useAuth() {
+  const me = useMe();
+  const kind = me.data?.kind;
+  return {
+    me,
+    checked: !me.isLoading,
+    signedIn: kind === "user" || kind === "api_key",
+    canResearch: (me.data?.scopes ?? []).includes("research"),
+    registrationOpen: me.data?.registration_open ?? false,
+  };
 }
 
 export function useSeries(kind: "ohlcv" | "funding" = "ohlcv") {

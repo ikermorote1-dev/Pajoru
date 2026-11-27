@@ -237,6 +237,13 @@ export function EmptyState({ title, detail, action }: { title: string; detail?: 
   );
 }
 
+/** Neutral prompt for content that belongs to a signed-in researcher (not an error). */
+export function SignInPrompt({ what, compact = false }: { what: string; compact?: boolean }) {
+  const link = <a href="/login" className="text-xs text-accent hover:underline">Sign in →</a>;
+  if (compact) return <p className="text-xs leading-relaxed text-ink-3">Sign in to see {what}. {link}</p>;
+  return <EmptyState title={`Sign in to see ${what}`} detail="Analytics are public on this deployment; private research items belong to a researcher account." action={link} />;
+}
+
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   const e = error instanceof ApiError ? error : null;
   const auth = e?.status === 401;

@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+
+const PAGES: Array<[string, RegExp]> = [
+  ["/", /research instrument/i],
+  ["/dna", /How does this market behave/i],
+  ["/twin", /living network/i],
+  ["/time-machine", /without knowing the future/i],
+  ["/butterfly", /What could have happened/i],
+  ["/investigator", /evidence, not stories/i],
+  ["/risk", /survive its rules/i],
+  ["/events", /documented events/i],
+  ["/quant", /try hard to break it/i],
+  ["/memory", /searchable and versioned/i],
+  ["/developers", /Build on the engine/i],
+  ["/control", /Is everything healthy/i],
+  ["/network", /anyone can re-run/i],
+];
+
+for (const [path, heading] of PAGES) {
+  test(`renders ${path}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+    await page.waitForLoadState("networkidle");
+    expect(errors).toEqual([]);
+  });
+}
+
+test("market DNA shows computed results with provenance", async ({ page }) => {
+  await page.goto("/dna");
+  await expect(page.getByText("Volatility (Yang–Zhang)")).toBeVisible();
+  await expect(page.getByText(/Methodology & limitations/).first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("anonymous visitors can replay history point-in-time", async ({ page }) => {
+  await page.goto("/time-machine");
+  await page.getByRole("button", { name: "Start replay" }).click();
+  await expect(page.getByText("ephemeral replay · not saved")).toBeVisible({ timeout: 30_000 });
+  const price = page.getByText("Price at cursor").locator("..").locator("..");
+  await expect(price).toContainText(/\d/, { timeout: 30_000 });
+  const before = await page.getByLabel("Cursor").inputValue();
+  await page.getByRole("button", { name: "Forward one day" }).click();
+  await expect.poll(async () => Number(await page.getByLabel("Cursor").inputValue())).toBe(Number(before) + 24 * 3_600_000);
+});
+
+test("anonymous visitors can run a Monte Carlo scenario", async ({ page }) => {
+  await page.goto("/butterfly");
+  await page.getByRole("button", { name: "Run scenario" }).click();
+  await expect(page.getByText("Median terminal return")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/simulated/i).first()).toBeVisible();
+});
+
+test("researcher can sign in and run a simulation", async ({ page }) => {
+  test.skip(!process.env.E2E_PASSWORD, "E2E_PASSWORD not set");
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(process.env.E2E_EMAIL ?? "researcher@nexus.local");
+  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD as string);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/risk");
+  await page.getByRole("button", { name: "Simulate evaluation" }).click();
+  await expect(page.getByText("Best P(pass)")).toBeVisible({ timeout: 60_000 });
+});
+
+test("researcher can run an evidence-locked investigation offline", async ({ page }) => {
+  test.skip(!process.env.E2E_PASSWORD, "E2E_PASSWORD not set");
+  test.setTimeout(150_000);
+  await page.goto("/login");
+  await page.getByLabel("Email").fill(process.env.E2E_EMAIL ?? "researcher@nexus.local");
+  await page.getByLabel("Password").fill(process.env.E2E_PASSWORD as string);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto("/investigator");
+  const button = page.getByRole("button", { name: /^Investigat/ });
+  await button.click();
+  await expect(button).toHaveText("Investigating…");
+  await expect(button).toHaveText("Investigate", { timeout: 120_000 }); // job finished (not a previous result)
+  await expect(page.getByText("Grounding score")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Evidence ledger" })).toBeVisible();
+});
