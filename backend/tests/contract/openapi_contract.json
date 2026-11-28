@@ -286,6 +286,10 @@
     "account_id"
    ]
   },
+  "GET /api/v1/risk/copilot/calibration": {
+   "required_body": [],
+   "required_params": []
+  },
   "GET /api/v1/risk/profiles": {
    "required_body": [],
    "required_params": []
@@ -587,6 +591,16 @@
   },
   "POST /api/v1/risk/mfp/card/publish": {
    "required_body": [],
+   "required_params": []
+  },
+  "POST /api/v1/risk/mfp/copilot": {
+   "required_body": [],
+   "required_params": []
+  },
+  "POST /api/v1/risk/mfp/copilot/what-if": {
+   "required_body": [
+    "order"
+   ],
    "required_params": []
   },
   "POST /api/v1/risk/mfp/history": {

@@ -13,6 +13,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/bot-lab", /survive real costs/i],
   ["/pass-map", /How good do you need to be to pass/i],
   ["/card", /Your trading, on one card/i],
+  ["/copilot", /Will you breach today/i],
   ["/memory", /searchable and versioned/i],
   ["/developers", /Build on the engine/i],
   ["/control", /Is everything healthy/i],
@@ -121,4 +122,11 @@ test("a Trader Card link that does not exist says so", async ({ page }) => {
   const og = await page.request.get("/card/card_0000000000000000/opengraph-image");
   expect(og.status()).toBe(200);
   expect(og.headers()["content-type"]).toContain("image/png");
+});
+
+test("the Risk Copilot publishes its out-of-sample calibration", async ({ page }) => {
+  await page.goto("/copilot");
+  await expect(page.getByText("Does it tell the truth? Out-of-sample calibration")).toBeVisible();
+  await expect(page.getByRole("img", { name: "Reliability diagram of the breach forecasts" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Start the copilot" })).toBeDisabled();
 });

@@ -173,6 +173,34 @@ def cmd_users(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_calibrate_breach(args: argparse.Namespace) -> int:
+    import json
+    import sys
+    from pathlib import Path
+
+    from nexus.core.timeutil import to_ms
+    from nexus.risk.breach import Model
+    from nexus.risk.breach_calibration import run_study
+
+    out = run_study(
+        args.symbols,
+        to_ms(args.start),
+        to_ms(args.end),
+        situations=args.situations,
+        seed=args.seed,
+        model=Model(n_paths=args.paths),
+        workers=args.workers,
+        cache_dir=args.cache,
+        progress=lambda i, n: print(f"{i}/{n}", file=sys.stderr, flush=True),
+    )
+    Path(args.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(args.out).write_text(json.dumps(out, indent=1))
+    s = out["scores"]["copilot"]
+    print(f"{out['situations']} situations, {out['breaches']} breaches")
+    print(f"Brier {s['brier']}, ECE {s['ece']}, AUC {s['auc']}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="nexus", description="Pajoru research platform")
     sub = p.add_subparsers(dest="command", required=True)
@@ -206,6 +234,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     d.add_argument("--symbols", nargs="*")
     d.set_defaults(fn=cmd_demo)
+
+    c = sub.add_parser("calibrate-breach", help="calibration study of the Risk Copilot's breach engine")
+    c.add_argument("--symbols", nargs="+", default=["BTCUSDT", "ETHUSDT", "SOLUSDT", "XRPUSDT", "DOGEUSDT", "BNBUSDT"])
+    c.add_argument("--start", default="2025-05-01")
+    c.add_argument("--end", default="2026-10-31T23:59:00Z")
+    c.add_argument("--situations", type=int, default=2000)
+    c.add_argument("--paths", type=int, default=1500)
+    c.add_argument("--seed", type=int, default=7)
+    c.add_argument("--workers", type=int, default=1)
+    c.add_argument("--cache", default=None, help="directory for downloaded minute data (.npz)")
+    c.add_argument("--out", required=True)
+    c.set_defaults(fn=cmd_calibrate_breach)
 
     u = sub.add_parser("users", help="create a user")
     u.add_argument("email")

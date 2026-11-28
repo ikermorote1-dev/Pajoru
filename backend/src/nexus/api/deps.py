@@ -92,6 +92,8 @@ HEAVY_POST_SEGMENTS = (
 
 def _cost(request: Request) -> float:
     path = request.url.path
+    if path.endswith("/risk/mfp/copilot"):
+        return 3.0  # polled every few seconds; served mostly from cache
     if request.method in UNSAFE_METHODS and any(seg in path for seg in HEAVY_POST_SEGMENTS):
         return 10.0
     return 1.0

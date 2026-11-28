@@ -37,3 +37,6 @@ sdk/typescript/dist/
 
 # trading bot logs (account data)
 bots/var/
+
+# local Redis snapshots
+dump.rdb

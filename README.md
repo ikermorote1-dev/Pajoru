@@ -21,7 +21,7 @@ An open-source research and simulation platform for perpetual-futures markets. T
 | 07 | **Event Intelligence** | What did markets do around documented events? | Sourced event database with `occurs_at`/`known_at`, event studies with t-tests and a placebo test on random dates |
 | 08 | **Quant Laboratory** | Does this strategy survive honest testing? | Causal signals with a leakage audit, next-bar execution with commission, slippage and funding, walk-forward, Probabilistic and Deflated Sharpe (counting every version tried), PBO via CSCV, bootstrap CIs |
 | 09 | **Market Memory** | What have I already learned? | Auto-indexed results, hybrid BM25 + LSA search (local, no external model), immutable hypothesis versions |
-| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (116 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
+| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (119 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
 | 11 | **Control Center** | Is everything healthy? | Dependency checks, data freshness and checksums, model convergence, jobs, audit log, grouped errors, API usage |
 | 12 | **Research Network** | Can anyone reproduce this? | Publication of reproducibility manifests, independent re-runs (`reproduced` / `data_drift` / `failed`), review checklist, leaderboard ranked by research quality, never by returns |
 
@@ -165,6 +165,34 @@ The EMA bot from the Bot Lab, on its real test period (571 trades, 33 % win rate
 
 ![Pass Map](docs/screenshots/pass-map.jpg)
 
+## Risk Copilot
+
+The Risk Copilot answers the question a prop trader asks all day: *what is the chance that I touch my loss limit before it resets tonight?* It shows that probability live for a MyFundedPerps account, read through the official API (read-only), refreshed every 5 seconds.
+
+**How it works**
+- **Inputs.** The account's equity and floors, its open positions, and the stops and targets in its working orders. Prices come from the public Hyperliquid feed; each market is checked to be within 3 % of the MyFundedPerps quote.
+- **Simulation.** 2,000 paths, minute by minute, until midnight New York. The model is filtered historical simulation: the last three days of 1-minute returns, standardised by each market's EWMA volatility. Joint resampling keeps the correlations and fat tails, and the volatility evolves along each path.
+- **Stops, targets and the floor** are checked every minute. A Brownian-bridge correction catches touches inside the minute; without it, the simulation undercounts breaches (tested against the exact reflection-principle answer).
+- **Contribution of each position.** How much the probability falls if that position alone were closed, with the same random paths.
+- **Test an order before you place it.** Pajoru adds the order and simulates again. It finds the largest size that keeps the breach risk under your target, by bisection with common random numbers. It never places orders.
+- **Alerts.** A sound plays when the risk crosses your threshold, and desktop notifications are optional.
+- **Account stream.** Pajoru listens to the MyFundedPerps account stream (WebSocket) to re-read positions the moment they change. Without the stream, it re-reads them every 20 s and says so on screen.
+
+**Does it tell the truth?** Pajoru ran an out-of-sample calibration study on 6 Binance perpetuals, using 18 months of 1-minute data (108 SHA-256-verified archives). It drew 2,000 random situations: portfolios, stops, room and time to the reset. In each one the engine saw only the three days before; the outcome is what the next minutes actually did. 546 situations touched the floor. Results:
+
+| Forecast | Brier ↓ | Skill ↑ | ECE ↓ | AUC ↑ | Calibration slope (1 = ideal) |
+|---|---|---|---|---|---|
+| **Risk Copilot** | **0.119** | **0.40** | 0.012 | **0.891** | **0.99** |
+| Gaussian, constant volatility | 0.124 | 0.37 | 0.026 | 0.881 | 1.01 |
+| Without the in-minute correction | 0.120 | 0.40 | **0.009** | 0.889 | 0.99 |
+| Rule: loss at stops vs room | 0.539 | −1.72 | 0.539 | 0.626 | 0.20 |
+
+When the copilot says 25 %, the floor was touched in 26 % of the cases; at 45 %, in 48 %. Every bin of the reliability diagram contains its forecast within the 95 % interval. Removing the in-minute correction gives a slightly lower calibration error but worse Brier score, log loss and AUC. The study covers crypto perpetuals only; reproduce it with `nexus calibrate-breach --workers 4 --out report.json`.
+
+![Risk Copilot](docs/screenshots/risk-copilot.jpg)
+
+![Calibration of the Risk Copilot](docs/screenshots/risk-copilot-calibration.jpg)
+
 ## Trader Card
 
 The Trader Card puts a MyFundedPerps account on one shareable 1200 × 630 card, the size of a social preview. Pajoru reads the account through the official API (read-only, `GET` only) and computes every figure from its own fills:
@@ -202,7 +230,7 @@ The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, E
 
 ## Quality
 
-Lint, strict typing, about 320 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Lint, strict typing, about 340 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Documentation
 

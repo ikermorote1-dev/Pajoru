@@ -26,6 +26,7 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
       { href: "/risk", label: "Risk Intelligence", code: "06", blurb: "Prop-firm rules, simulator, VaR/ES" },
       { href: "/pass-map", label: "Pass Map", code: "06b", blurb: "Heatmap of your odds of passing an evaluation" },
       { href: "/card", label: "Trader Card", code: "06c", blurb: "Your account on one shareable card" },
+      { href: "/copilot", label: "Risk Copilot", code: "06d", blurb: "Live chance of breaching before the reset" },
     ],
   },
   {

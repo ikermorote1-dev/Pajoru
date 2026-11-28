@@ -2,6 +2,26 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.6.0] — 2026-11-28
+
+### Added
+- **Risk Copilot** (`/copilot`, `POST /api/v1/risk/mfp/copilot`): the live probability that a MyFundedPerps account touches its loss floor before the daily reset.
+  - Model: filtered historical simulation on 1-minute returns, with EWMA volatility and a stationary block bootstrap of joint standardised returns.
+  - Stops, targets and the floor are checked every minute, with a Brownian-bridge correction for touches inside the minute.
+  - Contribution of each position to the breach risk, with common random numbers.
+  - Equity paths until the reset, alerts (sound and desktop) and refresh every 5 s.
+- **Test an order before placing it** (`POST /api/v1/risk/mfp/copilot/what-if`): the breach risk with the order, and the largest size under a chosen risk target.
+- **Account stream client** for the MyFundedPerps WebSocket:
+  - Bearer header, snapshot then events, and resume with `resume`/`last_seq`/`since`;
+  - the 45 s silence rule, and backoff;
+  - no retries after 401/403/4001.
+
+  When the stream is unavailable, positions are re-read every 20 s.
+- **Calibration study** (`nexus calibrate-breach`, `GET /api/v1/risk/copilot/calibration`): 2,000 out-of-sample situations on 18 months of 1-minute Binance data, with Brier score, skill, ECE, AUC, calibration slope and intercept, a reliability table with Wilson intervals, and three baselines. The report ships with the package.
+
+### Changed
+- The rate-limit cost of the polled copilot endpoint is 3 tokens; the what-if endpoint costs 10.
+
 ## [0.5.0] — 2026-11-28
 
 ### Added

@@ -347,6 +347,64 @@ def mfp_card_publish(
     return {"id": row.id, "path": f"/card/{row.id}", "created_at": row.created_at, "card": card}
 
 
+class CopilotOrderIn(BaseModel):
+    market_id: str = Field(min_length=3, max_length=80, description="MyFundedPerps market id, e.g. binance|BTCUSDT")
+    side: str = Field(pattern="^(buy|sell)$")
+    size: float | None = Field(default=None, gt=0, description="size to test; omit to only find the largest size")
+    stop: float | None = Field(default=None, gt=0, description="stop price")
+    stop_pct: float | None = Field(default=None, gt=0, lt=50, description="stop distance in % of price")
+    take: float | None = Field(default=None, gt=0)
+
+
+class CopilotIn(MfpIn):
+    account_id: str | None = None
+
+
+class WhatIfIn(CopilotIn):
+    order: CopilotOrderIn
+    target: float = Field(default=0.05, gt=0, lt=1, description="breach probability the size solver must not exceed")
+
+
+def _copilot(body: CopilotIn, services: Any, order: CopilotOrderIn | None, target: float) -> dict[str, Any]:
+    from nexus.risk import copilot
+
+    key = body.api_key or services.settings.mfp_api_key
+    if key is None:
+        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+    return copilot.view(
+        key.get_secret_value(),
+        body.account_id,
+        order=order.model_dump() if order else None,
+        target=target,
+        feed=copilot.HyperliquidFeed(services.settings.hyperliquid_api_url),
+    )
+
+
+@router.post("/mfp/copilot", summary="Risk Copilot: live probability of touching the loss floor before the reset")
+def mfp_copilot(body: CopilotIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _copilot(body, services, None, 0.05)
+
+
+@router.post("/mfp/copilot/what-if", summary="Risk Copilot: test an order and find the largest size under a target")
+def mfp_copilot_what_if(body: WhatIfIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _copilot(body, services, body.order, body.target)
+
+
+@router.get("/copilot/calibration", summary="Out-of-sample calibration report of the Risk Copilot")
+def copilot_calibration(_: ReadPrincipal) -> dict[str, Any]:
+    import json
+    from importlib import resources
+
+    from nexus.core.errors import NotFound
+
+    path = resources.files("nexus.risk").joinpath("data/breach_calibration.json")
+    if not path.is_file():
+        raise NotFound("no calibration report in this build; run `nexus calibrate-breach`")
+    report: dict[str, Any] = json.loads(path.read_text())
+    report.pop("rows", None)
+    return report
+
+
 class SizingIn(BaseModel):
     equity: float = Field(gt=0)
     risk_fraction: float = Field(gt=0, lt=1)

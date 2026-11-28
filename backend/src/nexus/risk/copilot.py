@@ -1,0 +1,461 @@
+"""Risk Copilot: the live probability that a MyFundedPerps account touches its loss floor before the daily reset.
+
+State, per API key, kept in memory while a client is watching (dropped after two minutes without a request):
+
+* the account's risk snapshot (equity, daily-loss floor, drawdown floor) from the REST API, re-read every 20 s;
+* open positions and working orders (stops and targets), re-read when the account stream reports a change,
+  or every 20 s when the stream is not available;
+* prices from the public Hyperliquid feed every few seconds; equity between two snapshots is the snapshot
+  plus the move of each position since then (labelled ``estimated``);
+* 1-minute history for each market (three days, refreshed every five minutes) for the breach engine.
+
+Every MyFundedPerps request is a GET. The key is held in memory for the session only and never logged.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import threading
+import time
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+import numpy as np
+
+from nexus.core.epistemics import MethodCard, Status, register
+from nexus.core.errors import ValidationFailed
+from nexus.core.timeutil import now_ms
+from nexus.risk.breach import Account, History, Model, OpenPosition, contributions, loss_at_stop, max_size, simulate
+from nexus.risk.mfp_api import MfpClient, environment_for
+from nexus.risk.mfp_stream import AccountStream
+
+NY = ZoneInfo("America/New_York")
+SESSION_TTL_S = 120.0
+ACCOUNT_TTL_S = 20.0
+MIDS_TTL_S = 4.0
+HISTORY_TTL_S = 300.0
+CONTRIB_TTL_S = 60.0
+HISTORY_MIN = 3 * 1440
+# MyFundedPerps symbol → Hyperliquid coin where they differ; every mapping is checked against the quote
+ALIASES = {
+    "XAU": "xyz:GOLD",
+    "XAG": "xyz:SILVER",
+    "XPT": "xyz:PLATINUM",
+    "XPD": "xyz:PALLADIUM",
+    "SAMSUNG": "xyz:SMSN",
+    "SKHYNIX": "xyz:SKHY",
+}
+
+COPILOT = register(
+    MethodCard(
+        id="risk.copilot",
+        name="Risk Copilot: probability of touching the loss floor before the daily reset",
+        system="risk_intelligence",
+        status=Status.SIMULATED,
+        summary="Filtered historical simulation on 1-minute returns (EWMA volatility, stationary block bootstrap of "
+        "joint standardised returns), stops and targets checked every minute with a Brownian-bridge correction, "
+        "equity checked against the effective floor every minute with the same correction; common random numbers "
+        "for per-position contributions and the size solver. Calibrated out of sample on 18 months of Binance "
+        "1-minute data (see the calibration report).",
+        assumptions=(
+            "The next hours resemble the last three days, rescaled by the current volatility.",
+            "Stops fill at their price less a slippage allowance; targets fill at their price.",
+            "Positions are held until a stop or target closes them; no new trades before the reset.",
+        ),
+        limitations=(
+            "Gaps larger than anything in the look-back window are not represented.",
+            "Prices come from Hyperliquid; MyFundedPerps marks can differ slightly.",
+            "The calibration study covers six crypto perpetuals; stocks, metals and FX are not in it.",
+            "No liquidation or margin-call modelling.",
+        ),
+        references=(
+            "Barone-Adesi, Giannopoulos & Vosper (1999), VaR without correlations for portfolios of derivative "
+            "securities (filtered historical simulation)",
+            "Politis & Romano (1994), The stationary bootstrap",
+            "Beaglehole, Dybvig & Zhou (1997), Going to extremes: correcting simulation bias in exotic option "
+            "valuation (Brownian-bridge correction)",
+        ),
+    )
+)
+
+_MAPPING: dict[str, str] = {}  # MyFundedPerps market_id → Hyperliquid coin (validated)
+_MAPPING_LOCK = threading.Lock()
+
+
+def minutes_to_reset(now_ms_: int | None = None) -> tuple[int, int]:
+    now = datetime.fromtimestamp((now_ms_ if now_ms_ is not None else now_ms()) / 1000, tz=UTC).astimezone(NY)
+    nxt = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    return max(1, int((nxt - now).total_seconds() // 60)), int(nxt.timestamp() * 1000)
+
+
+def hl_candidates(market: dict[str, Any]) -> list[str]:
+    sym = str(market.get("symbol") or "")
+    if market.get("provider") == "hyperliquid" and market.get("coin"):
+        return [str(market["coin"])]
+    out = [ALIASES.get(sym), sym, f"k{sym[4:]}" if sym.startswith("1000") else None, f"xyz:{sym}"]
+    return [c for c in out if c]
+
+
+class HyperliquidFeed:
+    """Public prices and 1-minute candles (no key)."""
+
+    def __init__(self, api_url: str = "https://api.hyperliquid.xyz", http: Any = None) -> None:
+        from nexus.data.providers.base import HttpClient
+
+        self.url = api_url.rstrip("/") + "/info"
+        self.http = http or HttpClient()
+
+    def mids(self) -> dict[str, float]:
+        out: dict[str, float] = {}
+        for body in ({"type": "allMids"}, {"type": "allMids", "dex": "xyz"}):
+            r = self.http.post(self.url, json=body)
+            if r.status_code == 200 and isinstance(r.json(), dict):
+                out.update({k: float(v) for k, v in r.json().items()})
+        return out
+
+    def minutes(self, coin: str, start_ms: int, end_ms: int) -> tuple[np.ndarray, np.ndarray]:
+        r = self.http.post(
+            self.url,
+            json={
+                "type": "candleSnapshot",
+                "req": {"coin": coin, "interval": "1m", "startTime": start_ms, "endTime": end_ms},
+            },
+        )
+        rows = r.json() if r.status_code == 200 else []
+        rows = [c for c in rows if int(c["T"]) < now_ms()] if isinstance(rows, list) else []
+        return np.array([int(c["t"]) for c in rows], dtype=np.int64), np.array([float(c["c"]) for c in rows])
+
+
+class CopilotSession:
+    def __init__(self, api_key: str, account_id: str | None, feed: HyperliquidFeed, use_stream: bool) -> None:
+        self.client = MfpClient(api_key)
+        self.environment = environment_for(api_key)[0]
+        self.feed = feed
+        self.lock = threading.Lock()
+        self.touched = time.monotonic()
+        accounts = self.client.accounts()
+        active = [a for a in accounts if a.get("status") == "active"] or accounts
+        if account_id is None:
+            if not active:
+                raise ValidationFailed("this key reaches no account")
+            account_id = str(active[0]["id"])
+        self.account_id = account_id
+        self.account: dict[str, Any] = {}
+        self.account_at = 0.0
+        self.account_mids: dict[str, float] = {}
+        self.positions: list[dict[str, Any]] = []
+        self.orders: list[dict[str, Any]] = []
+        self.book_at = 0.0
+        self.book_version = -1
+        self.mids_cache: dict[str, float] = {}
+        self.mids_at = 0.0
+        self.history: dict[str, tuple[float, np.ndarray, np.ndarray]] = {}
+        self.markets: dict[str, dict[str, Any]] = {}
+        self.contrib: tuple[float, tuple[Any, ...], list[float]] | None = None
+        self.stream = AccountStream(api_key, self.environment).start() if use_stream else None
+
+    def close(self) -> None:
+        if self.stream:
+            self.stream.close()
+        self.client.close()
+
+    # ------------------------------------------------------------------ inputs
+    def mids(self) -> dict[str, float]:
+        if time.monotonic() - self.mids_at > MIDS_TTL_S:
+            self.mids_cache, self.mids_at = self.feed.mids(), time.monotonic()
+        return self.mids_cache
+
+    def coin_for(self, market_id: str) -> str:
+        with _MAPPING_LOCK:
+            if market_id in _MAPPING:
+                return _MAPPING[market_id]
+        if not self.markets:
+            self.markets = {m["market_id"]: m for m in self.client.get_page("/v1/markets").get("data") or []}
+        market = self.markets.get(market_id)
+        if market is None:
+            raise ValidationFailed(f"unknown market {market_id}")
+        from urllib.parse import quote
+
+        mid = float(self.client.get_page(f"/v1/markets/{quote(market_id, safe='')}/quote")["data"]["mid"])
+        mids = self.mids()
+        for coin in hl_candidates(market):
+            if coin in mids and 0.97 <= mids[coin] / mid <= 1.03:
+                with _MAPPING_LOCK:
+                    _MAPPING[market_id] = coin
+                return coin
+        raise ValidationFailed(f"no public price feed within 3 % of MyFundedPerps for {market.get('symbol')}")
+
+    def refresh(self) -> list[str]:
+        notes: list[str] = []
+        now = time.monotonic()
+        version = self.stream.version if self.stream else 0
+        live = bool(self.stream and self.stream.state == "live")
+        if now - self.account_at > ACCOUNT_TTL_S:
+            self.account = self.client.account(self.account_id)
+            self.account_at = now
+            self.account_mids = dict(self.mids())
+        stale_book = (live and version != self.book_version) or (not live and now - self.book_at > ACCOUNT_TTL_S)
+        if stale_book or self.book_version < 0:
+            self.positions = self.client.positions(self.account_id)
+            self.orders = (
+                self.client.get_page(f"/v1/orders?account_id={self.account_id}&status=working").get("data") or []
+            )
+            self.book_at, self.book_version = now, version
+        if not live:
+            notes.append("account stream not live: positions and orders are re-read every 20 s")
+        return notes
+
+    def closes(self, coins: list[str]) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+        out = {}
+        end = now_ms()
+        for coin in coins:
+            cached = self.history.get(coin)
+            if cached is None or time.monotonic() - cached[0] > HISTORY_TTL_S:
+                ts, c = self.feed.minutes(coin, end - HISTORY_MIN * 60_000, end)
+                if len(ts) < 600:
+                    raise ValidationFailed(f"too little 1-minute history for {coin}")
+                cached = (time.monotonic(), ts, c)
+                self.history[coin] = cached
+            out[coin] = (cached[1], cached[2])
+        return out
+
+
+def _levels(orders: list[dict[str, Any]], market_id: str, side: int, price: float) -> tuple[float | None, float | None]:
+    """Nearest working reduce-only stop below (long) / above (short) and target on the other side."""
+    stops, takes = [], []
+    for o in orders:
+        if o.get("market_id") != market_id or not o.get("reduce_only") or o.get("trigger_price") is None:
+            continue
+        px = float(o["trigger_price"])
+        role = o.get("bracket_role") or (
+            "stop_loss" if o.get("type") in ("stop_market", "stop_limit") else "take_profit"
+        )
+        if role == "stop_loss" and (px - price) * side < 0:
+            stops.append(px)
+        elif role == "take_profit" and (px - price) * side > 0:
+            takes.append(px)
+    stop = (max(stops) if side > 0 else min(stops)) if stops else None
+    take = (min(takes) if side > 0 else max(takes)) if takes else None
+    return stop, take
+
+
+_SESSIONS: dict[str, CopilotSession] = {}
+_SESSIONS_LOCK = threading.Lock()
+
+
+def _session(api_key: str, account_id: str | None, feed: HyperliquidFeed, use_stream: bool) -> CopilotSession:
+    sid = hashlib.sha256(f"{api_key}|{account_id}".encode()).hexdigest()
+    with _SESSIONS_LOCK:
+        for k, s in list(_SESSIONS.items()):
+            if time.monotonic() - s.touched > SESSION_TTL_S:
+                s.close()
+                del _SESSIONS[k]
+        sess = _SESSIONS.get(sid)
+        if sess is None:
+            sess = CopilotSession(api_key, account_id, feed, use_stream)
+            _SESSIONS[sid] = sess
+        sess.touched = time.monotonic()
+        return sess
+
+
+def reset_sessions() -> None:
+    with _SESSIONS_LOCK:
+        for s in _SESSIONS.values():
+            s.close()
+        _SESSIONS.clear()
+    with _MAPPING_LOCK:
+        _MAPPING.clear()
+
+
+def view(
+    api_key: str,
+    account_id: str | None = None,
+    *,
+    order: dict[str, Any] | None = None,
+    target: float = 0.05,
+    feed: HyperliquidFeed | None = None,
+    use_stream: bool = True,
+    model: Model | None = None,
+) -> dict[str, Any]:
+    model = model or Model(n_paths=2000, seed=0)
+    sess = _session(api_key, account_id, feed or HyperliquidFeed(), use_stream)
+    with sess.lock:
+        notes = sess.refresh()
+        risk = sess.account.get("risk") or {}
+        if not risk.get("marks_complete", True) or risk.get("equity") is None:
+            raise ValidationFailed("MyFundedPerps has no complete marks for this account right now; try again shortly")
+        mids = sess.mids()
+        held: list[tuple[dict[str, Any], str]] = []
+        for p in sess.positions:
+            held.append((p, sess.coin_for(p["market_id"])))
+        cand_coin = sess.coin_for(order["market_id"]) if order else None
+        coins = sorted({c for _, c in held} | ({cand_coin} if cand_coin else set()))
+        positions: list[OpenPosition] = []
+        rows: list[dict[str, Any]] = []
+        drift = 0.0
+        for p, coin in held:
+            side = 1 if p["side"] == "long" else -1
+            price = float(mids.get(coin) or p["entry_price"])
+            then = sess.account_mids.get(coin, price)
+            drift += side * float(p["size"]) * (price - then)
+            stop, take = _levels(sess.orders, p["market_id"], side, price)
+            pos = OpenPosition(coin, side, float(p["size"]), price, stop, take)
+            positions.append(pos)
+            rows.append(
+                {
+                    "market_id": p["market_id"],
+                    "symbol": p.get("symbol"),
+                    "feed": coin,
+                    "side": p["side"],
+                    "size": float(p["size"]),
+                    "entry": float(p["entry_price"]),
+                    "price": price,
+                    "unrealized": round(side * float(p["size"]) * (price - float(p["entry_price"])), 2),
+                    "stop": stop,
+                    "take": take,
+                    "loss_at_stop": None
+                    if stop is None
+                    else round(loss_at_stop(pos, model.stop_slippage_bps / 1e4, model.commission_rate), 2),
+                }
+            )
+        equity_snapshot = float(risk["equity"])
+        equity = equity_snapshot + drift
+        minutes, reset_at = minutes_to_reset()
+        acct = Account(
+            equity=equity,
+            daily_floor=risk.get("daily_loss_floor"),
+            drawdown_floor=risk.get("max_drawdown_floor"),
+            minutes=minutes,
+        )
+        hist = History.from_closes(sess.closes(coins), halflife_min=model.halflife_min) if coins else None
+        result = simulate(hist, positions, acct, model) if hist else simulate(_empty_history(), [], acct, model)
+        key = tuple((p.market, p.side, p.size, p.stop, p.take) for p in positions)
+        if (
+            positions
+            and hist
+            and (sess.contrib is None or sess.contrib[1] != key or time.monotonic() - sess.contrib[0] > CONTRIB_TTL_S)
+        ):
+            sess.contrib = (time.monotonic(), key, contributions(hist, positions, acct, replace(model, n_paths=1000)))
+        contrib = sess.contrib[2] if sess.contrib and sess.contrib[1] == key else [None] * len(positions)
+        for row, extra, c in zip(rows, result.get("positions", []), contrib, strict=False):
+            row.update({"p_stop": extra["p_stop"], "p_take": extra["p_take"], "contribution": c})
+        floor, binding = acct.floor()
+        slip = model.stop_slippage_bps / 1e4
+        unprotected = [r["symbol"] for r in rows if r["stop"] is None]
+        at_stops = None
+        if positions and not unprotected:
+            at_stops = equity - sum(loss_at_stop(p, slip, model.commission_rate) for p in positions)
+        what_if = None
+        if order and hist and cand_coin:
+            what_if = _what_if(hist, positions, acct, model, order, cand_coin, mids, target)
+        if not sess.markets:
+            sess.markets = {m["market_id"]: m for m in sess.client.get_page("/v1/markets").get("data") or []}
+        stream = sess.stream.status() if sess.stream else {"state": "disabled", "reason": None, "events": []}
+        acc = sess.account
+        return {
+            "status": "simulated",
+            "method_id": COPILOT.id,
+            "environment": sess.environment,
+            "account": {
+                "id": sess.account_id,
+                "number": acc.get("account_number"),
+                "equity": round(equity, 2),
+                "equity_snapshot": round(equity_snapshot, 2),
+                "equity_status": "observed" if abs(drift) < 0.005 else "estimated",
+                "equity_snapshot_age_s": round(time.monotonic() - sess.account_at, 1),
+                "daily_floor": risk.get("daily_loss_floor"),
+                "drawdown_floor": risk.get("max_drawdown_floor"),
+                "floor": floor,
+                "binding": binding,
+                "room": round(equity - floor, 2),
+                "minutes_to_reset": minutes,
+                "reset_at": reset_at,
+            },
+            "breach": {
+                "p": result["p_breach"],
+                "se": result.get("se", 0.0),
+                "p_hard": result.get("p_hard"),
+                "median_minutes_to_breach": result.get("median_minutes_to_breach"),
+                "end_equity": result.get("end_equity"),
+                "fan": result.get("fan", []),
+                "n_paths": model.n_paths,
+            },
+            "stops": {
+                "unprotected": unprotected,
+                "equity_if_all_stops_fill": None if at_stops is None else round(at_stops, 2),
+                "stops_keep_you_above_floor": None if at_stops is None else bool(at_stops > floor),
+            },
+            "positions": rows,
+            "what_if": what_if,
+            "markets": sorted(
+                ({"market_id": k, "symbol": m.get("symbol")} for k, m in sess.markets.items()),
+                key=lambda m: str(m["symbol"]),
+            ),
+            "stream": stream,
+            "data": {
+                "prices": "Hyperliquid public feed (mid)",
+                "history_minutes": None if hist is None else len(hist.z),
+                "minute_volatility": {} if hist is None else {m: round(v, 6) for m, v in hist.minute_vol().items()},
+            },
+            "notes": notes,
+            "computed_at": now_ms(),
+            "refresh_after_ms": 5000,
+        }
+
+
+def _what_if(
+    hist: History,
+    positions: list[OpenPosition],
+    acct: Account,
+    model: Model,
+    order: dict[str, Any],
+    coin: str,
+    mids: dict[str, float],
+    target: float,
+) -> dict[str, Any]:
+    side = 1 if order.get("side") == "buy" else -1
+    price = float(mids.get(coin) or 0)
+    if price <= 0:
+        raise ValidationFailed("no current price for this market")
+    stop = order.get("stop")
+    if stop is None and order.get("stop_pct"):
+        stop = price * (1 - side * float(order["stop_pct"]) / 100)
+    take = order.get("take")
+    cand = OpenPosition(
+        coin,
+        side,
+        float(order.get("size") or 1.0),
+        price,
+        None if stop is None else float(stop),
+        None if take is None else float(take),
+    )
+    cand.validate()
+    m = replace(model, n_paths=1200)
+    solved = max_size(hist, positions, cand, acct, m, target=target, iterations=10)
+    out: dict[str, Any] = {
+        "market_id": order["market_id"],
+        "feed": coin,
+        "side": order.get("side"),
+        "price": price,
+        "stop": cand.stop,
+        "take": cand.take,
+        "target": target,
+        "p_without": solved["p_without"],
+        "max_size": solved["size"],
+        "max_notional": round(solved["size"] * price, 2),
+        "p_at_max_size": solved["p_breach"],
+        "note": solved["reason"],
+    }
+    if order.get("size"):
+        out["size"] = float(order["size"])
+        out["p_with_order"] = simulate(hist, [*positions, cand], acct, m)["p_breach"]
+        out["loss_at_stop"] = (
+            None if cand.stop is None else round(loss_at_stop(cand, m.stop_slippage_bps / 1e4, m.commission_rate), 2)
+        )
+    return out
+
+
+def _empty_history() -> History:
+    return History(markets=[], z=np.zeros((0, 0)), s2_next=np.zeros(0), corr=np.zeros((0, 0)), lam=0.99, minutes=0)
