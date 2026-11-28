@@ -1,0 +1,329 @@
+#!/usr/bin/env python3
+"""Multi-market bot for a MyFundedPerps account with a hard daily-loss reserve.
+
+Risk guard (the point of this bot), applied to the whole portfolio:
+  daily limit L      = daily_loss_pct x starting_balance               (from the account API)
+  reserve            = RESERVE_FRAC x L  (default 40 %: never spent)
+  budget             = daily_loss_room - reserve - safety              (daily_loss_room = equity - daily floor)
+  * a new trade opens only if the worst-case loss of ALL open positions plus the new one (stop distance,
+    round-trip fees, a stop-slippage buffer) fits in the budget, and leaves the static-drawdown room above
+    the reserve;
+  * every entry carries a server-side stop loss and take profit;
+  * if equity comes within the safety margin of the reserve while positions are open, the bot cancels all
+    orders, closes all positions and stops opening until the next reset (midnight New York).
+
+Markets: every tradable MyFundedPerps market whose prices can be followed on the Hyperliquid public API
+(crypto, US stocks, indices, metals, energy, some FX). Each mapping is checked at start-up: the Hyperliquid
+price must be within 3 % of the MyFundedPerps quote, otherwise the market is skipped.
+
+Signal (no proven edge; a mechanical test strategy): EMA(20)/EMA(50) crossover on closed 15-minute
+candles; stop = 1.5 x ATR(14), target = 2 x stop.
+
+Standard library only. Key: env MFP_API_KEY (fp_test_... for the sandbox). Default host: sandbox.
+Usage:  python3 mfp_bot.py [--live-host] [--dry-run] [--test-order]
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+import uuid
+from datetime import datetime
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+SANDBOX = "https://sandbox.myfundedperpetuals.com"
+LIVE = "https://developers.myfundedperpetuals.com"
+HL = "https://api.hyperliquid.xyz/info"
+RESERVE_FRAC = float(os.environ.get("MFP_RESERVE_FRAC", "0.40"))  # share of the daily limit never spent
+SAFETY_FRAC = 0.03  # extra cushion (share of L) above the reserve
+RISK_PCT = float(os.environ.get("MFP_RISK_PCT", "0.25"))  # % of equity risked per trade (cap)
+MAX_POSITIONS = int(os.environ.get("MFP_MAX_POSITIONS", "8"))
+LEVERAGE_CAP = float(os.environ.get("MFP_LEVERAGE", "5"))
+SLIP_BUFFER_BPS = 10.0  # assumed extra slippage when a stop fills
+POLL_S = 20
+CANDLE_MS = 15 * 60_000
+NY = ZoneInfo("America/New_York")
+STATE = Path(os.environ.get("MFP_STATE", "mfp_bot_state.json"))
+# MyFundedPerps symbol -> Hyperliquid name where they differ (validated by price at start-up)
+ALIASES = {"XAU": "xyz:GOLD", "XAG": "xyz:SILVER", "XPT": "xyz:PLATINUM", "XPD": "xyz:PALLADIUM",
+           "SAMSUNG": "xyz:SMSN", "SKHYNIX": "xyz:SKHY"}
+
+
+def log(event: str, **kw: object) -> None:
+    rec = {"ts": datetime.now().astimezone().isoformat(timespec="seconds"), "event": event, **kw}
+    line = json.dumps(rec, default=str)
+    print(line, flush=True)
+    with open(os.environ.get("MFP_LOG", "mfp_bot.log.jsonl"), "a") as f:
+        f.write(line + "\n")
+
+
+def http_json(url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None) -> object:
+    data = json.dumps(body).encode() if body is not None else None
+    h = {"Accept": "application/json", **({"Content-Type": "application/json"} if data else {}), **(headers or {})}
+    req = urllib.request.Request(url, data=data, headers=h, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read() or b"{}")
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"{method} {url} -> {e.code} {e.read()[:300]!r}") from None
+
+
+class Api:
+    def __init__(self, base: str) -> None:
+        self.base = base
+        self.key = os.environ.get("MFP_API_KEY", "")
+        if not self.key:
+            sys.exit("set MFP_API_KEY (an fp_test_ key for the sandbox)")
+
+    def call(self, method: str, path: str, body: dict | None = None, *, idem: bool = False) -> dict:
+        headers = {"Authorization": f"Bearer {self.key}"}
+        if idem:
+            headers["Idempotency-Key"] = str(uuid.uuid4())
+        out = http_json(self.base + path, method=method, body=body, headers=headers)
+        assert isinstance(out, dict)
+        return out
+
+
+def q(market_id: str) -> str:
+    return urllib.request.quote(market_id, safe="")
+
+
+def round_to(x: float, step: float) -> float:
+    decimals = max(0, -int(math.floor(math.log10(step)))) if step < 1 else 0
+    return round(round(x / step) * step, decimals)
+
+
+def hl_candles(coin: str) -> list[dict]:
+    start = int((time.time() - 1.5 * 86400) * 1000)  # 144 candles: enough for EMA(50), light on rate limits
+    rows = http_json(HL, method="POST", body={"type": "candleSnapshot", "req": {"coin": coin, "interval": "15m", "startTime": start}})
+    now_ms = time.time() * 1000
+    return [c for c in rows if c["T"] < now_ms] if isinstance(rows, list) else []  # closed candles only
+
+
+def ema(values: list[float], n: int) -> list[float]:
+    k, out = 2 / (n + 1), []
+    for v in values:
+        out.append(v if not out else out[-1] + k * (v - out[-1]))
+    return out
+
+
+def signal(cs: list[dict]) -> tuple[int, float, float]:
+    """(+1 long / -1 short / 0 none, ATR14, |EMA gap|/ATR) — a fresh crossover on the last closed candle."""
+    close = [float(c["c"]) for c in cs]
+    if len(close) < 60:
+        return 0, math.nan, 0.0
+    high, low = [float(c["h"]) for c in cs], [float(c["l"]) for c in cs]
+    fast, slow = ema(close, 20), ema(close, 50)
+    tr = [max(high[i] - low[i], abs(high[i] - close[i - 1]), abs(low[i] - close[i - 1])) for i in range(1, len(close))]
+    atr = sum(tr[-14:]) / 14
+    now, prev = fast[-1] - slow[-1], fast[-2] - slow[-2]
+    side = 1 if now > 0 >= prev else -1 if now < 0 <= prev else 0
+    return side, atr, abs(now) / atr if atr > 0 else 0.0
+
+
+class Bot:
+    def __init__(self, api: Api, dry_run: bool) -> None:
+        self.api, self.dry = api, dry_run
+        accts = [a for a in api.call("GET", "/v1/accounts")["data"] if a["status"] == "active"]
+        if not accts:
+            sys.exit("no active account for this key")
+        self.acct = accts[0]["id"]
+        self.halted_day: str | None = None
+        self.blocked: dict[str, str] = {}  # market_id -> NY day it was rejected
+        self.last_scan_bucket = -1
+        self.errors = 0
+        self.state: dict[str, dict] = json.loads(STATE.read_text()) if STATE.exists() else {}
+        self.universe = self.build_universe()
+        log("start", account=accts[0]["account_number"], host=api.base, dry_run=dry_run, markets=len(self.universe),
+            reserve_frac=RESERVE_FRAC, risk_pct=RISK_PCT, max_positions=MAX_POSITIONS)
+
+    # ---------------------------------------------------------------- universe
+    def build_universe(self) -> dict[str, dict]:
+        markets = self.api.call("GET", "/v1/markets")["data"]
+        mids: dict[str, str] = {}
+        for dex in ("", "xyz"):
+            got = http_json(HL, method="POST", body={"type": "allMids", **({"dex": dex} if dex else {})})
+            mids.update(got if isinstance(got, dict) else {})
+        uni, skipped = {}, []
+        for m in markets:
+            s = m["symbol"]
+            cands = [m["coin"]] if m["provider"] == "hyperliquid" else [ALIASES.get(s), s, f"k{s[4:]}" if s.startswith("1000") else None, f"xyz:{s}"]
+            coin = next((c for c in cands if c and c in mids), None)
+            if coin is None:
+                skipped.append(s)
+                continue
+            try:
+                quote = self.api.call("GET", f"/v1/markets/{q(m['market_id'])}/quote")["data"]
+                ratio = float(mids[coin]) / float(quote["mid"])
+            except Exception as exc:
+                skipped.append(f"{s}(quote: {str(exc)[:40]})")
+                continue
+            if not 0.97 <= ratio <= 1.03:
+                skipped.append(f"{s}(price mismatch {ratio:.3f})")
+                continue
+            uni[m["market_id"]] = {**m, "hl_coin": coin}
+            time.sleep(2.1)  # stay under 30 GET/min per key in the sandbox
+        log("universe", tradable=len(uni), skipped=skipped)
+        return uni
+
+    # ---------------------------------------------------------------- account
+    def snapshot(self) -> tuple[dict, float, float]:
+        a = self.api.call("GET", f"/v1/accounts/{self.acct}")["data"]
+        risk = a["risk"]
+        limit = (risk["requirements"]["daily_loss_pct"] or 0) / 100 * a["starting_balance"]
+        return risk, limit, RESERVE_FRAC * limit
+
+    def positions(self) -> list[dict]:
+        return self.api.call("GET", f"/v1/positions?account_id={self.acct}")["data"]
+
+    def committed_risk(self, open_pos: list[dict], equity: float) -> float:
+        """Worst-case remaining loss of open positions: to their stop (from our records) or a full trade's risk."""
+        total = 0.0
+        for p in open_pos:
+            rec = self.state.get(p["market_id"])
+            total += rec["worst"] if rec else RISK_PCT / 100 * equity
+        return total
+
+    def flatten(self, why: str) -> None:
+        log("emergency_flatten", reason=why)
+        if self.dry:
+            return
+        self.api.call("POST", f"/v1/accounts/{self.acct}/cancel-all-orders", {}, idem=True)
+        self.api.call("POST", f"/v1/accounts/{self.acct}/close-all-positions", {}, idem=True)
+
+    # ---------------------------------------------------------------- loop
+    def step(self) -> None:
+        day = datetime.now(NY).date().isoformat()
+        risk, limit, reserve = self.snapshot()
+        if not risk["marks_complete"] or risk["equity"] is None:
+            return
+        room, equity = risk["daily_loss_room"], risk["equity"]
+        open_pos = self.positions()
+        held = {p["market_id"] for p in open_pos}
+        for mid in [m for m in self.state if m not in held]:
+            log("position_closed", market=mid)
+            self.state.pop(mid)
+            self.save()
+        if limit and open_pos and room <= reserve + SAFETY_FRAC * limit:
+            self.flatten(f"daily_loss_room {room:.2f} near reserve {reserve:.2f}")
+            self.halted_day = day
+            return
+        if self.halted_day == day:
+            return
+        if self.halted_day and self.halted_day != day:
+            log("new_day_resume", day=day, room=room)
+            self.halted_day = None
+        bucket = int(time.time() * 1000 // CANDLE_MS)
+        if bucket == self.last_scan_bucket or self.errors >= 5:
+            return
+        self.last_scan_bucket = bucket
+        self.scan(day, risk, limit, reserve, open_pos, held)
+
+    def scan(self, day: str, risk: dict, limit: float, reserve: float, open_pos: list[dict], held: set[str]) -> None:
+        equity = risk["equity"]
+        budget = (risk["daily_loss_room"] - reserve - SAFETY_FRAC * limit) if limit else risk["max_drawdown_room"] - reserve
+        dd_budget = risk["max_drawdown_room"] - reserve
+        free = min(budget, dd_budget) - self.committed_risk(open_pos, equity)
+        slots = MAX_POSITIONS - len(open_pos)
+        policy = self.api.call("GET", f"/v1/accounts/{self.acct}/trading-policy")["data"]
+        halt = policy.get("trading_halt") or {}
+        if policy.get("manual_trading_blocked") or policy.get("opening_exposure_restricted") or halt.get("platform"):
+            log("scan_skipped", reason="account or platform restricts opening")
+            return
+        signals = []
+        for mid, m in self.universe.items():
+            if mid in held or self.blocked.get(mid) == day:
+                continue
+            try:
+                side, atr, strength = signal(hl_candles(m["hl_coin"]))
+            except Exception as exc:
+                log("candles_error", market=m["symbol"], error=str(exc)[:200])
+                continue
+            if side and math.isfinite(atr) and atr > 0:
+                signals.append((strength, mid, side, atr))
+            time.sleep(1.0)  # Hyperliquid public rate limit (weight per minute)
+        signals.sort(reverse=True)
+        log("scan", signals=len(signals), free_risk=round(free, 2), slots=slots, open=len(open_pos))
+        for _, mid, side, atr in signals:
+            if slots <= 0 or free <= 0:
+                break
+            spent = self.enter(day, mid, side, atr, equity, free, risk["available_balance"])
+            if spent:
+                free -= spent
+                slots -= 1
+
+    def enter(self, day: str, mid: str, side: int, atr: float, equity: float, free: float, available: float) -> float:
+        m = self.universe[mid]
+        quote = self.api.call("GET", f"/v1/markets/{q(mid)}/quote?side={'buy' if side > 0 else 'sell'}&size={m['min_size']}")["data"]
+        if not quote.get("fillable", True):
+            log("skip", market=m["symbol"], reason="not fillable now")
+            return 0.0
+        px = quote["ask"] if side > 0 else quote["bid"]
+        stop_dist = 1.5 * atr
+        per_unit = stop_dist + px * (2 * quote["fee_bps"] + SLIP_BUFFER_BPS) / 1e4
+        lev = min(LEVERAGE_CAP, float(m["max_leverage"]))
+        risk_usd = min(RISK_PCT / 100 * equity, free)
+        size = math.floor(risk_usd / per_unit / m["size_step"]) * m["size_step"]
+        size = min(size, math.floor(0.9 * available * lev / px / m["size_step"]) * m["size_step"])  # margin
+        size = round(size, int(m["size_decimals"]))
+        worst = size * per_unit
+        if size < m["min_size"] or size * px < max(10.0, m["min_notional"]) or worst > free:
+            log("skip", market=m["symbol"], reason="does not fit the risk budget", free=round(free, 2), size=size)
+            return 0.0
+        order = {
+            "account_id": self.acct, "market_id": mid, "side": "buy" if side > 0 else "sell", "size": size,
+            "leverage": lev, "margin_mode": "cross", "type": "market", "expected_price": px, "slippage_tolerance_bps": 30,
+            "stop_loss_price": round_to(px - side * stop_dist, m["tick_size"]),
+            "take_profit_price": round_to(px + side * 2 * stop_dist, m["tick_size"]),
+            "client_order_id": f"mfpbot-{uuid.uuid4().hex[:16]}",
+        }
+        log("entry", market=m["symbol"], side=order["side"], size=size, price=px, stop=order["stop_loss_price"],
+            target=order["take_profit_price"], worst_case_loss=round(worst, 2), free_before=round(free, 2))
+        if self.dry:
+            return worst
+        try:
+            res = self.api.call("POST", "/v1/orders", order, idem=True).get("data", {})
+        except RuntimeError as exc:
+            log("order_rejected", market=m["symbol"], error=str(exc)[:300])
+            self.blocked[mid] = day
+            return 0.0
+        log("order_result", market=m["symbol"], status=res.get("status"), fill_price=res.get("fill_price"))
+        self.state[mid] = {"side": side, "size": size, "entry": px, "stop": order["stop_loss_price"], "worst": worst}
+        self.save()
+        return worst
+
+    def save(self) -> None:
+        STATE.write_text(json.dumps(self.state))
+
+    def run(self) -> None:
+        while True:
+            try:
+                self.step()
+                self.errors = 0
+            except Exception as exc:  # keep guarding; stop opening after repeated failures
+                self.errors += 1
+                log("error", count=self.errors, error=str(exc)[:500])
+            time.sleep(POLL_S)
+
+
+def close_position(api: Api, p: dict) -> dict:
+    """Reduce-only market close of the whole position (the API requires the observed price)."""
+    side = "sell" if p["side"] == "long" else "buy"
+    quote = api.call("GET", f"/v1/markets/{q(p['market_id'])}/quote?side={side}&size={p['size']}")["data"]
+    return api.call("POST", f"/v1/positions/{p['id']}/close", {"expected_price": quote["mid"], "slippage_tolerance_bps": 50},
+                    idem=True).get("data", {})
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--live-host", action="store_true", help="use the live API host (fp_live_ key)")
+    ap.add_argument("--dry-run", action="store_true", help="log decisions, place nothing")
+    a = ap.parse_args()
+    Bot(Api(LIVE if a.live_host else SANDBOX), a.dry_run).run()
