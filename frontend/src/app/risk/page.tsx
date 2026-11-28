@@ -43,8 +43,8 @@ export default function RiskIntelligence() {
   const useLive = (r: LiveRules) => { setLive(r); setSize(r.size); setTab("simulator"); };
   return (
     <div>
-      <PageHeader system="System 06 · Risk Intelligence" title="Will this account survive its rules?"
-        lede="Connect a MyFundedPerps account through the official API (read-only) to see how much of today's loss limit is left, then simulate the evaluation under that account's own rules. Official plan rules are included as profiles." />
+      <PageHeader title="Account & rules"
+        lede="Your MyFundedPerps account through the API (read-only), your trading history, and the evaluation simulator." />
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
           {live ? (

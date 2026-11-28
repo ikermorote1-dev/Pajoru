@@ -51,17 +51,17 @@ export default function MarketTwin() {
 
   if (series.isLoading) return <Skeleton h={500} />;
   if (series.isError) return <ErrorState error={series.error} />;
-  if (fam.length < 3) return <EmptyState title="The Market Twin needs at least three series" detail="Load more assets with `nexus demo` or `nexus ingest`." />;
+  if (fam.length < 3) return <EmptyState title="Correlations need at least three series" detail="Load more assets with `nexus demo` or `nexus ingest`." />;
 
   return (
     <div>
-      <PageHeader system="System 02 · Market Twin" title="The market as a living network"
-        lede="Nodes are assets, edges are correlations of daily log returns. The minimum spanning tree (bright edges) shows the backbone; colours are hierarchical clusters. Each frame uses only its own rolling window and is Procrustes-aligned to the previous one."
+      <PageHeader title="Correlations"
+        lede="How the markets move together. Lines are correlations of daily returns; the bright ones form the minimum spanning tree."
         actions={hasReal ? <Select aria-label="Data family" value={family} onChange={(e) => { setFamily(e.target.value as "real" | "synthetic"); setIds([]); }}><option value="real">Real market data</option><option value="synthetic">Synthetic universe</option></Select> : null} />
 
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-4">
-          <div className="min-w-0 flex-1"><p className="mb-1 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Assets</p><MultiSeriesPicker items={fam} value={picked} onChange={setIds} max={40} /></div>
+          <div className="min-w-0 flex-1"><p className="mb-1 text-xs font-medium text-ink-2">Assets</p><MultiSeriesPicker items={fam} value={picked} onChange={setIds} max={40} /></div>
           <Field label="Edge threshold |corr|"><Input type="number" min={0} max={0.95} step={0.05} value={threshold} onChange={(e) => setThreshold(Number(e.target.value))} className="w-24" /></Field>
           <Field label="Window (days)"><Select value={windowDays} onChange={(e) => { setWindowDays(Number(e.target.value)); setFrameIdx(null); }}>{[30, 60, 90, 180].map((d) => <option key={d} value={d}>{d}</option>)}</Select></Field>
           <Field label="Find node"><Input placeholder="e.g. ETH" value={search} onChange={(e) => setSearch(e.target.value)} className="w-28" /></Field>
@@ -83,7 +83,7 @@ export default function MarketTwin() {
             {frames.length > 1 ? (
               <div className="mt-3 flex items-center gap-3">
                 <span className="font-mono text-[11px] text-ink-3">{date(frames[0].end)}</span>
-                <input aria-label="Timeline" type="range" min={0} max={frames.length - 1} value={idx} onChange={(e) => { setPlaying(false); setFrameIdx(Number(e.target.value)); }} className="flex-1 accent-[#22d3ee]" />
+                <input aria-label="Timeline" type="range" min={0} max={frames.length - 1} value={idx} onChange={(e) => { setPlaying(false); setFrameIdx(Number(e.target.value)); }} className="flex-1 accent-[#d4ad62]" />
                 <span className="font-mono text-[11px] text-ink-3">{date(frames[frames.length - 1].end)}</span>
               </div>
             ) : null}

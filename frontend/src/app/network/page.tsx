@@ -39,8 +39,8 @@ export default function ResearchNetwork() {
   const p = pub.data;
   return (
     <div>
-      <PageHeader system="System 12 · Nexus Research Network" title="Research that anyone can re-run"
-        lede="Publications freeze the experiment manifest — spec, input-data hashes, engine versions. Anyone can fork or verify them; verification re-executes the manifest and compares result hashes. The leaderboard ranks research quality and deliberately ignores returns." />
+      <PageHeader title="Shared research"
+        lede="Published experiments with their data hashes, so anyone can re-run them and check the result." />
       {board.data ? <Notice>{board.data.note}</Notice> : null}
       <Grid cols={3} className="mt-4">
         <Panel title="Quality leaderboard" className="lg:col-span-1">
@@ -63,17 +63,17 @@ export default function ResearchNetwork() {
               {p.limitations ? <p className="mt-2 text-xs text-ink-3"><strong className="text-ink-2">Limitations:</strong> {p.limitations}</p> : null}
               <p className="mt-2 font-mono text-[10px] text-ink-3">manifest {shortHash(p.manifest_hash, 16)} · result {shortHash(p.result_hash, 16)}</p>
               <Grid cols={2} className="mt-3">
-                <div><p className="mb-1 text-[11px] tracking-wide text-ink-3 uppercase">Quality components (score {num(p.quality.score, 1)})</p>
+                <div><p className="mb-1 text-xs font-medium text-ink-2">Quality components (score {num(p.quality.score, 1)})</p>
                   <Bars data={Object.entries(p.quality.components).map(([k, v]) => ({ label: k.replace(/_/g, " "), value: v }))} format={(v) => v.toFixed(2)} />
                 </div>
                 <div>
-                  <p className="mb-1 text-[11px] tracking-wide text-ink-3 uppercase">Verifications</p>
+                  <p className="mb-1 text-xs font-medium text-ink-2">Verifications</p>
                   <Table dense head={["Status", "By", "When"]} rows={p.verifications.map((v) => [<StatusPill key="s" tone={v.status === "reproduced" ? "good" : v.status === "queued" ? "neutral" : "warning"}>{v.status}</StatusPill>, <span key="b" className="font-mono text-[10px]">{v.requested_by?.slice(-8) ?? "—"}</span>, ago(v.created_at)])} empty="Not verified yet" />
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" variant="primary" onClick={() => verify.mutate()} disabled={verify.isPending}>{verify.isPending ? "Re-running manifest…" : "Verify reproducibility"}</Button>
                     <Button size="sm" onClick={() => fork.mutate()} disabled={fork.isPending}>Fork into my lab</Button>
                   </div>
-                  {fork.data ? <p className="mt-1 text-[11px] text-good">✓ Forked as {fork.data.id} — open the Quant Laboratory.</p> : null}
+                  {fork.data ? <p className="mt-1 text-[11px] text-good">✓ Copied as {fork.data.id}. Open it in Backtests.</p> : null}
                   {verify.isError ? <ErrorState error={verify.error} /> : null}
                   {fork.isError ? <ErrorState error={fork.error} /> : null}
                 </div>

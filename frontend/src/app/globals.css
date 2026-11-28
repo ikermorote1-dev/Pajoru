@@ -1,34 +1,32 @@
 @import "tailwindcss";
 
 /*
- * Pajoru design tokens. Dark, navy surfaces with a restrained cyan accent.
- * Series colours are the validated categorical palette (dataviz validator: all checks pass
- * on #0b1424 — worst adjacent CVD ΔE 10.1, all ≥ 3:1 contrast). Status colours are reserved
- * for good/warning/serious/critical and always ship with an icon and a label.
+ * Graphite surfaces, one brass accent for actions, system fonts. Series colours are the validated
+ * categorical palette; status colours are reserved for good / warning / serious / critical.
  */
 @theme {
-  --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
 
-  --color-bg: #060b16;
-  --color-surface: #0b1424;
-  --color-surface-2: #0f1b30;
-  --color-surface-3: #14233c;
-  --color-line: #1c2a40;
-  --color-line-strong: #2b3b55;
+  --color-bg: #111214;
+  --color-surface: #17181b;
+  --color-surface-2: #1c1e22;
+  --color-surface-3: #24262b;
+  --color-line: #2a2c31;
+  --color-line-strong: #3a3d44;
 
-  --color-ink: #e6edf7;
-  --color-ink-2: #a8b7cc;
-  --color-ink-3: #7489a6;
+  --color-ink: #ececec;
+  --color-ink-2: #b1b4ba;
+  --color-ink-3: #868a92;
 
-  --color-accent: #22d3ee;
-  --color-accent-strong: #67e8f9;
-  --color-accent-dim: #0e7490;
+  --color-accent: #d4ad62;
+  --color-accent-strong: #e6c37f;
+  --color-accent-dim: #8a6d33;
 
   --color-good: #0aac23;
   --color-warning: #fbb315;
   --color-serious: #f18a59;
-  --color-critical: #dc3c3d;
+  --color-critical: #ea5f5f;
 
   --color-s1: #338ced;
   --color-s2: #e76624;
@@ -40,23 +38,23 @@
   --color-s8: #eb6263;
 
   --color-st-observed: #8fb3ff;
-  --color-st-calculated: #22d3ee;
+  --color-st-calculated: #7fb8a4;
   --color-st-estimated: #9887ef;
   --color-st-hypothesis: #d28e05;
   --color-st-simulated: #e24d8b;
-  --color-st-unknown: #7489a6;
+  --color-st-unknown: #868a92;
 
-  --radius-panel: 10px;
-  --shadow-panel: 0 0 0 1px rgb(28 42 64 / 1), 0 10px 30px -12px rgb(0 0 0 / 0.6);
+  --radius-panel: 6px;
+  --shadow-panel: none;
 }
 
 :root {
   color-scheme: dark;
-  --chart-grid: #17253a;
-  --chart-axis: #2b3b55;
-  --chart-ink: #a8b7cc;
-  --chart-ink-strong: #e6edf7;
-  --chart-surface: #0b1424;
+  --chart-grid: #26282d;
+  --chart-axis: #3a3d44;
+  --chart-ink: #a3a7ae;
+  --chart-ink-strong: #ececec;
+  --chart-surface: #17181b;
 }
 
 html,
@@ -69,10 +67,6 @@ body {
 
 body {
   min-height: 100dvh;
-  background-image:
-    radial-gradient(1200px 500px at 15% -10%, rgb(34 211 238 / 0.06), transparent 60%),
-    radial-gradient(900px 400px at 100% 0%, rgb(51 140 237 / 0.05), transparent 60%);
-  background-attachment: fixed;
 }
 
 .num {
@@ -81,7 +75,7 @@ body {
 }
 
 ::selection {
-  background: rgb(34 211 238 / 0.3);
+  background: rgb(212 173 98 / 0.3);
 }
 
 :focus-visible {
@@ -92,7 +86,7 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #2b3b55 transparent;
+  scrollbar-color: #3a3d44 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -105,7 +99,7 @@ body {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #0f1b30 0%, #14233c 50%, #0f1b30 100%);
+  background: linear-gradient(90deg, #1c1e22 0%, #24262b 50%, #1c1e22 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }
@@ -113,4 +107,11 @@ body {
 @keyframes shimmer {
   0% { background-position: 100% 0; }
   100% { background-position: -100% 0; }
+}
+
+/* Links inside running text are underlined so they don't rely on colour alone. */
+main :where(p, li, span, small, td) > a {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
 }

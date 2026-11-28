@@ -69,8 +69,8 @@ export default function QuantLab() {
 
   return (
     <div>
-      <PageHeader system="System 08 · Quant Laboratory" title="Test a hypothesis — and try hard to break it"
-        lede="Causal signals with a leakage audit, next-bar execution with commissions, slippage and funding, walk-forward selection that never sees test data, and the statistics that punish data mining: Deflated Sharpe (counting every version you tried) and the Probability of Backtest Overfitting." />
+      <PageHeader title="Backtests"
+        lede="Walk-forward tests with costs and funding, corrected for the number of versions you tried." />
       <Grid cols={3} className="mb-4">
         <Panel title="Experiment design" className="lg:col-span-2">
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

@@ -40,8 +40,8 @@ export default function TraderCardPage() {
 
   return (
     <div>
-      <PageHeader system="System 06c · Trader Card" title="Your trading, on one card"
-        lede="Pajoru reads your MyFundedPerps account through the official API (read-only) and puts the facts on one card: your simulated chance of passing, whether your edge is real or still luck, how close you came to each loss limit, and where you stand on the Pass Map. Download it, or publish it at a link you can share and delete." />
+      <PageHeader title="Trader card"
+        lede="Your account on one card: chance of passing, whether your edge holds up, and how close you came to the limits." />
 
       <Panel className="mb-4" title="Connect the account" subtitle="The key is used for this request only, never stored or logged. Pajoru sends only GET requests to MyFundedPerps.">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) build.mutate(); }}>

@@ -69,8 +69,8 @@ export default function Butterfly() {
 
   return (
     <div>
-      <PageHeader system="System 04 · Butterfly Engine" title="What could have happened instead?"
-        lede="A controlled laboratory for alternative scenarios: calibrate a model on the last year, perturb volatility or inject a shock, and simulate thousands of paths with a fixed seed. Every output is a conditional, simulated statement — never a forecast." />
+      <PageHeader title="Scenarios"
+        lede="Simulated price paths for a market, with optional shocks. Simulations, not forecasts." />
       <Notice tone="simulated">Simulated scenarios did not happen and are not predictions. Monte Carlo standard errors are reported for every probability; calibration uncertainty is not propagated.</Notice>
 
       <Panel className="my-4">
@@ -100,7 +100,7 @@ export default function Butterfly() {
             <Stat label="Calibrated volatility" status="estimated" value={pct(v.calibration.sigma_annualised)} hint={`${v.n_paths} paths · seed ${v.seed}`} />
           </Grid>
           <Grid cols={3}>
-            <Panel title={`Fan chart — ${v.baseline.symbol} price paths`} subtitle="5–95 % and 25–75 % bands, median line (simulated)" className="lg:col-span-2">
+            <Panel title={`${v.baseline.symbol} simulated price paths`} subtitle="5–95 % and 25–75 % bands, median line (simulated)" className="lg:col-span-2">
               <LineChart yFormat={(x) => price(x)} series={[{ id: "p50", label: "Median", points: fan.p50, color: SERIES[4] }]}
                 bands={[{ id: "b90", label: "5–95 %", lo: fan.p5, hi: fan.p95, color: SERIES[4], opacity: 0.12 }, { id: "b50", label: "25–75 %", lo: fan.p25, hi: fan.p75, color: SERIES[4], opacity: 0.22 }]} />
               {run.data ? <Provenance result={run.data} /> : null}

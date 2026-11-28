@@ -32,8 +32,8 @@ export default function EventIntelligence() {
   const v = study.data?.value;
   return (
     <div>
-      <PageHeader system="System 07 · Event Intelligence" title="What did markets do around documented events?"
-        lede="A database of documented events — each with a named source, occurrence time, the time it became knowable and its verification status — plus event studies: abnormal returns and volatility against a pre-event baseline, with t-tests and a placebo test on random non-event dates." />
+      <PageHeader title="Events"
+        lede="Dated events with sources, and what prices did around them compared with random dates." />
       <Notice>Seed events are curated from public primary sources and marked <strong>curated</strong>; Pajoru never generates real-world events. Statistically detected shocks are stored separately with their cause recorded as unknown.</Notice>
 
       <Grid cols={3} className="mt-4">
@@ -76,7 +76,7 @@ export default function EventIntelligence() {
             ) : <EmptyState title="Pick a category and assets, then run the study" detail="FOMC statements are scheduled at 14:00 New York time; the study aligns each event to the bar that contains it." />}
           </Panel>
           {v?.assets[0] ? (
-            <Panel title={`Per-event detail — ${v.assets[0].symbol}`}>
+            <Panel title={`Each event, ${v.assets[0].symbol}`}>
               <Grid cols={4} className="mb-3">
                 <Stat label="Events studied" value={v.assets[0].n_events} />
                 <Stat label="Mean volatility ratio" status="estimated" value={v.assets[0].mean_vol_ratio ? `${num(v.assets[0].mean_vol_ratio, 2)}×` : "—"} hint="event window vs baseline" />

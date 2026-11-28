@@ -1,4 +1,4 @@
-# Risk Register
+# Project risks
 
 Scale: Likelihood (L) and Impact (I) from 1 (low) to 5 (high). Score = L × I. Reviewed at the end of every stage.
 

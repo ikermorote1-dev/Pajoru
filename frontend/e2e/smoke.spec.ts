@@ -1,24 +1,24 @@
 import { expect, test } from "@playwright/test";
 
 const PAGES: Array<[string, RegExp]> = [
-  ["/", /research instrument/i],
-  ["/dna", /How does this market behave/i],
-  ["/twin", /living network/i],
-  ["/time-machine", /without knowing the future/i],
-  ["/butterfly", /What could have happened/i],
-  ["/investigator", /evidence, not stories/i],
-  ["/risk", /survive its rules/i],
-  ["/events", /documented events/i],
-  ["/quant", /try hard to break it/i],
-  ["/bot-lab", /survive real costs/i],
-  ["/pass-map", /How good do you need to be to pass/i],
-  ["/card", /Your trading, on one card/i],
-  ["/copilot", /Will you breach today/i],
-  ["/mission", /Every live risk number of your account, on one screen/i],
-  ["/memory", /searchable and versioned/i],
-  ["/developers", /Build on the engine/i],
-  ["/control", /Is everything healthy/i],
-  ["/network", /anyone can re-run/i],
+  ["/", /^Pajoru$/],
+  ["/dna", /Volatility & regimes/],
+  ["/twin", /Correlations/],
+  ["/time-machine", /Replay/],
+  ["/butterfly", /Scenarios/],
+  ["/investigator", /Investigator/],
+  ["/risk", /Account & rules/],
+  ["/events", /Events/],
+  ["/quant", /Backtests/],
+  ["/bot-lab", /Bot tester/],
+  ["/pass-map", /Pass map/],
+  ["/card", /Trader card/],
+  ["/copilot", /Breach risk/],
+  ["/mission", /Desk/],
+  ["/memory", /Notes/],
+  ["/developers", /^API$/],
+  ["/control", /System status/],
+  ["/network", /Shared research/],
 ];
 
 for (const [path, heading] of PAGES) {
@@ -97,7 +97,7 @@ test("researcher can run an evidence-locked investigation offline", async ({ pag
   await expect(page.getByRole("heading", { name: "Evidence ledger" })).toBeVisible();
 });
 
-test("the Bot Lab judges a strategy on data it never saw", async ({ page }) => {
+test("the bot tester judges a strategy on data it never saw", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/bot-lab");
   await page.getByRole("button", { name: "Test the bot" }).click();
@@ -106,7 +106,7 @@ test("the Bot Lab judges a strategy on data it never saw", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Every combination tried" })).toBeVisible();
 });
 
-test("the Pass Map places a trader on the odds of passing", async ({ page }) => {
+test("the pass map places a trader on the odds of passing", async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto("/pass-map");
   await page.getByRole("button", { name: "Draw the map" }).click();
@@ -125,9 +125,9 @@ test("a Trader Card link that does not exist says so", async ({ page }) => {
   expect(og.headers()["content-type"]).toContain("image/png");
 });
 
-test("the Risk Copilot publishes its out-of-sample calibration", async ({ page }) => {
+test("the breach-risk page publishes its out-of-sample calibration", async ({ page }) => {
   await page.goto("/copilot");
-  await expect(page.getByText("Does it tell the truth? Out-of-sample calibration")).toBeVisible();
+  await expect(page.getByText("Calibration on past data")).toBeVisible();
   await expect(page.getByRole("img", { name: "Reliability diagram of the breach forecasts" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Start the copilot" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
 });

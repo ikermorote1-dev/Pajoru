@@ -94,8 +94,8 @@ export default function TimeMachine() {
 
   return (
     <div>
-      <PageHeader system="System 03 · Financial Time Machine" title="Replay history without knowing the future"
-        lede="Frames are served through a point-in-time view: no bar after the cursor can be read, indicators are causal, and events appear only once they were knowable — scheduled events such as FOMC meetings show as upcoming, unscheduled ones only after they happened." />
+      <PageHeader title="Replay"
+        lede="Step through history one bar at a time. Nothing after the cursor is visible." />
 
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
@@ -121,7 +121,7 @@ export default function TimeMachine() {
               <Button size="sm" onClick={() => step(24)} aria-label="Forward one day">+24h</Button>
               <Select aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s} bars / tick</option>)}</Select>
               <input aria-label="Cursor" type="range" min={session.start} max={session.end} step={HOUR} value={cursor ?? session.start}
-                onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }} className="min-w-48 flex-1 accent-[#22d3ee]" />
+                onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }} className="min-w-48 flex-1 accent-[#d4ad62]" />
               <span className="num text-xs text-ink">{date(cursor ?? session.start, true)}</span>
             </div>
             <p className="mt-2 font-mono text-[10px] text-ink-3">{session.id ? `session ${session.id} · data ${session.snapshots[0]?.sha256.slice(0, 16)}…` : "ephemeral replay · not saved (no notes, no stored data snapshot)"}</p>
@@ -166,7 +166,7 @@ export default function TimeMachine() {
                   </Panel>
                 </div>
               </Grid>
-              <div className="mt-4"><Notice>Indicators shown here use only bars at or before the cursor. Compare with Market DNA, where some estimates (GARCH, HMM smoothing) use the whole sample and are labelled non-causal.</Notice></div>
+              <div className="mt-4"><Notice>Indicators shown here use only bars at or before the cursor. Compare with Volatility &amp; regimes, where some estimates (GARCH, HMM smoothing) use the whole sample and are labelled non-causal.</Notice></div>
             </>
           )}
         </>

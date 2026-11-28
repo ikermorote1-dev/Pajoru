@@ -32,8 +32,8 @@ export default function MarketMemory() {
   });
   const shown = submitted ? search.data?.items : recent.data?.items;
   const header = (
-    <PageHeader system="System 09 · Market Memory" title="Everything you learned, searchable and versioned"
-      lede="Finished experiments, simulations and investigations are indexed automatically with links to their evidence. Search combines BM25 (exact terms) with latent semantic analysis (related terms) — computed locally, no external model. Hypotheses keep an immutable version history." />
+    <PageHeader title="Notes"
+        lede="Your saved results and hypotheses, searchable." />
   );
   if (!auth.checked) return <div>{header}<Skeleton h={300} /></div>;
   if (!auth.signedIn) return <div>{header}<SignInPrompt what="your research memory and hypotheses" /></div>;
@@ -51,7 +51,7 @@ export default function MarketMemory() {
           </Panel>
           <Panel title={submitted ? `Results for “${submitted}”` : "Recent memory"}>
             {(submitted ? search : recent).isLoading ? <Skeleton h={200} /> : (submitted ? search : recent).isError ? <ErrorState error={(submitted ? search : recent).error} /> : !shown?.length ? (
-              <EmptyState title={submitted ? "No matches" : "Memory is empty"} detail="Run an experiment, a simulation or an investigation — results are indexed automatically." />
+              <EmptyState title={submitted ? "No matches" : "Memory is empty"} detail="Results from backtests, simulations and investigations show up here." />
             ) : (
               <ul className="space-y-2">
                 {shown.map((m) => (

@@ -12,17 +12,17 @@ import { usd } from "@/lib/format";
 import { Orb } from "./Orb";
 
 type Tape = Array<[number, number]>;
-const MONO = "font-mono text-[10px] tracking-[0.14em] uppercase";
+const LABEL = "text-[11px] text-ink-3";
 const pctS = (p: number, d = 1) => `${(p * 100).toFixed(d)}%`;
 const hm = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 const toneOf = (p: number) => (p < 0.02 ? "text-good" : p < 0.1 ? "text-warning" : "text-critical");
 
 function Box({ title, tag, tagTone = "text-accent", className = "", children }: { title: string; tag?: string; tagTone?: string; className?: string; children: ReactNode }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-md border border-[#1c2a40] bg-[#070d1a]/90 ${className}`}>
-      <header className="flex items-center justify-between border-b border-[#1c2a40] px-3 py-1.5">
-        <h2 className={`${MONO} text-ink-2`}><span className="mr-1.5 text-accent">●</span>{title}</h2>
-        {tag ? <span className={`${MONO} ${tagTone}`}>{tag}</span> : null}
+    <section className={`flex min-w-0 flex-col rounded-md border border-[#2a2c31] bg-[#131416]/90 ${className}`}>
+      <header className="flex items-center justify-between border-b border-[#2a2c31] px-3 py-1.5">
+        <h2 className="text-xs font-semibold text-ink">{title}</h2>
+        {tag ? <span className={`${LABEL} ${tagTone}`}>{tag}</span> : null}
       </header>
       <div className="min-h-0 flex-1 p-3">{children}</div>
     </section>
@@ -32,18 +32,8 @@ function Box({ title, tag, tagTone = "text-accent", className = "", children }: 
 function Counter({ label, value, tone = "text-ink" }: { label: string; value: ReactNode; tone?: string }) {
   return (
     <div className="px-3">
-      <p className={`${MONO} text-ink-3`}>{label}</p>
+      <p className={`${LABEL} text-ink-3`}>{label}</p>
       <p className={`font-mono text-base font-semibold ${tone}`}>{value}</p>
-    </div>
-  );
-}
-
-function Ticker({ items }: { items: string[] }) {
-  const line = items.join("   ·   ");
-  return (
-    <div className="overflow-hidden whitespace-nowrap border-y border-[#1c2a40] bg-[#0a1220] py-1 font-mono text-[11px] text-ink-2" aria-label="Live ticker">
-      <style>{`@keyframes pj-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}.pj-marquee{display:inline-block;animation:pj-marquee 60s linear infinite}@media (prefers-reduced-motion: reduce){.pj-marquee{animation:none}}`}</style>
-      <span className="pj-marquee"><span className="mr-2 rounded-sm bg-critical/80 px-1.5 text-[10px] font-semibold text-white">LIVE</span>{line}   ·   {line}</span>
     </div>
   );
 }
@@ -76,49 +66,39 @@ export default function MissionControl() {
   const c = calib.data?.scores.copilot;
   const clock = new Date(now).toISOString().slice(11, 19);
 
-  const ticker = v ? [
-    `BREACH RISK ${pctS(v.breach.p)} BEFORE ${new Date(v.account.reset_at).toISOString().slice(11, 16)} UTC RESET`,
-    `ROOM ${usd(v.account.room)} ABOVE ${v.account.binding === "daily_loss" ? "DAILY" : "DRAWDOWN"} FLOOR ${usd(v.account.floor)}`,
-    ...v.positions.map((p) => `${p.symbol} ${p.side.toUpperCase()} ${p.size} @ ${p.price} · ${p.stop_status === "crossed" ? "STOP CROSSED, FILLS AT NEXT MARK" : p.stop === null ? "NO STOP" : `STOP HIT ${pctS(p.p_stop ?? 0, 0)}`} · UNREALIZED ${usd(p.unrealized)}`),
-    v.stops.equity_if_all_stops_fill !== null ? `IF EVERY STOP FILLS: ${usd(v.stops.equity_if_all_stops_fill)} (${v.stops.stops_keep_you_above_floor ? "ABOVE" : "BELOW"} THE FLOOR)` : `UNPROTECTED: ${v.stops.unprotected.join(", ") || "none"}`,
-    `ACCOUNT STREAM ${v.stream.state.toUpperCase()}`,
-    c ? `CALIBRATION · ECE ${c.ece.toFixed(3)} · AUC ${c.auc?.toFixed(3)} · SLOPE ${c.calibration_slope.toFixed(2)} · ${calib.data?.situations} OUT-OF-SAMPLE SITUATIONS` : "",
-  ].filter(Boolean) : [];
 
   if (!live || !v) {
     return (
       <div className="mx-auto max-w-xl py-10">
-        <p className={`${MONO} text-accent`}>Pajoru // Mission Control</p>
-        <h1 className="mt-2 text-2xl font-semibold text-ink">Every live risk number of your account, on one screen</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-2">Breach probability before the reset, simulated equity paths, how your positions move together, the chance each stop is hit, every step of the computation with its timing, account events and the out-of-sample calibration. Read-only: GET requests only; the key stays in server memory while you watch.</p>
+        <h1 className="text-xl font-semibold text-ink">Desk</h1>
+        <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account; the key stays in the server&apos;s memory while the page is open.</p>
         <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; setRun((n) => n + 1); setLive(true); } }}>
           <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" /></Field>
-          <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Launch"}</Button>
+          <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Open desk"}</Button>
         </form>
         {q.isError ? <div className="mt-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : null}
-        <p className="mt-6 text-xs text-ink-3">Prefer the guided view? <Link href="/copilot" className="text-accent hover:underline">Risk Copilot →</Link></p>
+        <p className="mt-6 text-xs text-ink-3">For a step-by-step view and order testing, see <Link href="/copilot" className="text-accent hover:underline">Breach risk</Link>.</p>
       </div>
     );
   }
 
   const fanX = (m: number) => v.computed_at + m * 60_000;
   return (
-    <div ref={root} className="-m-2 bg-[#060b16] p-2 text-ink">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#1c2a40] bg-[#070d1a] px-3 py-2">
+    <div ref={root} className="-m-2 bg-[#111214] p-2 text-ink">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2a2c31] bg-[#131416] px-3 py-2">
         <div className="flex items-center gap-3">
-          <span className="grid h-8 w-8 place-items-center rounded bg-accent/20 font-mono text-sm font-bold text-accent">PJ</span>
           <div>
-            <p className="font-mono text-sm font-semibold tracking-wider text-accent">PAJORU // MISSION CONTROL</p>
-            <p className={`${MONO} text-ink-3`}>{v.environment} · {v.account.number} · read-only · GET only</p>
+            <h1 className="text-base font-semibold text-ink">Desk</h1>
+            <p className={LABEL}>{v.environment === "sandbox" ? "Sandbox" : "Live"} account {v.account.number}, read-only</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center divide-x divide-[#1c2a40]">
+        <div className="flex flex-wrap items-center divide-x divide-[#2a2c31]">
           <Counter label="Equity" value={usd(v.account.equity)} />
           <Counter label="Room" value={usd(v.account.room)} />
           <Counter label="Breach risk" value={`${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`} tone={toneOf(v.breach.p)} />
           <Counter label="Reset in" value={hm(v.account.minutes_to_reset)} />
           <Counter label="Positions" value={v.positions.length} />
-          <Counter label="Stream" value={v.stream.state === "live" ? "LIVE" : "REST"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
+          <Counter label="Updates" value={v.stream.state === "live" ? "stream" : "every 20 s"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
           <Counter label="UTC" value={clock} />
         </div>
         <div className="flex gap-2">
@@ -126,18 +106,17 @@ export default function MissionControl() {
           <Button size="sm" variant="ghost" onClick={() => setLive(false)}>Stop</Button>
         </div>
       </div>
-      <Ticker items={ticker} />
 
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
-        <Box title="Breach risk · before the reset" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
+        <Box title="Chance of hitting the limit today" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>
-          <p className={`${MONO} mt-1 text-ink-3`}>Risk tape · this session</p>
+          <p className={`${LABEL} mt-1 text-ink-3`}>This session</p>
           {q.data && q.data.tape.length > 1 ? (
             <LineChart height={90} yFormat={(x) => pctS(x, 0)} yDomain={[0, Math.max(0.05, ...q.data.tape.map((t) => t[1] * 1.2))]} xFormat={(t) => new Date(t).toISOString().slice(11, 16)}
               series={[{ id: "p", label: "Breach risk", points: q.data.tape, color: SERIES[0] }]} />
           ) : <p className="py-6 text-center text-[11px] text-ink-3">collecting a point every 5 s…</p>}
         </Box>
-        <Box title="Equity paths · until midnight New York" tag={`${v.breach.n_paths} paths`} className="xl:col-span-5">
+        <Box title="Equity until midnight New York" tag={`${v.breach.n_paths} paths`} className="xl:col-span-5">
           <LineChart height={300} yFormat={(x) => usd(x)} xFormat={(t) => new Date(t).toISOString().slice(11, 16)}
             bands={[
               { id: "o", label: "5–95 %", lo: v.breach.fan.map((r) => [fanX(r[0]), r[1]]), hi: v.breach.fan.map((r) => [fanX(r[0]), r[5]]), color: SERIES[0], opacity: 0.16 },
@@ -153,17 +132,17 @@ export default function MissionControl() {
             <p><span className="text-ink-3">P95 </span>{v.breach.end_equity ? usd(v.breach.end_equity.q95) : "—"}</p>
           </div>
         </Box>
-        <Box title="Risk orb · positions · links · outcomes" tag="calculated + simulated" className="xl:col-span-4">
+        <Box title="Positions and where the day can end" tag="" className="xl:col-span-4">
           <Orb v={v} />
           <p className="mt-1 text-[10.5px] leading-snug text-ink-3">Nodes: positions (area = notional; blue long, orange short; dashed spoke = no stop). Chords: correlation of 1-minute returns. Outer ring: where the {v.breach.n_paths} simulated paths end at the reset (red below the floor); white tick = equity now.</p>
         </Box>
 
-        <Box title="Positions · stops · targets" tag={v.stops.unprotected.length ? `${v.stops.unprotected.length} unprotected` : "all protected"} tagTone={v.stops.unprotected.length ? "text-warning" : "text-good"} className="xl:col-span-5">
+        <Box title="Positions" tag={v.stops.unprotected.length ? `${v.stops.unprotected.length} unprotected` : "all protected"} tagTone={v.stops.unprotected.length ? "text-warning" : "text-good"} className="xl:col-span-5">
           <table className="w-full font-mono text-[11px]">
-            <thead><tr className={`${MONO} text-left text-ink-3`}><th className="pb-1">Mkt</th><th>Side</th><th className="text-right">Price</th><th className="text-right">Stop</th><th className="text-right">Target</th><th className="text-right">Unrl.</th><th className="text-right">Risk Δ</th></tr></thead>
+            <thead><tr className={`${LABEL} text-left text-ink-3`}><th className="pb-1">Mkt</th><th>Side</th><th className="text-right">Price</th><th className="text-right">Stop</th><th className="text-right">Target</th><th className="text-right">Unrl.</th><th className="text-right">Risk Δ</th></tr></thead>
             <tbody>
               {v.positions.map((p) => (
-                <tr key={p.market_id} className="border-t border-[#1c2a40]">
+                <tr key={p.market_id} className="border-t border-[#2a2c31]">
                   <td className="py-1 font-semibold text-ink">{p.symbol}</td>
                   <td className={p.side === "long" ? "text-[#338ced]" : "text-[#e76624]"}>{p.side}</td>
                   <td className="text-right">{p.price}</td>
@@ -178,12 +157,12 @@ export default function MissionControl() {
           {v.positions.length === 0 ? <p className="py-4 text-center text-[11px] text-ink-3">no open positions</p> : null}
           <p className="mt-2 font-mono text-[11px] text-ink-2">IF EVERY STOP FILLS → <span className={v.stops.stops_keep_you_above_floor ? "text-good" : "text-critical"}>{v.stops.equity_if_all_stops_fill === null ? "undefined (a position has no stop)" : usd(v.stops.equity_if_all_stops_fill)}</span></p>
         </Box>
-        <Box title="Stop vs target · first to be hit" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
+        <Box title="Stop or target first?" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="space-y-2">
             {v.positions.map((p) => (
               <div key={p.market_id}>
                 <div className="flex justify-between font-mono text-[10.5px]"><span className="text-ink">{p.symbol}</span><span className="text-ink-3">{p.stop_status === "unpriced" ? "no price feed: not simulated" : `stop ${pctS(p.p_stop ?? 0, 0)} · target ${pctS(p.p_take ?? 0, 0)}`}</span></div>
-                <div className="mt-0.5 flex h-2 overflow-hidden rounded-sm bg-[#0f1b30]">
+                <div className="mt-0.5 flex h-2 overflow-hidden rounded-sm bg-[#1c1e22]">
                   <div style={{ width: `${(p.p_stop ?? 0) * 100}%` }} className="bg-critical/80" title={`stop hit before the reset in ${pctS(p.p_stop ?? 0)} of paths`} />
                   <div style={{ width: `${(p.p_take ?? 0) * 100}%` }} className="bg-good/80" title={`target hit in ${pctS(p.p_take ?? 0)} of paths`} />
                 </div>
@@ -193,7 +172,7 @@ export default function MissionControl() {
             <p className="pt-1 text-[10px] text-ink-3">Red: stop hit first. Green: target hit first. Gap: still open at the reset.</p>
           </div>
         </Box>
-        <Box title="Life of a refresh · step log" tag={`${v.trace.length ? v.trace[v.trace.length - 1].at_ms.toFixed(0) : 0} ms`} className="xl:col-span-4">
+        <Box title="Last refresh" tag={`${v.trace.length ? v.trace[v.trace.length - 1].at_ms.toFixed(0) : 0} ms`} className="xl:col-span-4">
           <ol className="space-y-0.5 font-mono text-[10.5px]">
             {v.trace.map((t) => (
               <li key={t.step} className="grid grid-cols-[3.2rem_5.6rem_1fr_3.6rem] gap-1">
@@ -204,23 +183,23 @@ export default function MissionControl() {
               </li>
             ))}
           </ol>
-          <div className="mt-2 border-t border-[#1c2a40] pt-2 font-mono text-[10.5px] text-ink-3">
+          <div className="mt-2 border-t border-[#2a2c31] pt-2 font-mono text-[10.5px] text-ink-3">
             {Object.entries(v.data.minute_volatility).map(([m, s]) => <span key={m} className="mr-3">σ1m {m} {(s * 100).toFixed(3)}%</span>)}
             <p>{v.data.history_minutes ?? 0} aligned minutes · prices: {v.data.prices}</p>
           </div>
         </Box>
 
-        <Box title="Do the forecasts hold up · out of sample" tag="calibration" className="xl:col-span-4">
+        <Box title="Calibration" className="xl:col-span-4">
           {c ? <Reliability bins={c.reliability} /> : <p className="text-[11px] text-ink-3">loading…</p>}
         </Box>
-        <Box title="Scoreboard · copilot vs baselines" tag={calib.data ? `${calib.data.situations} situations` : ""} className="xl:col-span-4">
+        <Box title="Compared with simpler models" tag={calib.data ? `${calib.data.situations} situations` : ""} className="xl:col-span-4">
           {calib.data ? (
             <table className="w-full font-mono text-[11px]">
-              <thead><tr className={`${MONO} text-left text-ink-3`}><th className="pb-1">Model</th><th className="text-right">Brier</th><th className="text-right">ECE</th><th className="text-right">AUC</th><th className="text-right">Slope</th></tr></thead>
+              <thead><tr className={`${LABEL} text-left text-ink-3`}><th className="pb-1">Model</th><th className="text-right">Brier</th><th className="text-right">ECE</th><th className="text-right">AUC</th><th className="text-right">Slope</th></tr></thead>
               <tbody>
                 {Object.entries(calib.data.scores).map(([k, s]) => (
-                  <tr key={k} className="border-t border-[#1c2a40]">
-                    <td className={`py-1 ${k === "copilot" ? "font-semibold text-accent" : "text-ink-2"}`}>{k.replace(/_/g, " ")}</td>
+                  <tr key={k} className="border-t border-[#2a2c31]">
+                    <td className={`py-1 ${k === "copilot" ? "font-semibold text-accent" : "text-ink-2"}`}>{k === "copilot" ? "this model" : k.replace(/_/g, " ")}</td>
                     <td className="text-right">{s.brier.toFixed(3)}</td><td className="text-right">{s.ece.toFixed(3)}</td>
                     <td className="text-right">{s.auc?.toFixed(3) ?? "—"}</td><td className="text-right">{s.calibration_slope.toFixed(2)}</td>
                   </tr>
@@ -230,7 +209,7 @@ export default function MissionControl() {
           ) : null}
           {calib.data ? <p className="mt-2 text-[10.5px] leading-snug text-ink-3">{calib.data.breaches} breaches in {calib.data.situations} random situations on {calib.data.data.symbols.length} Binance perpetuals, {calib.data.data.archives} SHA-256-verified archives; the engine saw only the 3 days before each one.</p> : null}
         </Box>
-        <Box title="Account stream · events" tag={v.stream.state} tagTone={v.stream.state === "live" ? "text-good" : "text-warning"} className="xl:col-span-4">
+        <Box title="Account events" tag={v.stream.state} tagTone={v.stream.state === "live" ? "text-good" : "text-warning"} className="xl:col-span-4">
           {v.stream.events.length ? (
             <ol className="space-y-0.5 font-mono text-[10.5px]">
               {[...v.stream.events].reverse().slice(0, 10).map((e, i) => (
@@ -247,11 +226,7 @@ export default function MissionControl() {
           {v.notes.length ? <p className="mt-2 text-[10.5px] text-warning">{v.notes.join(" · ")}</p> : null}
         </Box>
       </div>
-      <div className="mt-2"><Ticker items={[
-        "MODEL · FILTERED HISTORICAL SIMULATION ON 1-MINUTE RETURNS", "EWMA VOLATILITY · HALF-LIFE 6 H", "STATIONARY BLOCK BOOTSTRAP · MEAN BLOCK 30 MIN",
-        "BROWNIAN-BRIDGE CORRECTION FOR TOUCHES INSIDE THE MINUTE", "COMMON RANDOM NUMBERS FOR CONTRIBUTIONS", "STOPS FILL WITH 5 BPS SLIPPAGE · 0.03 % COMMISSION",
-        "SIMULATED, NOT A PREDICTION · NOT INVESTMENT ADVICE",
-      ]} /></div>
+      <p className="mt-2 text-[11px] text-ink-3">Simulated from the last three days of 1-minute prices, with stops and fees. A simulation, not a prediction.</p>
     </div>
   );
 }

@@ -32,8 +32,8 @@ export default function ControlCenter() {
 
   return (
     <div>
-      <PageHeader system="System 11 · Nexus Control Center" title="Is everything healthy?"
-        lede="Dependency checks, data freshness, model convergence, the job queue, the audit trail of every mutating request, grouped errors and API usage — the operational truth behind the research." />
+      <PageHeader title="System status"
+        lede="Database, workers, data freshness, jobs, errors and API usage." />
       {status.isLoading ? <Skeleton h={100} /> : status.isError ? <ErrorState error={status.error} /> : s ? (
         <Grid cols={4} className="mb-4">
           <Stat label="Overall" value={<StatusPill tone={s.status === "ok" ? "good" : s.status === "degraded" ? "warning" : "critical"}>{s.status}</StatusPill>} hint={`v${s.version} · up ${num(s.uptime_s / 3600, 1)} h`} />
@@ -67,7 +67,7 @@ export default function ControlCenter() {
               <span key="k" className="font-mono text-[11px]">{m.key.split(":").slice(1, 3).join(":")}</span>, m.method_id,
               <StatusPill key="s" tone={m.status === "ok" ? "good" : m.status === "degraded" ? "warning" : "critical"}>{m.status}</StatusPill>, ago(m.last_fit_at),
               <span key="d" className="font-mono text-[10px]">{Object.entries(m.details).filter(([k]) => k !== "snapshot").map(([k, v]) => `${k}=${typeof v === "number" ? num(v, 3) : String(v)}`).join(" ")}</span>,
-            ])} empty="No fits recorded yet — open Market DNA" />
+            ])} empty="No fits yet. Run one in Volatility &amp; regimes." />
           )}
         </Panel>
       ) : null}

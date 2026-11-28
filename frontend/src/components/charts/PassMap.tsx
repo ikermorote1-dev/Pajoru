@@ -23,11 +23,11 @@ export interface PassMapData {
 
 export interface MapPoint { win_rate: number; payoff: number; label: string; cloud?: Array<[number, number]>; needed_win_rate?: number | null; needed_payoff?: number | null }
 
-const RAMP = d3.interpolateRgb("#10294d", "#9dc8f7");
+const RAMP = d3.interpolateRgb("#1e2a3a", "#9dc8f7");
 const POINT = SERIES[4];
 const BREAKEVEN = SERIES[1];
 const INK_STRONG = "#e6edf7";
-const SURFACE = "#0a1220";
+const SURFACE = "#141518";
 
 export const LAYER_LABEL: Record<Layer, string> = {
   p_pass: "Chance of passing",
@@ -78,7 +78,7 @@ export function PassMap({ data, layer, point }: { data: PassMapData; layer: Laye
           <g transform={`translate(${m.left},${m.top})`}>
             {values.map((row, r) => row.map((v, c) => (
               <rect key={`${r}-${c}`} x={c * cw + 1} y={ih - (r + 1) * ch + 1} width={Math.max(1, cw - 2)} height={Math.max(1, ch - 2)} rx={2}
-                fill={v === null || !Number.isFinite(v) ? "#0f1b30" : color(v)} stroke={hover?.r === r && hover?.c === c ? INK_STRONG : "none"}
+                fill={v === null || !Number.isFinite(v) ? "#1c1e22" : color(v)} stroke={hover?.r === r && hover?.c === c ? INK_STRONG : "none"}
                 onMouseEnter={() => setHover({ r, c })} onMouseLeave={() => setHover(null)} />
             )))}
             <path d={line(data.breakeven_win_rate.filter((d) => inRange(d.win_rate, ws))) ?? ""} fill="none" stroke={BREAKEVEN} strokeWidth={2} strokeDasharray="4 3" className="pointer-events-none" />
@@ -107,7 +107,7 @@ export function PassMap({ data, layer, point }: { data: PassMapData; layer: Laye
       <div className="mt-1 flex items-center gap-2 text-[10px] text-ink-3">
         <span>{LAYER_LABEL[layer]}:</span>
         <span className="num">{isDays ? fmt(domain[1]) : fmt(domain[0])}</span>
-        <div className="h-2 w-32 rounded" style={{ background: "linear-gradient(90deg,#10294d,#9dc8f7)" }} />
+        <div className="h-2 w-32 rounded" style={{ background: "linear-gradient(90deg,#1e2a3a,#9dc8f7)" }} />
         <span className="num">{isDays ? fmt(domain[0]) : fmt(domain[1])}</span>
       </div>
       {hover && cell ? (

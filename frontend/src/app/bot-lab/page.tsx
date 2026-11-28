@@ -87,12 +87,12 @@ export default function BotLab() {
 
   return (
     <div>
-      <PageHeader system="System 08 · Bot Lab" title="Would this bot survive real costs?"
-        lede="Test a rule-based trading bot on stored market data with MyFundedPerps costs (0.03 % per fill, hourly swap). Parameters are chosen on the first part of the history and judged only on the later part they never saw; the best version is then run through simulated evaluations with your rules and risk guard."
+      <PageHeader title="Bot tester"
+        lede="Pick a bot and its settings. The best settings are chosen on older data and judged on newer data, with MyFundedPerps fees and swap."
         actions={hasReal ? <Select aria-label="Data family" value={family} onChange={(e) => { setFamily(e.target.value as "real" | "synthetic"); setIds([]); }}><option value="real">Real market data</option><option value="synthetic">Synthetic universe</option></Select> : null} />
 
       <Panel className="mb-4" title="Bot" subtitle={strat?.doc}>
-        <div className="mb-3"><p className="mb-1 text-[11px] font-medium tracking-wide text-ink-3 uppercase">Markets (up to 12)</p><MultiSeriesPicker items={fam} value={picked} onChange={setIds} max={12} /></div>
+        <div className="mb-3"><p className="mb-1 text-xs font-medium text-ink-2">Markets (up to 12)</p><MultiSeriesPicker items={fam} value={picked} onChange={setIds} max={12} /></div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
           <Field label="Strategy"><Select value={kind} onChange={(e) => setKind(e.target.value)}>{(strategies.data ?? []).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</Select></Field>
           {Object.entries(grids[kind] ?? {}).map(([k, val]) => (
@@ -123,7 +123,7 @@ export default function BotLab() {
           </Notice></div>
           {v.test_r.length >= 10 ? (
             <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-ink-2">
-              <Button size="sm" onClick={toPassMap}>Put this bot on the Pass Map</Button>
+              <Button size="sm" onClick={toPassMap}>Show on the pass map</Button>
               <span>See its {v.test_r.length} test-period trades against the odds of passing your evaluation.</span>
             </div>
           ) : null}

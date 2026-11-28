@@ -67,7 +67,7 @@ export function Reliability({ bins }: { bins: ReliabilityBin[] }) {
             {bins.map((b, i) => (
               <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                 <line x1={x(b.mean_forecast)} x2={x(b.mean_forecast)} y1={y(b.observed_ci95[0])} y2={y(b.observed_ci95[1])} stroke="#9dc8f7" strokeWidth={2} />
-                <circle cx={x(b.mean_forecast)} cy={y(b.observed)} r={Math.max(4, Math.min(11, Math.sqrt(b.n)))} fill="#338ced" stroke="#0a1220" strokeWidth={2} />
+                <circle cx={x(b.mean_forecast)} cy={y(b.observed)} r={Math.max(4, Math.min(11, Math.sqrt(b.n)))} fill="#338ced" stroke="#141518" strokeWidth={2} />
                 <rect x={x(b.mean_forecast) - 12} y={0} width={24} height={ih} fill="transparent" />
               </g>
             ))}

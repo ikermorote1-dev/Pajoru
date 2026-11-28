@@ -1,6 +1,6 @@
-# Roadmap and Implementation Plan
+# Original plan
 
-Each system is specified with purpose, inputs/outputs, dependencies, failure modes and **measurable acceptance criteria** before it is built. A system is *done* only when its criteria pass in the automated test suite and through the real data path (not a placeholder). Current status: [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Written before the code, and kept for the acceptance criteria each part was built against. Some criteria were revised along the way; the reasons are noted next to them. Test results are in [TESTING.md](../TESTING.md).
 
 ## Stages
 
@@ -68,7 +68,7 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 
 ### C-4 Quant Laboratory (System 08)
 
-- **Purpose**: Test strategy hypotheses honestly.
+- **Purpose**: Test strategy hypotheses without fooling yourself through data mining.
 - **Acceptance**:
   - Backtester: a signal known only at bar *t* is executed at *t+1*; a test with a "perfect foresight" signal shifted correctly yields no impossible returns.
   - PSR reduces to the closed form for normal returns; PSR is calibrated under the null (≈ 5 % of noise series exceed 0.95); DSR deflates the best of 50 noise strategies (naive PSR flags > 50 % of them, DSR ≤ 10 %). *Revised during implementation*: the original criterion ("match published worked examples") was replaced by these calibration tests, because no worked example was transcribed into a fixture.
@@ -120,7 +120,7 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 | M4 | Twin + Time Machine + Butterfly | done |
 | M5 | Investigator + Memory | done |
 | M6 | API/SDK + Control Center + Research Network | done |
-| M7 | Hardening + release | v0.1.0 released; open items in PROJECT_STATUS.md |
+| M7 | Hardening + release | v0.1.0 released; known limits in TESTING.md |
 
 ## External dependencies and costs
 

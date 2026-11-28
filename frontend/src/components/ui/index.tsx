@@ -10,13 +10,12 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 }
 
 /* ------------------------------------------------------------------ layout */
-export function PageHeader({ system, title, lede, actions }: { system: string; title: string; lede: string; actions?: ReactNode }) {
+export function PageHeader({ title, lede, actions }: { system?: string; title: string; lede: string; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header className="mb-5 flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">
-        <p className="mb-1 font-mono text-[11px] tracking-[0.18em] text-accent uppercase">{system}</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-ink md:text-[28px]">{title}</h1>
-        <p className="mt-2 text-sm leading-relaxed text-ink-2">{lede}</p>
+        <h1 className="text-xl font-semibold text-ink">{title}</h1>
+        <p className="mt-1 text-sm text-ink-2">{lede}</p>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -32,11 +31,11 @@ export function Panel({ title, subtitle, actions, children, className, dense }: 
   dense?: boolean;
 }) {
   return (
-    <section className={cx("rounded-[var(--radius-panel)] border border-line bg-surface/90 shadow-[var(--shadow-panel)] backdrop-blur", className)}>
+    <section className={cx("rounded-[var(--radius-panel)] border border-line bg-surface", className)}>
       {title || actions ? (
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            {title ? <h2 className="text-[13px] font-semibold tracking-wide text-ink">{title}</h2> : null}
+            {title ? <h2 className="text-sm font-semibold text-ink">{title}</h2> : null}
             {subtitle ? <p className="mt-0.5 text-xs text-ink-3">{subtitle}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -62,32 +61,32 @@ export function Stat({ label, value, hint, status, tone }: {
 }) {
   const toneCls = tone === "good" ? "text-good" : tone === "warning" ? "text-warning" : tone === "critical" ? "text-critical" : "text-ink";
   return (
-    <div className="rounded-lg border border-line bg-surface-2/60 px-4 py-3">
+    <div className="rounded-[var(--radius-panel)] border border-line bg-surface-2 px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] font-medium tracking-wide text-ink-3 uppercase">{label}</p>
+        <p className="text-xs text-ink-3">{label}</p>
         {status ? <StatusBadge status={status} compact /> : null}
       </div>
-      <p className={cx("mt-1.5 text-2xl font-semibold tracking-tight", toneCls)}>{value}</p>
+      <p className={cx("num mt-1 text-[22px] font-semibold", toneCls)}>{value}</p>
       {hint ? <p className="mt-0.5 text-xs text-ink-3">{hint}</p> : null}
     </div>
   );
 }
 
 /* ------------------------------------------------------------------ epistemic badges */
-const STATUS_STYLE: Record<EpistemicStatus, { cls: string; label: string; glyph: string; meaning: string }> = {
-  observed: { cls: "border-st-observed/40 bg-st-observed/10 text-st-observed", label: "Observed", glyph: "◉", meaning: "Raw provider data after validation" },
-  calculated: { cls: "border-st-calculated/40 bg-st-calculated/10 text-st-calculated", label: "Calculated", glyph: "∑", meaning: "Deterministic function of observed data" },
-  estimated: { cls: "border-st-estimated/40 bg-st-estimated/10 text-st-estimated", label: "Estimated", glyph: "≈", meaning: "Statistical estimate with uncertainty" },
-  hypothesis: { cls: "border-st-hypothesis/40 bg-st-hypothesis/10 text-st-hypothesis", label: "Hypothesis", glyph: "?", meaning: "A claim proposed for testing" },
-  simulated: { cls: "border-st-simulated/40 bg-st-simulated/10 text-st-simulated", label: "Simulated", glyph: "⟳", meaning: "Model output under assumptions — not a forecast" },
-  unknown: { cls: "border-st-unknown/40 bg-st-unknown/10 text-st-unknown", label: "Unknown", glyph: "∅", meaning: "Information the system does not have" },
+const STATUS_STYLE: Record<EpistemicStatus, { dot: string; label: string; meaning: string }> = {
+  observed: { dot: "bg-st-observed", label: "observed", meaning: "Data as received from the provider, after validation" },
+  calculated: { dot: "bg-st-calculated", label: "calculated", meaning: "Computed exactly from observed data" },
+  estimated: { dot: "bg-st-estimated", label: "estimated", meaning: "Statistical estimate with uncertainty" },
+  hypothesis: { dot: "bg-st-hypothesis", label: "hypothesis", meaning: "A claim proposed for testing" },
+  simulated: { dot: "bg-st-simulated", label: "simulated", meaning: "Model output under stated assumptions, not a forecast" },
+  unknown: { dot: "bg-st-unknown", label: "unknown", meaning: "Information the system does not have" },
 };
 
 export function StatusBadge({ status, compact }: { status: EpistemicStatus; compact?: boolean }) {
   const s = STATUS_STYLE[status] ?? STATUS_STYLE.unknown;
   return (
-    <span title={s.meaning} className={cx("inline-flex items-center gap-1 rounded-full border font-mono uppercase", s.cls, compact ? "px-1.5 py-0 text-[9px] tracking-wider" : "px-2 py-0.5 text-[10px] tracking-wider")}>
-      <span aria-hidden>{s.glyph}</span>
+    <span title={s.meaning} className={cx("inline-flex items-center gap-1.5 text-ink-3", compact ? "text-[10px]" : "text-[11px]")}>
+      <span aria-hidden className={cx("h-1.5 w-1.5 rounded-full", s.dot)} />
       {s.label}
     </span>
   );
@@ -95,8 +94,8 @@ export function StatusBadge({ status, compact }: { status: EpistemicStatus; comp
 
 export function SyntheticBadge() {
   return (
-    <span title="Generated by a documented model — not market data" className="inline-flex items-center gap-1 rounded-full border border-warning/50 bg-warning/10 px-2 py-0.5 font-mono text-[10px] tracking-wider text-warning uppercase">
-      <span aria-hidden>⚠</span> Synthetic
+    <span title="Generated by a documented model, not market data" className="inline-flex items-center gap-1.5 rounded border border-warning/50 px-1.5 py-0.5 text-[11px] text-warning">
+      synthetic data
     </span>
   );
 }
@@ -143,7 +142,7 @@ export function Provenance({ result }: { result: Result<unknown> }) {
 function List({ title, items }: { title: string; items: string[] }) {
   return (
     <div>
-      <p className="mb-1 text-[11px] tracking-wide uppercase">{title}</p>
+      <p className="mb-1 text-xs font-medium text-ink-2">{title}</p>
       <ul className="list-disc space-y-1 pl-4 text-ink-2">{items.map((i) => <li key={i}>{i}</li>)}</ul>
     </div>
   );
@@ -152,7 +151,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 /* ------------------------------------------------------------------ controls */
 export function Button({ variant = "secondary", size = "md", className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" }) {
   const v = {
-    primary: "bg-accent text-[#04111d] hover:bg-accent-strong font-semibold",
+    primary: "bg-accent text-[#1a1408] hover:bg-accent-strong font-medium",
     secondary: "border border-line-strong bg-surface-2 text-ink hover:border-accent/60 hover:text-accent-strong",
     ghost: "text-ink-2 hover:bg-surface-3 hover:text-ink",
     danger: "border border-critical/50 text-critical hover:bg-critical/10",
@@ -164,7 +163,7 @@ export function Button({ variant = "secondary", size = "md", className, ...rest 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs text-ink-3">
-      <span className="font-medium tracking-wide uppercase">{label}</span>
+      <span className="font-medium text-ink-2">{label}</span>
       {children}
       {hint ? <span className="text-[11px] text-ink-3">{hint}</span> : null}
     </label>
@@ -206,7 +205,7 @@ export function Table({ head, rows, empty = "No rows", dense }: { head: ReactNod
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-line text-[11px] tracking-wide text-ink-3 uppercase">
+          <tr className="border-b border-line text-xs text-ink-3">
             {head.map((h, i) => <th key={i} className={cx("font-medium", dense ? "px-2 py-1.5" : "px-3 py-2")}>{h}</th>)}
           </tr>
         </thead>
@@ -261,9 +260,8 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 export function Notice({ tone = "info", children }: { tone?: "info" | "warning" | "simulated"; children: ReactNode }) {
-  const cls = tone === "warning" ? "border-warning/40 bg-warning/5 text-warning" : tone === "simulated" ? "border-st-simulated/40 bg-st-simulated/5 text-st-simulated" : "border-accent/30 bg-accent/5 text-accent-strong";
-  const glyph = tone === "warning" ? "⚠" : tone === "simulated" ? "⟳" : "ℹ";
-  return <div className={cx("flex gap-2 rounded-md border px-3 py-2 text-xs leading-relaxed", cls)}><span aria-hidden>{glyph}</span><div>{children}</div></div>;
+  const cls = tone === "warning" ? "border-l-warning text-ink-2" : tone === "simulated" ? "border-l-st-simulated text-ink-2" : "border-l-accent text-ink-2";
+  return <div className={cx("border-l-2 bg-surface-2 px-3 py-2 text-xs leading-relaxed", cls)}>{children}</div>;
 }
 
 export function Progress({ value, label }: { value: number; label?: string }) {
@@ -278,17 +276,16 @@ export function Progress({ value, label }: { value: number; label?: string }) {
 }
 
 export function Tag({ children }: { children: ReactNode }) {
-  return <span className="inline-flex items-center rounded border border-line-strong px-1.5 py-0.5 font-mono text-[10px] text-ink-2">{children}</span>;
+  return <span className="inline-flex items-center rounded border border-line-strong px-1.5 py-0.5 text-[11px] text-ink-2">{children}</span>;
 }
 
 export function StatusPill({ tone, children }: { tone: "good" | "warning" | "serious" | "critical" | "neutral"; children: ReactNode }) {
   const map = {
-    good: ["text-good border-good/40 bg-good/10", "✓"],
-    warning: ["text-warning border-warning/40 bg-warning/10", "!"],
-    serious: ["text-serious border-serious/40 bg-serious/10", "!"],
-    critical: ["text-critical border-critical/40 bg-critical/10", "✕"],
-    neutral: ["text-ink-2 border-line-strong bg-surface-3", "•"],
+    good: "text-good border-good/40",
+    warning: "text-warning border-warning/40",
+    serious: "text-serious border-serious/40",
+    critical: "text-critical border-critical/40",
+    neutral: "text-ink-2 border-line-strong",
   } as const;
-  const [cls, glyph] = map[tone];
-  return <span className={cx("inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium", cls)}><span aria-hidden>{glyph}</span>{children}</span>;
+  return <span className={cx("inline-flex items-center rounded border px-1.5 py-0.5 text-[11px] font-medium", map[tone])}>{children}</span>;
 }

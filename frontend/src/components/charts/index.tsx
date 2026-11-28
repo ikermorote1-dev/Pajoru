@@ -32,7 +32,7 @@ export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, nu
 export function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(8, x + 14), Math.max(8, width - 220));
   return (
-    <div className="pointer-events-none absolute z-10 min-w-36 rounded-md border border-line-strong bg-[#0a1220]/95 px-2.5 py-1.5 text-[11px] shadow-xl" style={{ left, top: Math.max(0, y - 10) }}>
+    <div className="pointer-events-none absolute z-10 min-w-36 rounded-md border border-line-strong bg-[#141518]/95 px-2.5 py-1.5 text-[11px] shadow-xl" style={{ left, top: Math.max(0, y - 10) }}>
       {children}
     </div>
   );
@@ -224,7 +224,7 @@ export function Heatmap({ rows, cols, values, mode = "diverging", domain, format
   const [lo, hi] = domain ?? [d3.min(flat) ?? 0, d3.max(flat) ?? 1];
   const color = mode === "diverging"
     ? d3.scaleDiverging<string>().domain([lo, 0, hi]).interpolator((t) => (t < 0.5 ? d3.interpolateRgb("#eb6263", "#2a3446")(t * 2) : d3.interpolateRgb("#2a3446", "#338ced")((t - 0.5) * 2)))
-    : d3.scaleSequential<string>().domain([lo, hi]).interpolator(d3.interpolateRgb("#10294d", "#9dc8f7"));
+    : d3.scaleSequential<string>().domain([lo, hi]).interpolator(d3.interpolateRgb("#1e2a3a", "#9dc8f7"));
   const every = Math.ceil(cols.length / Math.max(1, Math.floor(iw / 28)));
   return (
     <div ref={ref} className="relative w-full">
@@ -233,7 +233,7 @@ export function Heatmap({ rows, cols, values, mode = "diverging", domain, format
           <g transform={`translate(${m.left},${m.top})`}>
             {values.map((row, r) => row.map((v, c) => (
               <rect key={`${r}-${c}`} x={c * cw + 1} y={r * ch + 1} width={Math.max(1, cw - 2)} height={Math.max(1, ch - 2)} rx={2}
-                fill={v === null || !Number.isFinite(v) ? "#0f1b30" : color(v)} stroke={hover?.r === r && hover?.c === c ? "#e6edf7" : "none"}
+                fill={v === null || !Number.isFinite(v) ? "#1c1e22" : color(v)} stroke={hover?.r === r && hover?.c === c ? "#e6edf7" : "none"}
                 onMouseEnter={() => setHover({ r, c })} onMouseLeave={() => setHover(null)} />
             )))}
             {cellLabels && cw > 34 ? values.map((row, r) => row.map((v, c) => (v === null ? null : (
@@ -246,7 +246,7 @@ export function Heatmap({ rows, cols, values, mode = "diverging", domain, format
       ) : null}
       <div className="mt-1 flex items-center gap-2 text-[10px] text-ink-3">
         <span className="num">{format(lo)}</span>
-        <div className="h-2 w-32 rounded" style={{ background: mode === "diverging" ? "linear-gradient(90deg,#eb6263,#2a3446,#338ced)" : "linear-gradient(90deg,#10294d,#9dc8f7)" }} />
+        <div className="h-2 w-32 rounded" style={{ background: mode === "diverging" ? "linear-gradient(90deg,#eb6263,#2a3446,#338ced)" : "linear-gradient(90deg,#1e2a3a,#9dc8f7)" }} />
         <span className="num">{format(hi)}</span>
       </div>
       {hover ? (

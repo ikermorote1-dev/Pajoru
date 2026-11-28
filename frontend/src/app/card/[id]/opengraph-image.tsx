@@ -6,14 +6,14 @@ export const alt = "Pajoru Trader Card";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const INK = "#e6edf7";
-const INK2 = "#8ea0b8";
-const INK3 = "#64748b";
+const INK = "#ececec";
+const INK2 = "#a3a7ae";
+const INK3 = "#7a7e86";
 
 function Fact({ label, value, tone = INK }: { label: string; value: string; tone?: string }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", width: 250 }}>
-      <div style={{ fontSize: 16, letterSpacing: 2, color: INK2 }}>{label.toUpperCase()}</div>
+      <div style={{ fontSize: 18, color: INK2 }}>{label}</div>
       <div style={{ fontSize: 36, fontWeight: 700, color: tone, marginTop: 6 }}>{value}</div>
     </div>
   );
@@ -24,9 +24,9 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const { id } = await params;
   const p = await loadCard(id);
   const c = p?.card;
-  const box = { width: "100%", height: "100%", display: "flex", background: "linear-gradient(135deg, #0b1629, #060b16)", color: INK, padding: 52 };
+  const box = { width: "100%", height: "100%", display: "flex", background: "linear-gradient(135deg, #1a1b1e, #111214)", color: INK, padding: 52 };
   if (!c) {
-    return new ImageResponse(<div style={{ ...box, alignItems: "center", justifyContent: "center", fontSize: 44 }}>Pajoru · Trader Card</div>, size);
+    return new ImageResponse(<div style={{ ...box, alignItems: "center", justifyContent: "center", fontSize: 44 }}>Pajoru trader card</div>, size);
   }
   const sandbox = c.environment === "sandbox";
   const m = c.map;
@@ -35,14 +35,14 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     (
       <div style={{ ...box, flexDirection: "column" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <div style={{ fontSize: 22, letterSpacing: 5, color: "#67e8f9" }}>PAJORU · TRADER CARD</div>
-          <div style={{ display: "flex", fontSize: 18, letterSpacing: 2, padding: "8px 18px", borderRadius: 20, color: sandbox ? "#e5b13a" : "#3ecf8e", border: `2px solid ${sandbox ? "#e5b13a" : "#3ecf8e"}` }}>
-            {sandbox ? "SANDBOX · SIMULATED BALANCE" : "LIVE ACCOUNT"}
+          <div style={{ fontSize: 26, fontWeight: 700, color: INK }}>Pajoru <span style={{ fontWeight: 400, color: INK2, marginLeft: 10 }}>trader card</span></div>
+          <div style={{ display: "flex", fontSize: 20, padding: "8px 18px", borderRadius: 20, color: sandbox ? "#e5b13a" : "#3ecf8e", border: `2px solid ${sandbox ? "#e5b13a" : "#3ecf8e"}` }}>
+            {sandbox ? "Sandbox, simulated balance" : "Live account"}
           </div>
         </div>
         <div style={{ display: "flex", marginTop: 34, flexGrow: 1 }}>
           <div style={{ display: "flex", flexDirection: "column", width: 620 }}>
-            <div style={{ fontSize: 18, letterSpacing: 3, color: INK2 }}>CHANCE OF PASSING THE EVALUATION</div>
+            <div style={{ fontSize: 22, color: INK2 }}>Chance of passing the evaluation</div>
             {c.odds ? <div style={{ fontSize: 150, fontWeight: 700, lineHeight: 1.05, color: INK }}>{pctText(c.odds.p_pass)}</div>
               : <div style={{ fontSize: 64, fontWeight: 700, lineHeight: 1.6, color: INK3 }}>Not enough trades yet</div>}
             <div style={{ fontSize: 22, color: INK2 }}>{c.odds ? `simulated from ${c.trades.count} real trades under the account's rules` : (c.odds_needs ?? "")}</div>
@@ -57,7 +57,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           </div>
           {m ? (
             <div style={{ display: "flex", flexDirection: "column", marginLeft: 40 }}>
-              <div style={{ fontSize: 16, letterSpacing: 2, color: INK2, marginBottom: 10 }}>PASS MAP · WHERE THIS TRADER STANDS</div>
+              <div style={{ fontSize: 18, color: INK2, marginBottom: 10 }}>Where this trader stands on the pass map</div>
               <div style={{ display: "flex", flexDirection: "column", position: "relative" }}>
                 {[...m.p_pass].reverse().map((row, r) => (
                   <div key={r} style={{ display: "flex" }}>
@@ -65,7 +65,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                   </div>
                 ))}
                 <div style={{
-                  position: "absolute", width: 22, height: 22, borderRadius: 11, background: "#e24d8b", border: "3px solid #070d1a",
+                  position: "absolute", width: 22, height: 22, borderRadius: 11, background: "#e24d8b", border: "3px solid #131416",
                   left: 1 + frac(m.point.payoff, m.payoffs[0], m.payoffs[m.payoffs.length - 1]) * (m.payoffs.length - 1) * 56 + 28 - 11,
                   top: 1 + (1 - frac(m.point.win_rate, m.win_rates[0], m.win_rates[m.win_rates.length - 1])) * (m.win_rates.length - 1) * 27 + 13.5 - 11,
                 }} />

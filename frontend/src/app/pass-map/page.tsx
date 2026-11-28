@@ -25,7 +25,7 @@ interface MapValue extends PassMapData {
 }
 interface Profile { id: string; name: string }
 type Source = "none" | "manual" | "mfp" | "bot" | "paste";
-const SOURCE_LABEL: Record<Source, string> = { none: "No position", manual: "Type my numbers", mfp: "My MyFundedPerps account", bot: "A Bot Lab bot", paste: "Paste R-multiples" };
+const SOURCE_LABEL: Record<Source, string> = { none: "No position", manual: "Type my numbers", mfp: "My MyFundedPerps account", bot: "A bot from the bot tester", paste: "Paste R-multiples" };
 
 const pts = (v: number) => `${v > 0 ? "+" : ""}${(v * 100).toFixed(1)} pts`;
 
@@ -84,8 +84,8 @@ function PassMapView({ bot, fromBot }: { bot: BotHandoff | null; fromBot: boolea
 
   return (
     <div>
-      <PageHeader system="System 06b · Pass Map" title="How good do you need to be to pass?"
-        lede="Every square is a simulated evaluation under your plan's rules: hundreds of accounts per square, trading day by day, with the daily-loss and drawdown checks after every trade. Bright squares pass. The dashed line is where a strategy stops losing money after costs; the solid line is where the odds reach your target. Put yourself on the map with your MyFundedPerps trades or a Bot Lab bot." />
+      <PageHeader title="Pass map"
+        lede="Each square is a win rate and a payoff, coloured by the simulated chance of passing your plan." />
 
       <Panel className="mb-4" title="Rules and trading" subtitle={source === "mfp" ? "With a MyFundedPerps account the rules and trades per day come from the account itself." : "1 unit on the map is the risk per trade: a losing trade loses it, a winning trade gains the payoff."}>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -157,7 +157,7 @@ function PassMapView({ bot, fromBot }: { bot: BotHandoff | null; fromBot: boolea
             </Grid>
           ) : null}
           <div className="mb-4 grid gap-4 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-            <Panel title="Pass Map" subtitle={`${v.n_paths_per_cell} simulated evaluations per square · ${v.inputs.max_days} trading days · risk ${pct(v.inputs.risk_per_trade, 2)} · ${v.inputs.trades_per_day} trades/day`}
+            <Panel title="Pass map" subtitle={`${v.n_paths_per_cell} simulated evaluations per square · ${v.inputs.max_days} trading days · risk ${pct(v.inputs.risk_per_trade, 2)} · ${v.inputs.trades_per_day} trades/day`}
               actions={<Select aria-label="Colour by" value={layer} onChange={(e) => setLayer(e.target.value as Layer)}>{(Object.keys(LAYER_LABEL) as Layer[]).map((l) => <option key={l} value={l}>{LAYER_LABEL[l]}</option>)}</Select>}>
               <PassMap data={v} layer={layer} point={pos ? { win_rate: pos.win_rate, payoff: pos.payoff, label, cloud: pos.cloud, needed_win_rate: pos.needed_win_rate, needed_payoff: pos.needed_payoff } : null} />
               <p className="mt-2 text-[11px] text-st-simulated">{v.disclaimer}</p>

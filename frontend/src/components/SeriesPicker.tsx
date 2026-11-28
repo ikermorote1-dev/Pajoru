@@ -12,7 +12,7 @@ export function SeriesPicker({ items, value, onChange, label = "Series" }: { ite
   return (
     <div className="flex items-center gap-2">
       <Select aria-label={label} value={value ?? ""} onChange={(e) => onChange(Number(e.target.value))} className="min-w-56">
-        {items.map((s) => <option key={s.id} value={s.id}>{seriesLabel(s)}{s.synthetic ? " (synthetic)" : ""}</option>)}
+        {items.map((s) => <option key={s.id} value={s.id}>{seriesLabel(s)}{s.synthetic && !seriesLabel(s).includes("synthetic") ? " (synthetic)" : ""}</option>)}
       </Select>
       {current?.synthetic ? <SyntheticBadge /> : null}
     </div>

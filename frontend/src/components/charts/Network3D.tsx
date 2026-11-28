@@ -191,7 +191,7 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-md border border-line bg-[radial-gradient(ellipse_at_center,#0d1a2e_0%,#060b16_75%)]" style={{ height }}
+    <div className="relative w-full overflow-hidden rounded-md border border-line bg-[radial-gradient(ellipse_at_center,#0d1a2e_0%,#111214_75%)]" style={{ height }}
       onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       <div ref={mount} className="absolute inset-0" aria-label="3-D correlation network" role="img" />
       <div ref={labels} className="pointer-events-none absolute inset-0">
@@ -200,7 +200,7 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
         ))}
       </div>
       {hover ? (
-        <div className="pointer-events-none absolute z-10 rounded-md border border-line-strong bg-[#0a1220]/95 px-2.5 py-1.5 text-[11px]" style={{ left: hover.x + 12, top: hover.y + 12 }}>
+        <div className="pointer-events-none absolute z-10 rounded-md border border-line-strong bg-[#141518]/95 px-2.5 py-1.5 text-[11px]" style={{ left: hover.x + 12, top: hover.y + 12 }}>
           <p className="font-semibold text-ink">{hover.node.label}</p>
           <p className="text-ink-2">cluster {hover.node.cluster} · degree {hover.node.degree}</p>
           <p className="num text-ink-2">vol {(hover.node.vol * 100).toFixed(1)}% · return {(hover.node.return * 100).toFixed(1)}%</p>

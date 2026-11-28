@@ -40,3 +40,5 @@ bots/var/
 
 # local Redis snapshots
 dump.rdb
+mfp_bot.log.jsonl
+mfp_bot_state.json

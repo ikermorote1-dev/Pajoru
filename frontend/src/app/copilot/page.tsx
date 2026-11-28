@@ -33,7 +33,7 @@ interface Calibration {
 const hm = (minutes: number) => `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
 const pp = (v: number | null | undefined) => (v === null || v === undefined ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)} pts`);
 const VARIANT_LABEL: Record<string, string> = {
-  copilot: "Risk Copilot", gaussian_constant_vol: "Gaussian, constant volatility", no_in_minute_correction: "Without the in-minute correction", stop_rule: "Rule: loss at stops vs room",
+  copilot: "This model", gaussian_constant_vol: "Gaussian, constant volatility", no_in_minute_correction: "Without the in-minute correction", stop_rule: "Rule: loss at stops vs room",
 };
 
 function beep() {
@@ -73,7 +73,7 @@ export default function RiskCopilot() {
     if (prev !== null && prev < alertAt / 100 && p >= alertAt / 100) {
       beep();
       if (notify && typeof Notification !== "undefined" && Notification.permission === "granted") {
-        new Notification("Pajoru Risk Copilot", { body: `Breach risk before the reset is now ${(p * 100).toFixed(1)} % (alert at ${alertAt} %).` });
+        new Notification("Pajoru breach risk", { body: `Breach risk before the reset is now ${(p * 100).toFixed(1)} % (alert at ${alertAt} %).` });
       }
     }
   }, [v, alertAt, notify]);
@@ -81,8 +81,8 @@ export default function RiskCopilot() {
 
   return (
     <div>
-      <PageHeader system="System 06d · Risk Copilot" title="Will you breach today?"
-        lede="The live probability that your MyFundedPerps account touches its loss floor before the daily reset at midnight New York. Thousands of simulated paths from your open positions, their stops and targets, the volatility of the last minutes and how your markets move together, refreshed every few seconds. Test an order before you place it, and get warned when the risk rises." />
+      <PageHeader title="Breach risk"
+        lede="The chance your account hits its loss limit before the reset at midnight New York, from your open positions and stops." />
 
       {!live ? (
         <Panel className="mb-4" title="Connect the account" subtitle="Read-only: GET requests only. The key stays in this server's memory while you watch and is never stored or logged.">
@@ -90,7 +90,7 @@ export default function RiskCopilot() {
             <Field label="API key" hint="Read Only is enough; fp_test_ keys reach sandbox accounts">
               <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" />
             </Field>
-            <Button type="submit" variant="primary" disabled={!valid}>Start the copilot</Button>
+            <Button type="submit" variant="primary" disabled={!valid}>Start</Button>
           </form>
         </Panel>
       ) : null}
@@ -211,11 +211,11 @@ function CalibrationPanel({ calib, error }: { calib?: Calibration; error: boolea
   if (!calib) return <Skeleton h={200} />;
   const c = calib.scores.copilot;
   return (
-    <Panel title="Does it tell the truth? Out-of-sample calibration" subtitle={`${num(calib.situations, 0)} random situations on ${calib.data.symbols.length} Binance perpetuals, ${date(calib.data.first_minute)} → ${date(calib.data.last_minute)}, ${calib.data.archives} archives ${calib.data.all_checksums_verified ? "SHA-256-verified" : ""}. The engine saw only the three days before each situation; the outcome is what the next minutes actually did.`}>
+    <Panel title="Calibration on past data" subtitle={`${num(calib.situations, 0)} random situations on ${calib.data.symbols.length} Binance perpetuals, ${date(calib.data.first_minute)} → ${date(calib.data.last_minute)}, ${calib.data.archives} archives ${calib.data.all_checksums_verified ? "SHA-256-verified" : ""}. The engine saw only the three days before each situation; the outcome is what the next minutes actually did.`}>
       <Grid cols={2}>
         <div>
           <Reliability bins={c.reliability} />
-          <p className="mt-2 text-xs text-ink-2">Each dot is a group of forecasts: when the copilot said x %, the floor was touched y % of the time. Dots on the dashed diagonal are perfectly calibrated; bars are 95 % intervals.</p>
+          <p className="mt-2 text-xs text-ink-2">Each dot is a group of forecasts: when the model said x %, the floor was touched y % of the time. Dots on the dashed diagonal are perfectly calibrated; bars are 95 % intervals.</p>
         </div>
         <div>
           <Table dense head={["Forecast", "Brier ↓", "Skill ↑", "ECE ↓", "AUC ↑", "Slope (1 = ideal)"]} rows={Object.entries(calib.scores).map(([k, s]) => [

@@ -55,8 +55,8 @@ export default function Investigator() {
   const r = detail.data?.result;
   return (
     <div>
-      <PageHeader system="System 05 · AI Market Investigator" title="Ask a question. Get evidence, not stories."
-        lede="Eight agents with enforced tool permissions build an evidence ledger from deterministic analytics. The report generator may only cite that ledger; a verifier checks every number, date, asset and causal phrase and rejects forward-looking language. Causes stay unknown unless a documented event matches." />
+      <PageHeader title="Investigator"
+        lede="Ask about a market. Answers cite the computed evidence, and every number is checked against it." />
       <Grid cols={3} className="mb-4">
         <Panel title="New investigation" className="lg:col-span-2">
           <TextArea value={question} onChange={(e) => setQuestion(e.target.value)} className="w-full" aria-label="Question" />
@@ -66,7 +66,7 @@ export default function Investigator() {
           <div className="mt-3 flex items-center gap-3">
             <Button variant="primary" onClick={() => run.mutate()} disabled={run.isPending || question.length < 5 || (auth.checked && !auth.canResearch)}>{run.isPending ? "Investigating…" : "Investigate"}</Button>
             {auth.checked && !auth.canResearch ? <span className="text-xs text-ink-3">Running an investigation needs a researcher account. <a href="/login" className="text-accent hover:underline">Sign in →</a></span> : null}
-            {job ? <div className="flex-1"><Progress value={job.progress} label={`${job.status}${job.message ? ` — ${job.message}` : ""}`} /></div> : null}
+            {job ? <div className="flex-1"><Progress value={job.progress} label={`${job.status}${job.message ? `: ${job.message}` : ""}`} /></div> : null}
           </div>
           {run.isError ? <div className="mt-3"><ErrorState error={run.error} /></div> : null}
         </Panel>
@@ -114,7 +114,7 @@ export default function Investigator() {
                   </li>
                 ))}
               </ol>
-              {r.report.open_questions.length ? <div className="mt-4"><p className="mb-1 text-[11px] tracking-wide text-ink-3 uppercase">Open questions</p><ul className="list-disc pl-5 text-sm text-ink-2">{r.report.open_questions.map((q) => <li key={q}>{q}</li>)}</ul></div> : null}
+              {r.report.open_questions.length ? <div className="mt-4"><p className="mb-1 text-xs font-medium text-ink-2">Open questions</p><ul className="list-disc pl-5 text-sm text-ink-2">{r.report.open_questions.map((q) => <li key={q}>{q}</li>)}</ul></div> : null}
             </Panel>
             <div className="space-y-4">
               <Panel title="Plan and trace" subtitle={`intent: ${r.plan.intent.join(", ")} · assets: ${r.plan.assets.join(", ")}`}>
@@ -131,7 +131,7 @@ export default function Investigator() {
               {agentTable}
             </div>
           </Grid>
-          <Panel title="Evidence ledger" subtitle="Every citable fact, with its tool, epistemic status and input-data hash" className="mt-4">
+          <Panel title="Evidence ledger" subtitle="Each fact with the tool that produced it, its label and a hash of the input data" className="mt-4">
             <div className="grid gap-2 md:grid-cols-2">
               {r.evidence.map((e) => (
                 <div key={e.id} id={e.id} className="rounded-md border border-line bg-surface-2/40 p-2.5 text-xs">

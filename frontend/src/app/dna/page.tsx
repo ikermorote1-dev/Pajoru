@@ -68,8 +68,8 @@ export default function MarketDNA() {
 
   return (
     <div>
-      <PageHeader system="System 01 · Market DNA" title="How does this market behave?"
-        lede="Volatility estimators, clustering, hidden regimes, statistical anomalies, seasonality and a behavioural fingerprint — each with its method, data snapshot and limitations."
+      <PageHeader title="Volatility & regimes"
+        lede="Volatility, calm and stormy periods, unusual moves and seasonality for one market."
         actions={<>
           <SeriesPicker items={items} value={sid} onChange={setSid} />
           <Select aria-label="Window" value={range} onChange={(e) => setRange(e.target.value)}>{RANGES.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}</Select>

@@ -1,6 +1,6 @@
-# Pajoru — Architecture
+# Architecture
 
-Status of this document: **living specification**. Sections describe what is built, and say so explicitly when something is planned but not yet implemented. The authoritative per-module status lives in [PROJECT_STATUS.md](PROJECT_STATUS.md).
+This describes what is built. Anything planned but not built is marked as such. Test results and known limits are in [TESTING.md](TESTING.md).
 
 ---
 
@@ -11,14 +11,14 @@ Pajoru is an open-source research platform for perpetual-futures and crypto mark
 1. **Understand** how a market behaves (volatility, correlation, regimes, anomalies, seasonality).
 2. **Investigate** unusual periods with traceable evidence.
 3. **Reproduce** historical conditions without look-ahead bias.
-4. **Experiment** with alternative scenarios and strategy hypotheses, with honest statistics.
+4. **Experiment** with alternative scenarios and strategy hypotheses, with statistics that account for how many versions were tried.
 5. **Control risk** against concrete rule sets (e.g. prop-firm evaluations such as MyFundedPerps).
 
 It is a research instrument, not a signal service. It never presents a simulation or an estimate as a prediction.
 
-## 2. The epistemic contract
+## 2. Labels and provenance
 
-Every analytical value that leaves the engine carries an **epistemic status**. This is the single most important design rule and it is enforced in code (`nexus.core.epistemics`), in API schemas and in the UI (a badge on every number).
+Every analytical value that leaves the engine carries a status saying how it was obtained. The rule is enforced in code (`nexus.core.epistemics`), in API schemas and in the UI (a label next to every number).
 
 | Status        | Meaning                                                              | Example                                   |
 |---------------|----------------------------------------------------------------------|-------------------------------------------|

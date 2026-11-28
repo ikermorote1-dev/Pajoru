@@ -29,17 +29,17 @@ export function CandleChart({ rows, markers = [], height = 360, fit = true }: { 
     if (!el.current) return;
     const chart = createChart(el.current, {
       height,
-      layout: { background: { type: ColorType.Solid, color: "#0b1424" }, textColor: "#a8b7cc", fontFamily: "IBM Plex Mono, ui-monospace, monospace", fontSize: 11, attributionLogo: true },
+      layout: { background: { type: ColorType.Solid, color: "#17181b" }, textColor: "#a3a7ae", fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontSize: 11, attributionLogo: true },
       grid: { vertLines: { color: "#132136" }, horzLines: { color: "#132136" } },
-      rightPriceScale: { borderColor: "#2b3b55" },
-      timeScale: { borderColor: "#2b3b55", timeVisible: true, secondsVisible: false },
-      crosshair: { vertLine: { color: "#7489a6", labelBackgroundColor: "#14233c" }, horzLine: { color: "#7489a6", labelBackgroundColor: "#14233c" } },
+      rightPriceScale: { borderColor: "#3a3d44" },
+      timeScale: { borderColor: "#3a3d44", timeVisible: true, secondsVisible: false },
+      crosshair: { vertLine: { color: "#7489a6", labelBackgroundColor: "#24262b" }, horzLine: { color: "#7489a6", labelBackgroundColor: "#24262b" } },
       autoSize: true,
     });
     const candles = chart.addSeries(CandlestickSeries, {
       upColor: "#00a888", downColor: "#eb6263", borderVisible: false, wickUpColor: "#00a888", wickDownColor: "#eb6263",
     });
-    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", color: "#2b3b55" });
+    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", color: "#3a3d44" });
     chart.priceScale("").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chartRef.current = chart;
     candleRef.current = candles;

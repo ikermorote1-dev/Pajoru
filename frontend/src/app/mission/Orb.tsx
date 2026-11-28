@@ -12,8 +12,8 @@ import type { CopilotView } from "@/lib/copilot";
 
 const LONG = "#338ced";
 const SHORT = "#e76624";
-const INK = "#e6edf7";
-const INK2 = "#8ea0b8";
+const INK = "#ececec";
+const INK2 = "#a3a7ae";
 const CRIT = "#eb6263";
 
 export function Orb({ v }: { v: CopilotView }) {
@@ -49,13 +49,13 @@ export function Orb({ v }: { v: CopilotView }) {
     <svg viewBox={`0 0 ${S} ${S}`} width="100%" role="img" aria-label="Risk orb: open positions, their correlations and where the simulated equity ends at the reset">
       <defs>
         <radialGradient id="orb-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#123a66" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#060b16" stopOpacity="0" />
+          <stop offset="0" stopColor="#2a2c31" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#111214" stopOpacity="0" />
         </radialGradient>
       </defs>
       <circle cx={c} cy={c} r={rRing + ringLen + 6} fill="url(#orb-glow)" />
-      <circle cx={c} cy={c} r={rNodes} fill="none" stroke="#1c2a40" strokeDasharray="2 5" />
-      <circle cx={c} cy={c} r={rRing} fill="none" stroke="#1c2a40" />
+      <circle cx={c} cy={c} r={rNodes} fill="none" stroke="#2a2c31" strokeDasharray="2 5" />
+      <circle cx={c} cy={c} r={rRing} fill="none" stroke="#2a2c31" />
       {h ? h.counts.map((n, i) => {
         const a0 = ringAngle(h.edges[i]), a1 = ringAngle(h.edges[i + 1]);
         const mid = (a0 + a1) / 2;
@@ -81,7 +81,7 @@ export function Orb({ v }: { v: CopilotView }) {
       })() : null}
       {h ? (() => {
         const [tx, ty] = polar(-Math.PI / 2, rRing + ringLen + 18);
-        return <text x={tx} y={ty} textAnchor="start" fontSize={10} fill={INK2} fontFamily="'IBM Plex Mono', monospace">{`$${Math.round(lo).toLocaleString("en-US")} ↻ $${Math.round(hi).toLocaleString("en-US")}`}</text>;
+        return <text x={tx} y={ty} textAnchor="start" fontSize={10} fill={INK2} fontFamily="ui-monospace, monospace">{`$${Math.round(lo).toLocaleString("en-US")} ↻ $${Math.round(hi).toLocaleString("en-US")}`}</text>;
       })() : null}
       {chords.map(({ a, b, rho }, i) => (
         <path key={i} d={`M${a.x},${a.y} Q${c},${c} ${b.x},${b.y}`} fill="none" stroke={INK} strokeOpacity={0.15 + 0.7 * Math.abs(rho)}
@@ -93,8 +93,8 @@ export function Orb({ v }: { v: CopilotView }) {
         <line key={`s-${n.p.market_id}`} x1={c} y1={c} x2={n.x} y2={n.y} stroke={n.p.side === "long" ? LONG : SHORT} strokeOpacity={0.55}
           strokeWidth={1 + 5 * n.share} strokeDasharray={n.p.stop_status === "none" || n.p.stop === null ? "3 4" : undefined} />
       ))}
-      <circle cx={c} cy={c} r={36} fill="#0a1426" stroke="#2b3b55" />
-      <text x={c} y={c - 6} textAnchor="middle" fontSize={9} letterSpacing={1.5} fill={INK2} fontFamily="'IBM Plex Mono', monospace">EQUITY</text>
+      <circle cx={c} cy={c} r={36} fill="#17181b" stroke="#3a3d44" />
+      <text x={c} y={c - 6} textAnchor="middle" fontSize={10} fill={INK2}>equity</text>
       <text x={c} y={c + 11} textAnchor="middle" fontSize={13} fontWeight={600} fill={INK}>{`$${Math.round(v.account.equity).toLocaleString("en-US")}`}</text>
       {nodes.map((n) => {
         const outward = Math.atan2(n.y - c, n.x - c);
@@ -102,12 +102,12 @@ export function Orb({ v }: { v: CopilotView }) {
         const anchor = Math.abs(Math.cos(outward)) < 0.3 ? "middle" : Math.cos(outward) > 0 ? "start" : "end";
         return (
           <g key={n.p.market_id}>
-            <circle cx={n.x} cy={n.y} r={n.r} fill={n.p.side === "long" ? LONG : SHORT} fillOpacity={0.85} stroke="#060b16" strokeWidth={2}>
+            <circle cx={n.x} cy={n.y} r={n.r} fill={n.p.side === "long" ? LONG : SHORT} fillOpacity={0.85} stroke="#111214" strokeWidth={2}>
               <title>{`${n.p.symbol} ${n.p.side} ${n.p.size} @ ${n.p.price} · notional $${Math.round(Math.abs(n.p.size * n.p.price)).toLocaleString("en-US")}${n.p.stop === null ? " · no stop" : ` · stop ${n.p.stop}`}`}</title>
             </circle>
             <text x={lx} y={ly - 2} textAnchor={anchor} fontSize={12} fontWeight={600} fill={INK}>{n.p.symbol}</text>
-            <text x={lx} y={ly + 11} textAnchor={anchor} fontSize={9.5} fill={INK2} fontFamily="'IBM Plex Mono', monospace">
-              {n.p.stop_status === "unpriced" ? "NO FEED" : n.p.stop_status === "crossed" ? "STOP CROSSED" : n.p.stop === null ? "NO STOP" : `stop ${Math.round((n.p.p_stop ?? 0) * 100)}%`}
+            <text x={lx} y={ly + 11} textAnchor={anchor} fontSize={9.5} fill={INK2} fontFamily="ui-monospace, monospace">
+              {n.p.stop_status === "unpriced" ? "no price feed" : n.p.stop_status === "crossed" ? "stop crossed" : n.p.stop === null ? "no stop" : `stop ${Math.round((n.p.p_stop ?? 0) * 100)}%`}
             </text>
           </g>
         );

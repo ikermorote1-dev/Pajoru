@@ -47,8 +47,8 @@ export default function Developers() {
   const byTag = ops.reduce<Record<string, number>>((a, o) => ({ ...a, [o.tag]: (a[o.tag] ?? 0) + 1 }), {});
   return (
     <div>
-      <PageHeader system="System 10 · Global API & SDK" title="Build on the engine"
-        lede={`A versioned REST API (OpenAPI 3.1, ${ops.length || "…"} operations), WebSocket replay, scoped API keys, token-bucket rate limits and Python/TypeScript SDKs. Every analytical response is the same epistemic envelope: status, value, provenance, uncertainty, warnings.`}
+      <PageHeader title="API"
+        lede="REST API with OpenAPI docs, WebSocket replay, API keys and Python and TypeScript clients."
         actions={<a href="/api/v1/docs" target="_blank" rel="noreferrer" className="rounded-md border border-line-strong px-3 py-2 text-sm text-ink hover:border-accent/60">Interactive docs ↗</a>} />
       <Grid cols={3} className="mb-4">
         <Panel title="API keys" subtitle="Keys are shown once, stored as SHA-256 hashes, and can never exceed your role" className="lg:col-span-2">
@@ -61,7 +61,7 @@ export default function Developers() {
                 </fieldset>
                 <Button variant="primary" onClick={() => create.mutate()} disabled={!name || !scopes.length || create.isPending}>Create key</Button>
               </div>
-              {create.data?.key ? <Notice tone="warning">Copy this key now — it will not be shown again: <code className="font-mono break-all text-ink">{create.data.key}</code></Notice> : null}
+              {create.data?.key ? <Notice tone="warning">Copy this key now. It will not be shown again: <code className="font-mono break-all text-ink">{create.data.key}</code></Notice> : null}
               {create.isError ? <ErrorState error={create.error} /> : null}
               {keys.isLoading ? <Skeleton h={100} /> : (
                 <Table dense head={["Name", "Prefix", "Scopes", "Created", "Last used", ""]} rows={(keys.data ?? []).map((k) => [
