@@ -34,3 +34,6 @@ test-results/
 .idea/
 .vscode/
 sdk/typescript/dist/
+
+# trading bot logs (account data)
+bots/var/
