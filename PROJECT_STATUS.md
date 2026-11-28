@@ -34,6 +34,7 @@
 | `docker compose up` of the full stack | **not run** | **not run** |
 | Anthropic API live call | **not run** (no key; request shape and failures tested with a mocked client) | not run |
 | Market Twin at 200 nodes, ≥ 50 fps on a laptop (ROADMAP D-1) | **not measured** | not measured |
+| Accessibility: axe-core WCAG 2.1 A/AA | ✔ 0 violations (14 pages + 11 result states) | — |
 
 The one-test difference between the columns is the heavy-request rate-limit test added after that CI run. The CI status of each commit is on the repository's Actions tab. The first CI run caught one defect that only TimescaleDB could show: default hypertable indexes made the schema drift from the models. It was fixed by creating hypertables without those indexes.
 
@@ -50,7 +51,7 @@ The one-test difference between the columns is the heavy-request rate-limit test
 5. **Full `docker compose up` not run.** Images build in CI. The stack itself has not been started end to end.
 6. **Volume-spike default (6 robust σ) is strict on real hourly data.** Intraday seasonality widens the MAD, and on BTC 2023–2026 no hour passes (the maximum is 4.9). This is documented on the method card. Seasonal adjustment is future work.
 7. **Rate limits are per process without Redis.** Compose provides Redis, so its limits are shared by all API processes.
-8. **Accessibility** follows the design rules (status = icon + text label; contrast-checked palette; labelled inputs), but no formal audit (axe or screen reader) has been run.
+8. **Accessibility.** An automated axe-core 4.10.3 scan (WCAG 2.1 A/AA, contrast included) of all 14 pages, anonymous, and of 11 signed-in result states reports **0 violations**. One issue was found and fixed: scrollable code blocks could not be reached by keyboard. No manual screen-reader audit has been done.
 
 ## Changes made during the end-to-end review
 

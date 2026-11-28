@@ -50,10 +50,11 @@ Every stochastic test uses a fixed seed. Tolerances are derived from the samplin
 
 - **UI review on real data.** API and production web build ran against a demo database of 8 Binance perpetuals (2023-01 → 2026-10, 368/368 archives SHA-256-verified). Every page was screenshotted anonymous and signed in: investigation, prop-challenge simulation, Monte Carlo scenario, saved replay and event study. The defects found and fixed are listed in PROJECT_STATUS.md.
 - **Investigator on real data** (offline provider): 17 of 17 claims verified, 45 numbers checked against cited evidence, run time about 6 s.
+- **Accessibility scan.** axe-core 4.10.3 with WCAG 2.1 A/AA rules, contrast included, on all 14 pages anonymous and on 11 signed-in result states (investigation, simulation, scenario, replay, event study, memory, quant, control, three DNA tabs). It found one issue (scrollable code blocks not keyboard-focusable), which was fixed; the result is now 0 violations.
 
 ## Not tested
 
 - A live call to the Anthropic API (no key in the test environment).
 - `docker compose up` of the full stack (images build in CI; no Docker daemon in the development container).
 - Frame rate of the 3-D network at 200 nodes on laptop hardware (ROADMAP D-1).
-- Formal accessibility audit (axe or screen reader).
+- Manual screen-reader audit (the automated axe scan is above).

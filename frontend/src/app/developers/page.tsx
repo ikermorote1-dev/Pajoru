@@ -77,10 +77,10 @@ export default function Developers() {
         </Panel>
       </Grid>
       <Grid cols={3}>
-        <Panel title="Python SDK"><pre className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] leading-relaxed text-ink-2">{PY}</pre></Panel>
-        <Panel title="TypeScript SDK"><pre className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] leading-relaxed text-ink-2">{TS}</pre></Panel>
+        <Panel title="Python SDK"><pre tabIndex={0} aria-label="Python SDK example" className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] leading-relaxed text-ink-2">{PY}</pre></Panel>
+        <Panel title="TypeScript SDK"><pre tabIndex={0} aria-label="TypeScript SDK example" className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] leading-relaxed text-ink-2">{TS}</pre></Panel>
         <Panel title="cURL and limits">
-          <pre className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] text-ink-2">{CURL}</pre>
+          <pre tabIndex={0} aria-label="cURL example" className="overflow-x-auto rounded-md bg-[#050a14] p-3 font-mono text-[11px] text-ink-2">{CURL}</pre>
           <ul className="mt-3 list-disc space-y-1 pl-4 text-xs text-ink-2">
             <li>Errors: <code className="font-mono">{"{error: {code, message, details, request_id}}"}</code></li>
             <li>429 responses carry <code className="font-mono">Retry-After</code>; heavy POSTs cost 10 tokens.</li>
