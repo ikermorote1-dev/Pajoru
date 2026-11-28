@@ -28,8 +28,8 @@ MFP_RULE_NOTES = [
     "Daily loss is measured from start-of-day equity at midnight America/New_York, with an allowance of "
     "the stated percentage of starting balance (official).",
     "Loss rules and the profit target use equity including open P&L; a momentary touch counts (official).",
-    "Crypto commission 0.03 % of notional per fill (official). The simulator does not model the hourly "
-    "swap fee (0.03 % of notional per day for crypto).",
+    "Crypto commission 0.03 % of notional per fill and swap 0.03 % of notional per day, charged hourly "
+    "(official); the simulator charges the swap for the average holding time you enter.",
     "No minimum trading days, no time limit and no consistency rule in evaluation (official).",
 ]
 
@@ -60,6 +60,7 @@ def _mfp(pid: str, plan: str, target: float, dd: float, daily: float | None, not
             time_limit_days=None,
             consistency_max_day_share=None,
             commission_rate_per_fill=0.0003,
+            swap_rate_per_day=0.0003,
         ).model_dump(),
         "source": {**MFP_SOURCE, "rule_notes": MFP_RULE_NOTES + ([note] if note else [])},
     }

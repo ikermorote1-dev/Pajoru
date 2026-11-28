@@ -14,7 +14,7 @@ from nexus.butterfly.prop_challenge import TradeModel
 from nexus.core.errors import ValidationFailed
 from nexus.core.timeutil import now_ms, to_ms
 from nexus.db.models import TradingAccount
-from nexus.risk import mfp_api, service
+from nexus.risk import mfp_api, mfp_history, service
 from nexus.risk.accounts import parse_statement_csv
 from nexus.risk.rules import RuleParams
 
@@ -74,6 +74,7 @@ class ModelIn(BaseModel):
     trades_per_day: float = Field(default=3.0, gt=0, le=100)
     poisson_trades: bool = True
     stop_distance_pct: float = Field(default=0.01, gt=0, lt=1)
+    hold_hours: float = Field(default=0.0, ge=0, le=8760, description="average holding time (swap cost)")
 
 
 class ChallengeIn(BaseModel):
@@ -112,6 +113,7 @@ def prop_challenge(body: ChallengeIn, principal: ReadPrincipal, s: SessionDep, s
         trades_per_day=m.trades_per_day,
         poisson_trades=m.poisson_trades,
         stop_distance_pct=m.stop_distance_pct,
+        hold_hours=m.hold_hours,
     )
     return _out(
         service.prop_challenge(
@@ -167,6 +169,25 @@ def mfp_snapshot(body: MfpIn, _: ReadPrincipal, services: ServicesDep) -> dict[s
         retrieved_at=now_ms(),
         source="MyFundedPerps REST API (GET only); rules mapped from the account's requirements and trading policy",
     )
+    return out
+
+
+class MfpHistoryIn(MfpIn):
+    account_id: str | None = Field(default=None, description="defaults to the first active account of the key")
+    risk_amount: float | None = Field(default=None, gt=0, description="1 R in USD for trades without a stop")
+
+
+@router.post("/mfp/history", summary="Your trading history from the MyFundedPerps API: trades, costs, rules, odds")
+def mfp_history_route(body: MfpHistoryIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    key = body.api_key or services.settings.mfp_api_key
+    if key is None:
+        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+    client = mfp_api.MfpClient(key.get_secret_value())
+    try:
+        out = mfp_history.history(client, body.account_id, risk_amount=body.risk_amount)
+    finally:
+        client.close()
+    out.update(environment=client.environment, retrieved_at=now_ms(), method_id=mfp_history.HISTORY.id)
     return out
 
 

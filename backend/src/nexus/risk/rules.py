@@ -41,6 +41,7 @@ class RuleParams(BaseModel):
     time_limit_days: int | None = Field(default=None, ge=1)
     consistency_max_day_share: float | None = Field(default=None, gt=0, le=1)
     commission_rate_per_fill: float = Field(default=0.0, ge=0, lt=0.01)
+    swap_rate_per_day: float = Field(default=0.0, ge=0, lt=0.01, description="holding cost per day, share of notional")
 
     @model_validator(mode="after")
     def _check_tz(self) -> RuleParams:

@@ -25,6 +25,10 @@
    "required_body": [],
    "required_params": []
   },
+  "GET /api/v1/botlab/strategies": {
+   "required_body": [],
+   "required_params": []
+  },
   "GET /api/v1/butterfly/models": {
    "required_body": [],
    "required_params": []
@@ -363,6 +367,12 @@
    ],
    "required_params": []
   },
+  "POST /api/v1/botlab/backtest": {
+   "required_body": [
+    "series_ids"
+   ],
+   "required_params": []
+  },
   "POST /api/v1/butterfly/compare": {
    "required_body": [
     "scenarios"
@@ -553,6 +563,10 @@
    "required_body": [
     "equity"
    ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/mfp/history": {
+   "required_body": [],
    "required_params": []
   },
   "POST /api/v1/risk/mfp/snapshot": {

@@ -9,7 +9,8 @@ Trade outcome models (per trade, in R = multiples of the amount risked):
 * ``parametric`` — win with probability p and gain ``reward_risk`` R, else lose 1 R;
 * ``empirical``  — resample the user's historical R-multiples (i.i.d. bootstrap).
 
-Costs: each trade pays 2 fills × commission × notional, with notional = risk / stop distance.
+Costs: each trade pays 2 fills × commission × notional, with notional = risk / stop distance, plus the
+holding cost swap_rate_per_day × notional × hold_hours / 24.
 """
 
 from __future__ import annotations
@@ -34,6 +35,7 @@ class TradeModel:
     trades_per_day: float = 3.0
     poisson_trades: bool = True
     stop_distance_pct: float = 0.01
+    hold_hours: float = 0.0  # average holding time, for the swap (holding) cost
 
     def validate(self) -> None:
         if self.kind == "parametric":
@@ -44,6 +46,8 @@ class TradeModel:
                 raise ValidationFailed("empirical model needs at least 20 historical R-multiples")
         else:
             raise ValidationFailed("model kind must be 'parametric' or 'empirical'")
+        if not 0 <= self.hold_hours <= 24 * 365:
+            raise ValidationFailed("hold_hours must be in [0, 8760]")
         if not 0 < self.trades_per_day <= 100 or not 0 < self.stop_distance_pct < 1:
             raise ValidationFailed("trades_per_day must be in (0, 100] and stop_distance_pct in (0, 1)")
 
@@ -82,7 +86,10 @@ def simulate_level(
     rng = np.random.Generator(np.random.PCG64(seed))
     size = params.account_size
     risk_amt = size * risk_per_trade  # fixed-dollar risk, the usual prop-firm practice
-    fee_per_trade = 2 * params.commission_rate_per_fill * risk_amt / model.stop_distance_pct
+    notional = risk_amt / model.stop_distance_pct
+    fee_per_trade = (
+        2 * params.commission_rate_per_fill * notional + params.swap_rate_per_day * notional * model.hold_hours / 24
+    )
     # Thresholds are rounded to cents: 100 000 × 1.1 is 110 000.00000000001 in binary floating point,
     # which would otherwise make "exactly reaching the target" fail.
     target = round(size * (1 + params.profit_target_pct), 2) if params.profit_target_pct else math.inf

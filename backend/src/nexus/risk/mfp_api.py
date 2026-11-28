@@ -18,6 +18,7 @@ from nexus.risk.rules import RuleParams
 SANDBOX_URL = "https://sandbox.myfundedperpetuals.com"
 LIVE_URL = "https://developers.myfundedperpetuals.com"
 CRYPTO_COMMISSION_PER_FILL = 0.0003  # official: 0.03 % of notional per fill
+CRYPTO_SWAP_PER_DAY = 0.0003  # official: 0.03 % of notional per day, charged hourly
 NY = "America/New_York"
 POSITION_FIELDS = ("symbol", "side", "size", "entry_price", "leverage", "realized_pnl", "fees", "funding")
 
@@ -53,6 +54,16 @@ class MfpClient:
                 f"MyFundedPerps {path} returned HTTP {resp.status_code}", details={"code": _error_code(resp)}
             )
         return resp.json().get("data")
+
+    def get_page(self, path: str) -> dict[str, Any]:
+        """A paginated list: the whole body (data, has_more, next_cursor)."""
+        resp = self.http.get(self.base + path, headers=self._auth)
+        if resp.status_code != 200:
+            raise ProviderError(
+                f"MyFundedPerps {path.split('?', maxsplit=1)[0]} returned HTTP {resp.status_code}",
+                details={"code": _error_code(resp)},
+            )
+        return dict(resp.json())
 
     def accounts(self) -> list[dict[str, Any]]:
         return list(self._get("/v1/accounts") or [])
@@ -95,6 +106,7 @@ def rules_to_params(account: dict[str, Any], policy: dict[str, Any]) -> RulePara
         time_limit_days=None,
         consistency_max_day_share=(consistency / 100) if consistency else None,
         commission_rate_per_fill=0.0 if policy.get("fee_exempt") else CRYPTO_COMMISSION_PER_FILL,
+        swap_rate_per_day=0.0 if policy.get("fee_exempt") else CRYPTO_SWAP_PER_DAY,
     )
 
 

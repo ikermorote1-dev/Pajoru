@@ -206,6 +206,7 @@ def _include_optional_routers(app: FastAPI) -> None:
         "risk",
         "events",
         "quant",
+        "botlab",
         "twin",
         "timemachine",
         "butterfly",

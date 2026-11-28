@@ -178,3 +178,64 @@ class TestRisk:
             json={"name": "HL", "kind": "hyperliquid", "starting_balance": 1000, "address": "not-an-address"},
         )
         assert r.status_code == 422
+
+
+def test_mfp_history_route(api: Ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexus.risk import mfp_api
+
+    fix = json.loads((FIXTURES / "mfp_sandbox_account.json").read_text())
+    fills = [
+        {
+            "id": "a",
+            "market_id": "binance|BTCUSDT",
+            "symbol": "BTC",
+            "status": "filled",
+            "side": "buy",
+            "size": 1,
+            "fill_price": 100,
+            "fee": 0.5,
+            "realized_pnl": 0,
+            "position_side_after": "long",
+            "position_size_after": 1,
+            "attached_stop_loss_price": 99,
+            "settled_at": 1_790_000_000_000,
+            "requested_at": 1_790_000_000_000,
+        },
+        {
+            "id": "b",
+            "market_id": "binance|BTCUSDT",
+            "symbol": "BTC",
+            "status": "filled",
+            "side": "sell",
+            "size": 1,
+            "fill_price": 102,
+            "fee": 0.5,
+            "realized_pnl": 2,
+            "position_side_after": "flat",
+            "position_size_after": 0,
+            "settled_at": 1_790_003_600_000,
+            "requested_at": 1_790_003_600_000,
+        },
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.method != "GET":
+            return httpx.Response(405)
+        path = request.url.path
+        if path == "/v1/accounts":
+            return httpx.Response(200, json={"data": [{"id": "acc_fixture_0001", "status": "active"}]})
+        if path.endswith("/trading-policy"):
+            return httpx.Response(200, json={"data": fix["policy"]})
+        if path == "/v1/fills":
+            return httpx.Response(200, json={"data": list(reversed(fills)), "has_more": False})
+        return httpx.Response(200, json={"data": fix["account"]})
+
+    monkeypatch.setattr(
+        mfp_api, "HttpClient", lambda **kw: HttpClient(transport=httpx.MockTransport(handler), retries=0)
+    )
+    r = api.post("/api/v1/risk/mfp/history", who="viewer", json={"api_key": "fp_test_history"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["environment"] == "sandbox" and body["summary"]["trades"] == 1
+    assert body["summary"]["net_pnl"] == 1.0 and body["trades"][0]["r"] == 1.0  # (2 − 1 fee) ÷ (1 × 1)
+    assert body["simulation"] is None and "fp_test_history" not in r.text
