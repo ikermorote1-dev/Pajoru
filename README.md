@@ -50,6 +50,19 @@ open http://localhost:3000                        # API docs: http://localhost:8
 
 The seed prints the demo credentials once. `docker-compose.yml` targets local use: read [SECURITY.md](SECURITY.md) before exposing it.
 
+### On a server (HTTPS)
+
+Needs a Linux server with Docker and a domain whose A record points at it.
+
+```bash
+git clone https://github.com/ikermorote1-dev/Nexus.git && cd Nexus
+cp .env.example .env            # set NEXUS_DOMAIN, NEXUS_SECRET_KEY (openssl rand -hex 32), NEXUS_DB_PASSWORD
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile demo run --rm seed   # prints demo credentials once
+```
+
+Caddy obtains the certificate automatically. Only ports 80 and 443 are exposed.
+
 ### Local development (Python 3.13, Node 22)
 
 ```bash
