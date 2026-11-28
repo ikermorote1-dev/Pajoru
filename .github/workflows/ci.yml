@@ -140,4 +140,7 @@ jobs:
           curl -fsSk -b jar https://localhost/api/v1/auth/me | grep -q '"kind":"user"'
           curl -fsSk -b jar https://localhost/api/v1/control/status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["database"]); assert d["database"]["timescaledb"] and d["workers"]'
       - if: failure()
-        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200
+        env: { NEXUS_DOMAIN: localhost }
+        run: |
+          sudo ss -ltnp | grep -E ':(80|443) ' || true
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200
