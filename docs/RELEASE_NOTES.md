@@ -22,6 +22,6 @@ New installation: see the README quickstart (Docker Compose or local). The datab
 - MyFundedPerps rule profiles are unverified, and there is no MyFundedPerps account integration (no official API found).
 - The curated event database ends on 2025-12-10.
 - The Anthropic provider has been tested with a mocked client only.
-- The full `docker compose up` stack has not been run end to end. The images build in CI.
+- The production stack (HTTPS through Caddy) is started and checked in CI, but has not yet run on a public server.
 
 The full list, with what was verified where, is in [PROJECT_STATUS.md](../PROJECT_STATUS.md).

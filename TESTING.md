@@ -55,6 +55,6 @@ Every stochastic test uses a fixed seed. Tolerances are derived from the samplin
 ## Not tested
 
 - A live call to the Anthropic API (no key in the test environment).
-- `docker compose up` of the full stack (images build in CI; no Docker daemon in the development container).
+- A deployment on a real server and domain. CI does start the production stack (Caddy HTTPS with a local certificate, TimescaleDB, Redis, API, worker, web), seeds it and logs in over HTTPS.
 - Frame rate of the 3-D network at 200 nodes on laptop hardware (ROADMAP D-1).
 - Manual screen-reader audit (the automated axe scan is above).

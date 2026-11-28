@@ -61,7 +61,7 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile demo run --rm seed   # prints demo credentials once
 ```
 
-Caddy obtains the certificate automatically. Only ports 80 and 443 are exposed.
+Caddy obtains the certificate automatically. Only ports 80 and 443 are exposed. CI starts this same stack on every push: HTTPS, TimescaleDB, seed and login.
 
 ### Local development (Python 3.13, Node 22)
 

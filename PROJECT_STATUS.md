@@ -31,7 +31,7 @@
 | Playwright end-to-end | ✔ 18/18 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
 | `pip-audit` / `npm audit --omit=dev --audit-level=high` | — | ✔ no known vulnerabilities / ✔ |
 | Docker images build; `docker compose config` | — (no Docker daemon) | ✔ |
-| `docker compose up` of the full stack | **not run** | **not run** |
+| Full production stack (`docker-compose.prod.yml`: Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | — (no Docker daemon) | ✔ starts, seeds the demo, accepts an HTTPS login; status reports TimescaleDB and live workers |
 | Anthropic API live call | **not run** (no key; request shape and failures tested with a mocked client) | not run |
 | Market Twin at 200 nodes, ≥ 50 fps on a laptop (ROADMAP D-1) | **not measured** | not measured |
 | Accessibility: axe-core WCAG 2.1 A/AA | ✔ 0 violations (14 pages + 11 result states) | — |
@@ -48,7 +48,7 @@ The one-test difference between the columns is the heavy-request rate-limit test
 2. **No MyFundedPerps account integration.** No official read-only API was found, so none is implemented. Accounts can be analysed from CSV statements or, for Hyperliquid, by public address (read-only `info` endpoints; no keys are requested or stored).
 3. **Event coverage ends 2025-12-10** (49 curated events, 2016-07-09 → 2025-12-10). Replays and event studies after that date show no documented events. New events must be added with a source; NEXUS never generates real-world events.
 4. **Anthropic provider not exercised live.** Model `claude-opus-5-5`, structured JSON output, server-side model fallback (beta `server-side-fallback-2026-07-01`, `fallbacks: "default"`), budget guard. Only mocked-client tests ran.
-5. **Full `docker compose up` not run.** Images build in CI. The stack itself has not been started end to end.
+5. **Deployment verified in CI, not yet on a public server.** CI starts the production stack behind HTTPS with every push. It has not yet run on a real server with a real domain and certificate.
 6. **Volume-spike default (6 robust σ) is strict on real hourly data.** Intraday seasonality widens the MAD, and on BTC 2023–2026 no hour passes (the maximum is 4.9). This is documented on the method card. Seasonal adjustment is future work.
 7. **Rate limits are per process without Redis.** Compose provides Redis, so its limits are shared by all API processes.
 8. **Accessibility.** An automated axe-core 4.10.3 scan (WCAG 2.1 A/AA, contrast included) of all 14 pages, anonymous, and of 11 signed-in result states reports **0 violations**. One issue was found and fixed: scrollable code blocks could not be reached by keyboard. No manual screen-reader audit has been done.
