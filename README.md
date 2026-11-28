@@ -34,7 +34,7 @@ All screenshots use real Binance USD-M data (2023-01 → 2026-10, archives SHA-2
 | ![Market Twin](docs/screenshots/market-twin.jpg) | ![AI Investigator](docs/screenshots/investigator.jpg) |
 | **Market Twin**: correlation network with MST and clusters, a Procrustes-aligned timeline, and layout stress reported | **AI Investigator**: 17 of 17 claims verified against cited evidence, offline provider |
 | ![Prop Challenge Simulator](docs/screenshots/risk-simulator.jpg) | ![Butterfly Engine](docs/screenshots/butterfly.jpg) |
-| **Risk Intelligence**: pass/fail probabilities by risk per trade under an unverified MyFundedPerps profile | **Butterfly Engine**: block-bootstrap scenario, fan chart, VaR/ES with Monte Carlo standard errors |
+| **Risk Intelligence**: pass/fail probabilities by risk per trade under official MyFundedPerps rules | **Butterfly Engine**: block-bootstrap scenario, fan chart, VaR/ES with Monte Carlo standard errors |
 | ![Financial Time Machine](docs/screenshots/time-machine.jpg) | ![Command](docs/screenshots/command.jpg) |
 | **Time Machine**: what was visible at the cursor, causal indicators only | **Command**: data universe, the epistemic contract, methods registry |
 
@@ -136,7 +136,17 @@ By default, the Investigator uses a deterministic **offline provider**: no netwo
 
 ## MyFundedPerps
 
-Risk Intelligence includes MyFundedPerps evaluation tiers as **unverified rule profiles**, built from public third-party listings and a press release. Each shows its sources and assumptions. Confirm the current rules with the firm. No official account API was found, so there is no account integration. Analyse a statement CSV, or a Hyperliquid account by address.
+Pajoru connects to a MyFundedPerps account through the firm's **official REST API**, in read-only mode. Paste an API key in Risk Intelligence → **Live account (API)**; a Read Only key is enough, and `fp_test_` keys reach sandbox accounts. Pajoru then shows:
+- equity;
+- how much of today's loss limit is left (it resets at midnight New York);
+- room to the static drawdown floor and profit still needed;
+- the account's own rules.
+
+One click simulates the evaluation under those rules. Pajoru only sends `GET` requests, and it never stores or logs the key. A self-hosted instance can set `NEXUS_MFP_API_KEY` instead.
+
+The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, Elite with none) follow the firm's [official rules documentation](https://docs.myfundedperpetuals.com/guides/challenges-and-rules.md), retrieved on 2026-11-28. An account's own rules, read through the API, take precedence.
+
+![Live MyFundedPerps account](docs/screenshots/mfp-live-account.jpg)
 
 ## Quality
 

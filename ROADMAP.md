@@ -115,7 +115,7 @@ Each system is specified with purpose, inputs/outputs, dependencies, failure mod
 | Milestone | Content | Status |
 |-----------|---------|--------|
 | M1 | Foundation + data layer + Market DNA slice through API and UI | done |
-| M2 | Risk Intelligence with MyFundedPerps profiles + Prop Challenge Simulator | done (profiles unverified, see PROJECT_STATUS.md) |
+| M2 | Risk Intelligence with MyFundedPerps profiles + Prop Challenge Simulator | done; official rules and live account API since 0.2.0 |
 | M3 | Events + Quant Lab | done |
 | M4 | Twin + Time Machine + Butterfly | done |
 | M5 | Investigator + Memory | done |

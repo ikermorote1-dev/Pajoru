@@ -53,6 +53,10 @@ class Settings(BaseSettings):
         description="Fallback chain, e.g. ['anthropic', 'offline'].",
     )
     anthropic_api_key: SecretStr | None = None
+    mfp_api_key: SecretStr | None = Field(
+        default=None,
+        description="Optional server-side MyFundedPerps key (self-hosted use); requests may send their own.",
+    )
     anthropic_model: str = "claude-opus-5-5"
     llm_effort: Literal["low", "medium", "high", "xhigh", "max"] = "medium"
     llm_timeout_s: float = 120.0

@@ -1,0 +1,150 @@
+{
+ "account": {
+  "account_number": "FP-00000001",
+  "balance": 99359.456161,
+  "costs": {
+   "net": {
+    "cash": 0,
+    "store_credit": 0,
+    "total": 0
+   },
+   "paid": {
+    "cash": 0,
+    "store_credit": 0,
+    "total": 0
+   },
+   "refunded": {
+    "cash": 0,
+    "store_credit": 0,
+    "total": 0
+   }
+  },
+  "created_at": 1795602158535.8704,
+  "display_name": "API Sandbox 1",
+  "id": "acc_fixture_0001",
+  "name": "API Sandbox 1",
+  "payouts_received": {
+   "cash": 0,
+   "count": 0,
+   "store_credit": 0,
+   "total": 0
+  },
+  "stage": "evaluation",
+  "starting_balance": 100000,
+  "status": "active",
+  "risk": {
+   "observed_at": 1795858941960,
+   "marks_complete": true,
+   "missing_markets": [],
+   "equity": 99359.456161,
+   "unrealized_pnl": 0,
+   "margin_used": 0,
+   "available_balance": 99359.456161,
+   "gross_exposure": 0,
+   "daily_loss_floor": 95359.481822,
+   "max_drawdown_floor": 94000,
+   "daily_loss_room": 3999.974338999993,
+   "max_drawdown_room": 5359.456160999995,
+   "remaining_profit": 8640.543839,
+   "remaining_profit_equity": 8640.543839,
+   "requirements": {
+    "consistency_pct": 0,
+    "daily_loss_pct": 4,
+    "max_drawdown_pct": 6,
+    "minimum_trading_days": null,
+    "profit_target_pct": 8
+   }
+  }
+ },
+ "policy": {
+  "account_id": "acc_fixture_0001",
+  "account_rules": [
+   {
+    "id": "max-daily-loss",
+    "parameters": {
+     "pct": 4
+    }
+   },
+   {
+    "id": "max-drawdown",
+    "parameters": {
+     "pct": 6,
+     "type": "static"
+    }
+   },
+   {
+    "id": "funded-inactivity",
+    "parameters": {
+     "days": 7
+    }
+   },
+   {
+    "id": "evaluation-inactivity",
+    "parameters": {
+     "days": 30
+    }
+   },
+   {
+    "id": "consistency",
+    "parameters": {
+     "pct": 0
+    }
+   },
+   {
+    "id": "profit-target",
+    "parameters": {
+     "pct": 8
+    }
+   }
+  ],
+  "advisory": true,
+  "competition": null,
+  "copy_follower_locked": false,
+  "copy_scope_blocked": false,
+  "copy_stop": null,
+  "fee_exempt": false,
+  "limits": {
+   "execution_delay_max_ms": 0,
+   "execution_delay_min_ms": 0,
+   "liquidation_fee_bps": 10,
+   "maintenance_margin_ratio_bps": 1500,
+   "max_book_staleness_ms": 2500,
+   "max_open_positions": 15,
+   "max_position_value_usd": 99999999,
+   "max_resting_orders": 20,
+   "min_order_notional_usd": 10,
+   "order_cooldown_ms": 500,
+   "risk_touch_window_ms": 15000,
+   "trades_per_day": 999999,
+   "trades_per_hour": 250,
+   "trades_per_minute": 30
+  },
+  "manual_trading_blocked": false,
+  "maximum_total_notional_usd": null,
+  "observed_at": 1795858942098,
+  "opening_exposure_restricted": false,
+  "payout_pending": false,
+  "restriction": null,
+  "slippage_tolerance_bps": {
+   "market_order_maximum_by_provider": {
+    "binance": 100,
+    "bybit": 100,
+    "composite": 100,
+    "fpx": 100,
+    "hyperliquid": 100,
+    "lighter": 100,
+    "ostium": 100,
+    "veranta": 100
+   },
+   "max": 1000,
+   "min": 40
+  },
+  "stage": "evaluation",
+  "status": "active",
+  "trading_halt": {
+   "categories": [],
+   "platform": false
+  },
+  "unlimited_trade_count_threshold": 100000
+ }
+}

@@ -4,7 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Histogram, LineChart, SERIES } from "@/components/charts";
 import { SeriesPicker } from "@/components/SeriesPicker";
-import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, StatusPill, Table, Tabs, TextArea } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, StatusBadge, StatusPill, Table, Tabs, TextArea } from "@/components/ui";
 import { api, type Result } from "@/lib/api";
 import { date, num, pct, usd } from "@/lib/format";
 import { defaultSeries, useSeries } from "@/lib/hooks";
@@ -20,50 +20,146 @@ interface EquityReport {
   series: { equity: [number, number][]; max_drawdown_floor: [number, number][]; daily_loss_floor: [number, number][] };
 }
 
+type Rules = Record<string, number | string | null | boolean>;
+interface LiveRules { label: string; params: Rules; size: number }
+interface Limit { limit: number | null; floor: number | null; room: number | null; used_share: number | null }
+interface MfpAccount {
+  id: string; account_number: string; name: string; stage: string; status: string; starting_balance: number; balance: number;
+  equity: number | null; unrealized_pnl: number | null; marks_complete: boolean; observed_at: number;
+  daily_loss: Limit; max_drawdown: Limit; profit: { target: number | null; remaining: number | null }; rules: Rules;
+  policy: { manual_trading_blocked: boolean; opening_exposure_restricted: boolean; payout_pending: boolean; max_open_positions: number; trades_per_minute: number; min_order_notional_usd: number };
+  open_positions: Array<{ symbol: string; side: string; size: number; entry_price: number; leverage: number; realized_pnl: number; fees: number; funding: number }>;
+}
+interface MfpSnapshot { status: "observed"; environment: "sandbox" | "live"; accounts: MfpAccount[]; retrieved_at: number; source: string }
+
 export default function RiskIntelligence() {
-  const [tab, setTab] = useState<"simulator" | "compliance" | "market">("simulator");
+  const [tab, setTab] = useState<"account" | "simulator" | "compliance" | "market">("account");
   const profiles = useQuery({ queryKey: ["profiles"], queryFn: async () => (await api.get<{ items: Profile[] }>("/risk/profiles")).items });
-  const [pid, setPid] = useState("mfp-signature-reported");
+  const [pid, setPid] = useState("mfp-signature");
   const [size, setSize] = useState(50_000);
+  const [live, setLive] = useState<LiveRules | null>(null);
   const profile = profiles.data?.find((p) => p.id === pid);
+  const rules: Rules | undefined = live?.params ?? profile?.params;
+  const useLive = (r: LiveRules) => { setLive(r); setSize(r.size); setTab("simulator"); };
   return (
     <div>
       <PageHeader system="System 06 · Risk Intelligence" title="Will this account survive its rules?"
-        lede="Prop-firm rule engine, evaluation simulator and tail-risk analytics. MyFundedPerps tiers are included as rule profiles built from public third-party listings — marked unverified, with their sources and assumptions shown." />
+        lede="Connect a MyFundedPerps account through the official API (read-only) to see how much of today's loss limit is left, then simulate the evaluation under that account's own rules. Official plan rules are included as profiles." />
       <Panel className="mb-4">
         <div className="flex flex-wrap items-end gap-3">
-          <Field label="Rule profile">
-            <Select value={pid} onChange={(e) => setPid(e.target.value)} className="min-w-72">
-              {(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.verified ? "" : " — unverified"}</option>)}
-            </Select>
-          </Field>
-          <Field label="Account size (USD)"><Input type="number" min={1000} step={1000} value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-36" /></Field>
-          {profile ? (
+          {live ? (
+            <div className="flex items-center gap-2 text-sm text-ink">
+              <StatusPill tone="good">live account rules</StatusPill><span className="font-mono">{live.label}</span>
+              <Button size="sm" variant="ghost" onClick={() => setLive(null)}>Use a plan profile instead</Button>
+            </div>
+          ) : (
+            <>
+              <Field label="Rule profile">
+                <Select value={pid} onChange={(e) => setPid(e.target.value)} className="min-w-72">
+                  {(profiles.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </Select>
+              </Field>
+              <Field label="Account size (USD)"><Input type="number" min={1000} step={1000} value={size} onChange={(e) => setSize(Number(e.target.value))} className="w-36" /></Field>
+            </>
+          )}
+          {rules ? (
             <div className="flex flex-wrap gap-2 text-xs">
-              <StatusPill tone="neutral">target {pct(Number(profile.params.profit_target_pct), 0)}</StatusPill>
-              <StatusPill tone="neutral">{String(profile.params.drawdown_type)} drawdown {pct(Number(profile.params.max_drawdown_pct), 0)}</StatusPill>
-              <StatusPill tone="neutral">daily loss {profile.params.daily_loss_pct ? pct(Number(profile.params.daily_loss_pct), 0) : "none"}</StatusPill>
-              <StatusPill tone="neutral">commission {pct(Number(profile.params.commission_rate_per_fill), 3)} / fill</StatusPill>
-              {profile.verified ? <StatusPill tone="good">verified template</StatusPill> : <StatusPill tone="warning">unverified — confirm with the firm</StatusPill>}
+              <StatusPill tone="neutral">target {rules.profit_target_pct ? pct(Number(rules.profit_target_pct), 0) : "none"}</StatusPill>
+              <StatusPill tone="neutral">{String(rules.drawdown_type)} drawdown {pct(Number(rules.max_drawdown_pct), 0)}</StatusPill>
+              <StatusPill tone="neutral">daily loss {rules.daily_loss_pct ? pct(Number(rules.daily_loss_pct), 0) : "none"}</StatusPill>
+              <StatusPill tone="neutral">commission {pct(Number(rules.commission_rate_per_fill), 2)} / fill</StatusPill>
+              {!live && profile ? (profile.verified ? <StatusPill tone="good">official rules · {profile.source.retrieved_at}</StatusPill> : <StatusPill tone="warning">unverified</StatusPill>) : null}
             </div>
           ) : null}
         </div>
-        {profile && !profile.verified ? (
-          <div className="mt-3"><Notice tone="warning">
-            <strong>Sources:</strong> {profile.source.sources?.join(" · ")} (retrieved {profile.source.retrieved_at}). {profile.source.notes}
-            {profile.source.assumptions?.length ? <> <strong>Assumptions:</strong> {profile.source.assumptions.join(" ")}</> : null}
-          </Notice></div>
+        {!live && profile?.source.sources?.length ? (
+          <p className="mt-3 text-[11px] leading-relaxed text-ink-3">
+            Source: {profile.source.sources.join(" · ")}. {profile.source.notes}
+          </p>
         ) : null}
       </Panel>
-      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ id: "simulator", label: "Evaluation simulator" }, { id: "compliance", label: "Rule compliance" }, { id: "market", label: "Market tail risk" }]} /></div>
-      {tab === "simulator" ? <Simulator pid={pid} size={size} /> : null}
-      {tab === "compliance" ? <Compliance pid={pid} size={size} /> : null}
+      <div className="mb-4"><Tabs value={tab} onChange={setTab} tabs={[{ id: "account", label: "Live account (API)" }, { id: "simulator", label: "Evaluation simulator" }, { id: "compliance", label: "Rule compliance" }, { id: "market", label: "Market tail risk" }]} /></div>
+      {tab === "account" ? <LiveAccount onUseRules={useLive} /> : null}
+      {tab === "simulator" ? <Simulator pid={pid} size={size} params={live?.params} /> : null}
+      {tab === "compliance" ? <Compliance pid={pid} size={size} params={live?.params} /> : null}
       {tab === "market" ? <MarketTail /> : null}
     </div>
   );
 }
 
-function Simulator({ pid, size }: { pid: string; size: number }) {
+function usedTone(share: number | null | undefined): "good" | "warning" | "critical" | undefined {
+  if (share === null || share === undefined) return undefined;
+  return share >= 0.6 ? "critical" : share >= 0.4 ? "warning" : "good";
+}
+
+function LimitBar({ label, l }: { label: string; l: Limit }) {
+  if (l.limit === null || l.used_share === null) return <p className="text-xs text-ink-3">{label}: no limit on this account</p>;
+  const used = Math.max(0, Math.min(1, l.used_share));
+  const tone = usedTone(used);
+  const color = tone === "critical" ? "bg-critical" : tone === "warning" ? "bg-warning" : "bg-good";
+  return (
+    <div>
+      <div className="mb-1 flex justify-between text-xs"><span className="text-ink-2">{label}</span><span className="num text-ink">{pct(used, 1)} used · {usd(l.room ?? 0)} left of {usd(l.limit)}</span></div>
+      <div className="h-2 w-full overflow-hidden rounded-full bg-surface-3" role="meter" aria-label={label} aria-valuenow={Math.round(used * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full ${color}`} style={{ width: `${used * 100}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function LiveAccount({ onUseRules }: { onUseRules: (r: LiveRules) => void }) {
+  const [key, setKey] = useState("");
+  const snap = useMutation({ mutationFn: () => api.post<MfpSnapshot>("/risk/mfp/snapshot", { api_key: key.trim() }) });
+  const valid = /^fp_(test|live)_\S+$/.test(key.trim());
+  return (
+    <>
+      <Panel className="mb-4" title="Connect a MyFundedPerps account" subtitle="Read-only: Pajoru only sends GET requests through the official API. The key is used for this request and is never stored or logged.">
+        <form onSubmit={(e) => { e.preventDefault(); if (valid) snap.mutate(); }} className="flex flex-wrap items-end gap-3">
+          <Field label="API key" hint="Settings → API Keys on MyFundedPerps. A Read Only key is enough; fp_test_ keys reach sandbox accounts.">
+            <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-96" />
+          </Field>
+          <Button type="submit" variant="primary" disabled={!valid || snap.isPending}>{snap.isPending ? "Connecting…" : "Connect"}</Button>
+        </form>
+        {snap.isError ? <div className="mt-3"><ErrorState error={snap.error} /></div> : null}
+      </Panel>
+      {snap.isPending ? <Skeleton h={260} /> : !snap.data ? (
+        <EmptyState title="Connect an account to see its live risk" detail="Equity, how much of today's loss limit is left (it resets at midnight New York), room to the static drawdown floor, and the account's own rules." />
+      ) : snap.data.accounts.length === 0 ? <EmptyState title="This key reaches no active account" /> : snap.data.accounts.map((a) => (
+        <Panel key={a.id} className="mb-4" title={`${a.account_number} · ${a.name}`}
+          subtitle={`${snap.data.environment === "sandbox" ? "Sandbox (simulated balance)" : "Live challenge account"} · ${a.stage} · ${a.status} · observed ${date(a.observed_at, true)}`}
+          actions={<StatusBadge status="observed" />}>
+          <Grid cols={4} className="mb-4">
+            <Stat label="Equity" status="observed" value={a.equity === null ? "—" : usd(a.equity)} hint={`starting balance ${usd(a.starting_balance)}`} />
+            <Stat label="Daily loss left" status="observed" tone={usedTone(a.daily_loss.used_share)} value={a.daily_loss.room === null ? "no limit" : usd(a.daily_loss.room)} hint={a.daily_loss.limit ? `of ${usd(a.daily_loss.limit)} · resets midnight New York` : undefined} />
+            <Stat label="Drawdown left" status="observed" tone={usedTone(a.max_drawdown.used_share)} value={a.max_drawdown.room === null ? "—" : usd(a.max_drawdown.room)} hint={`floor ${a.max_drawdown.floor === null ? "—" : usd(a.max_drawdown.floor)}`} />
+            <Stat label="Profit to target" status="observed" value={a.profit.remaining === null ? "—" : usd(a.profit.remaining)} hint={a.profit.target ? `target ${usd(a.profit.target)}` : undefined} />
+          </Grid>
+          <div className="mb-4 space-y-3">
+            <LimitBar label="Daily loss limit used today" l={a.daily_loss} />
+            <LimitBar label="Static drawdown used" l={a.max_drawdown} />
+          </div>
+          <Grid cols={2}>
+            <Table dense head={["Account rule", "Value"]} rows={[
+              ["Profit target", a.rules.profit_target_pct ? pct(Number(a.rules.profit_target_pct), 0) : "none"],
+              ["Daily loss limit", a.rules.daily_loss_pct ? `${pct(Number(a.rules.daily_loss_pct), 0)} of starting balance, from start-of-day equity` : "none"],
+              ["Maximum drawdown", `${pct(Number(a.rules.max_drawdown_pct), 0)} ${a.rules.drawdown_type}`],
+              ["Daily reset", `00:00 ${a.rules.daily_reset_timezone}`],
+              ["Commission", `${pct(Number(a.rules.commission_rate_per_fill), 2)} per fill`],
+              ["Trading", a.policy.manual_trading_blocked ? "blocked" : a.policy.opening_exposure_restricted ? "opening restricted" : "allowed"],
+            ]} />
+            <div>
+              <Table dense head={["Open position", "Side", "Size", "Entry"]} rows={a.open_positions.map((p) => [p.symbol, p.side, num(p.size, 3), num(p.entry_price, 2)])} empty="No open positions" />
+              <div className="mt-3"><Button variant="primary" onClick={() => onUseRules({ label: a.account_number, params: a.rules, size: a.starting_balance })}>Simulate the evaluation with this account&apos;s rules</Button></div>
+            </div>
+          </Grid>
+          <p className="mt-3 text-[11px] text-ink-3">{snap.data.source}</p>
+        </Panel>
+      ))}
+    </>
+  );
+}
+
+function Simulator({ pid, size, params }: { pid: string; size: number; params?: Rules }) {
   const [winRate, setWinRate] = useState(0.45);
   const [rr, setRr] = useState(1.8);
   const [tpd, setTpd] = useState(3);
@@ -71,7 +167,7 @@ function Simulator({ pid, size }: { pid: string; size: number }) {
   const [days, setDays] = useState(60);
   const run = useMutation({
     mutationFn: () => api.post<Result<Challenge>>("/risk/prop-challenge", {
-      profile_id: pid, account_size: size, n_paths: 4000, max_days: days, seed: 1,
+      ...(params ? { params } : { profile_id: pid }), account_size: size, n_paths: 4000, max_days: days, seed: 1,
       model: { kind: "parametric", win_rate: winRate, reward_risk: rr, trades_per_day: tpd, stop_distance_pct: stop },
       risk_grid: [0.0025, 0.005, 0.0075, 0.01, 0.0125, 0.015, 0.02, 0.025, 0.03],
     }),
@@ -124,7 +220,7 @@ function Simulator({ pid, size }: { pid: string; size: number }) {
   );
 }
 
-function Compliance({ pid, size }: { pid: string; size: number }) {
+function Compliance({ pid, size, params }: { pid: string; size: number; params?: Rules }) {
   const [text, setText] = useState("");
   const sample = useMemo(() => {
     const t0 = Date.UTC(2026, 9, 1);
@@ -139,7 +235,7 @@ function Compliance({ pid, size }: { pid: string; size: number }) {
   const run = useMutation({
     mutationFn: (raw: string) => {
       const equity = raw.trim().split(/\n+/).map((l) => l.split(/[,;\t]/)).filter((p) => p.length >= 2).map((p) => [p[0].trim(), Number(p[1])] as [string, number]);
-      return api.post<Result<EquityReport>>("/risk/analyze-equity", { equity, profile_id: pid, account_size: size });
+      return api.post<Result<EquityReport>>("/risk/analyze-equity", { equity, ...(params ? { params } : { profile_id: pid }), account_size: size });
     },
   });
   const v = run.data?.value;

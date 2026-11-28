@@ -202,7 +202,7 @@ LLM access goes through a provider-independent interface (`LLMProvider`) with: a
 
 Drawdown analytics (depth, duration, recovery), exposure (gross/net/leverage per asset), concentration (HHI, effective number of positions), position-sizing research (fixed fractional, volatility targeting, Kelly fraction with uncertainty), fee and slippage analysis, historical/parametric/Cornish–Fisher VaR and Expected Shortfall, worst historical windows, and a **rule engine** that evaluates account histories against rule profiles (static/trailing drawdown, daily loss limit with reset time zone, profit target, minimum trading days, consistency rule, max position). It reports breaches and **distance-to-breach** in currency units.
 
-Account integration is **read-only**: Hyperliquid public `info` endpoints by address (no keys involved), and CSV statements. No private credentials are requested or stored.
+Account integration is **read-only**. It covers Hyperliquid public `info` endpoints by address (no keys involved), the official MyFundedPerps REST API (`GET` only; the key is used per request and never stored) and CSV statements.
 
 ### System 07 — Event Intelligence (`nexus.events`)
 

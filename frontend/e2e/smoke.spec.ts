@@ -51,6 +51,17 @@ test("anonymous visitors can run a Monte Carlo scenario", async ({ page }) => {
   await expect(page.getByText(/simulated/i).first()).toBeVisible();
 });
 
+test("risk page offers a read-only MyFundedPerps connection", async ({ page }) => {
+  await page.goto("/risk");
+  await expect(page.getByRole("heading", { name: "Connect a MyFundedPerps account" })).toBeVisible();
+  const connect = page.getByRole("button", { name: "Connect" });
+  await expect(connect).toBeDisabled();
+  await page.getByLabel("API key").fill("not-a-key");
+  await expect(connect).toBeDisabled();
+  await page.getByLabel("API key").fill("fp_test_example");
+  await expect(connect).toBeEnabled();
+});
+
 test("researcher can sign in and run a simulation", async ({ page }) => {
   test.skip(!process.env.E2E_PASSWORD, "E2E_PASSWORD not set");
   await page.goto("/login");
@@ -59,6 +70,7 @@ test("researcher can sign in and run a simulation", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/$/);
   await page.goto("/risk");
+  await page.getByRole("tab", { name: "Evaluation simulator" }).click();
   await page.getByRole("button", { name: "Simulate evaluation" }).click();
   await expect(page.getByText("Best P(pass)")).toBeVisible({ timeout: 60_000 });
 });

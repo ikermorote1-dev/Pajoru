@@ -17,7 +17,7 @@ btc = nx.find_series("BTCUSDT")
 vol = nx.volatility(btc["id"], window=720)
 print(vol.status, vol.value["annualised"]["yang_zhang"], vol.snapshots[0])
 
-sim = nx.prop_challenge(profile_id="mfp-signature-reported", account_size=50_000,
+sim = nx.prop_challenge(profile_id="mfp-signature", account_size=50_000,
                         model={"win_rate": 0.45, "reward_risk": 1.8}, n_paths=5000)
 print(sim.status, sim.value["best_risk_per_trade"])   # "simulated", 0.0075`;
 

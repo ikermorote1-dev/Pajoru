@@ -19,7 +19,7 @@ New installation: see the README quickstart (Docker Compose or local). The datab
 
 ## Known limitations
 
-- MyFundedPerps rule profiles are unverified, and there is no MyFundedPerps account integration (no official API found).
+- Update (0.2.0): Pajoru reads MyFundedPerps accounts through the official API (read-only), and the plan profiles follow the official rules.
 - The curated event database ends on 2025-12-10.
 - The Anthropic provider has been tested with a mocked client only.
 - The production stack (HTTPS through Caddy) is started and checked in CI, but has not yet run on a public server.

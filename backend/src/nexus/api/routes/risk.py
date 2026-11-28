@@ -6,15 +6,15 @@ from typing import Any
 
 import numpy as np
 from fastapi import APIRouter, File, Form, Query, UploadFile
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, SecretStr
 
 from nexus.api.deps import ReadPrincipal, ResearchPrincipal, ServicesDep, SessionDep
 from nexus.api.schemas import ERROR_RESPONSES, JobRef, ResultEnvelope
 from nexus.butterfly.prop_challenge import TradeModel
 from nexus.core.errors import ValidationFailed
-from nexus.core.timeutil import to_ms
+from nexus.core.timeutil import now_ms, to_ms
 from nexus.db.models import TradingAccount
-from nexus.risk import service
+from nexus.risk import mfp_api, service
 from nexus.risk.accounts import parse_statement_csv
 from nexus.risk.rules import RuleParams
 
@@ -77,7 +77,7 @@ class ModelIn(BaseModel):
 
 
 class ChallengeIn(BaseModel):
-    profile_id: str | None = "mfp-signature-reported"
+    profile_id: str | None = "mfp-signature"
     params: dict[str, Any] | None = None
     account_size: float | None = Field(default=None, gt=0)
     model: ModelIn = Field(default_factory=ModelIn)
@@ -146,6 +146,28 @@ def series_tail(
             window_bars=window,
         )
     )
+
+
+class MfpIn(BaseModel):
+    api_key: SecretStr | None = Field(
+        default=None,
+        description="MyFundedPerps API key (fp_test_ or fp_live_; Read Only is enough). Used for this request "
+        "only, never stored or logged.",
+    )
+
+
+@router.post("/mfp/snapshot", summary="Live MyFundedPerps account snapshot and rules (read-only API)")
+def mfp_snapshot(body: MfpIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    key = body.api_key or services.settings.mfp_api_key
+    if key is None:
+        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+    out = mfp_api.snapshot(key.get_secret_value())
+    out.update(
+        status="observed",
+        retrieved_at=now_ms(),
+        source="MyFundedPerps REST API (GET only); rules mapped from the account's requirements and trading policy",
+    )
+    return out
 
 
 class SizingIn(BaseModel):

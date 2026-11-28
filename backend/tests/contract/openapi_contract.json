@@ -555,6 +555,10 @@
    ],
    "required_params": []
   },
+  "POST /api/v1/risk/mfp/snapshot": {
+   "required_body": [],
+   "required_params": []
+  },
   "POST /api/v1/risk/position-size": {
    "required_body": [
     "equity",

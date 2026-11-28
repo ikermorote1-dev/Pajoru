@@ -18,6 +18,7 @@ x-backend: &backend
     NEXUS_EMBEDDED_WORKER: "false"
     NEXUS_LLM_PROVIDERS: ${NEXUS_LLM_PROVIDERS:-["offline"]}
     NEXUS_ANTHROPIC_API_KEY: ${NEXUS_ANTHROPIC_API_KEY:-}
+    NEXUS_MFP_API_KEY: ${NEXUS_MFP_API_KEY:-}
   volumes: [objects:/data]
   depends_on:
     db: { condition: service_healthy }

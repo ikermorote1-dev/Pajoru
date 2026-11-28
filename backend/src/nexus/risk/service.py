@@ -18,7 +18,7 @@ from nexus.data.access import load_window
 from nexus.db.models import AccountEquity, AccountFill, RuleProfile, TradingAccount
 from nexus.risk import metrics
 from nexus.risk.accounts import Fill, equity_from_fills
-from nexus.risk.profiles import BUILTIN_PROFILES
+from nexus.risk.profiles import BUILTIN_PROFILES, LEGACY_PROFILE_IDS
 from nexus.risk.rules import RuleParams, evaluate, health_score
 
 SYSTEM = "risk_intelligence"
@@ -122,6 +122,10 @@ def profile_out(r: RuleProfile) -> dict[str, Any]:
 
 
 def ensure_builtin_profiles(s: Session) -> None:
+    for legacy in LEGACY_PROFILE_IDS:  # superseded built-ins; their ids keep resolving (see get_profile)
+        stale = s.get(RuleProfile, legacy)
+        if stale is not None and stale.builtin:
+            s.delete(stale)
     for p in BUILTIN_PROFILES:
         row = s.get(RuleProfile, p["id"])
         if row is None:
@@ -149,7 +153,7 @@ def ensure_builtin_profiles(s: Session) -> None:
 
 def get_profile(s: Session, profile_id: str, user_id: str | None) -> RuleProfile:
     ensure_builtin_profiles(s)
-    row = s.get(RuleProfile, profile_id)
+    row = s.get(RuleProfile, LEGACY_PROFILE_IDS.get(profile_id, profile_id))
     if row is None or (not row.builtin and row.owner_id != user_id):
         raise NotFound("rule profile not found")
     return row

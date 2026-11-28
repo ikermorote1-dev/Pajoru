@@ -2,6 +2,15 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.2.0] — 2026-11-28
+
+### Added
+- **Live MyFundedPerps account (read-only)** through the official REST API: equity, daily-loss room and share used, static-drawdown room, profit still needed, the account's own rules and open positions. Available as `POST /api/v1/risk/mfp/snapshot` and as the Risk Intelligence → Live account tab. Rules can be sent straight to the simulator and the compliance check. The client sends only `GET` requests; the key is never stored or logged.
+
+### Changed
+- The product is now called **Pajoru**.
+- MyFundedPerps plan profiles now follow the firm's official documentation: 0.03% commission per fill on crypto, daily reset at midnight New York, and Elite with a 3% daily loss limit added. The old `*-reported` IDs still resolve.
+
 ## [0.1.0] — 2026-11-27
 
 First public release. Twelve systems, the web app, the API with Python and TypeScript SDKs, Docker images and CI.
@@ -15,7 +24,7 @@ First public release. Twelve systems, the web app, the API with Python and TypeS
 - **03 Financial Time Machine.** Point-in-time replay (saved sessions with data hashes and notes, or stateless frames), knowable-events feed, WebSocket playback, period comparison.
 - **04 Butterfly Engine.** GBM, stationary bootstrap, GARCH-FHS and jump models; perturbations; sensitivity with common random numbers; saved reproducible simulations.
 - **05 AI Market Investigator.** Eight agents with a tool permission table, an evidence ledger, a claim verifier, a grounding score, an offline provider, the Anthropic provider (structured output, server-side fallback, budget guard) and per-call token and cost accounting.
-- **06 Risk Intelligence.** Prop-firm rule engine, MyFundedPerps profiles (marked unverified, with sources), Prop Challenge Simulator, VaR/ES, drawdowns, position sizing, read-only accounts (Hyperliquid by address, CSV statements).
+- **06 Risk Intelligence.** Prop-firm rule engine, MyFundedPerps profiles (from third-party sources in 0.1.0; official since 0.2.0), Prop Challenge Simulator, VaR/ES, drawdowns, position sizing, read-only accounts (Hyperliquid by address, CSV statements).
 - **07 Event Intelligence.** 49 curated events with sources and `known_at`, event studies with a placebo test, detected shocks stored with an unknown cause.
 - **08 Quant Laboratory.** Signal catalogue with a leakage audit, backtester with costs and funding, walk-forward and holdout, PSR, DSR, PBO, bootstrap CIs, Benjamini–Hochberg, experiment versioning and re-runs, notebook.
 - **09 Market Memory.** Auto-indexing, hybrid BM25 + LSA search, notes and bookmarks, versioned hypotheses.

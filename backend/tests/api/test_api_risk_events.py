@@ -2,11 +2,17 @@
 
 from __future__ import annotations
 
+import json
+
+import httpx
 import numpy as np
+import pytest
 
 from nexus.core.timeutil import to_ms
+from nexus.data.providers.base import HttpClient
 from nexus.events.seed import seed_events
 
+from ..conftest import FIXTURES
 from .conftest import Ctx
 
 
@@ -56,10 +62,40 @@ class TestEvents:
 
 
 class TestRisk:
-    def test_profiles_include_unverified_mfp(self, api: Ctx) -> None:
+    def test_profiles_include_official_mfp(self, api: Ctx) -> None:
         items = api.get("/api/v1/risk/profiles").json()["items"]
         mfp = [p for p in items if p["firm"] == "MyFundedPerps"]
-        assert len(mfp) == 4 and all(not p["verified"] for p in mfp)
+        assert len(mfp) == 5 and all(p["verified"] for p in mfp)
+        assert not any(p["id"].endswith("-reported") for p in items)
+
+    def test_mfp_snapshot_route(self, api: Ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+        from nexus.risk import mfp_api
+
+        fix = json.loads((FIXTURES / "mfp_sandbox_account.json").read_text())
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            if request.method != "GET":
+                return httpx.Response(405)
+            if request.url.path == "/v1/accounts":
+                return httpx.Response(200, json={"data": [{"id": "acc_fixture_0001", "status": "active"}]})
+            if request.url.path.endswith("/trading-policy"):
+                return httpx.Response(200, json={"data": fix["policy"]})
+            if request.url.path == "/v1/positions":
+                return httpx.Response(200, json={"data": []})
+            return httpx.Response(200, json={"data": fix["account"]})
+
+        monkeypatch.setattr(
+            mfp_api, "HttpClient", lambda **kw: HttpClient(transport=httpx.MockTransport(handler), retries=0)
+        )
+        r = api.post("/api/v1/risk/mfp/snapshot", who="viewer", json={"api_key": "fp_test_abc"})
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["status"] == "observed" and body["environment"] == "sandbox"
+        assert body["accounts"][0]["rules"]["daily_loss_pct"] == 0.04 and "fp_test_abc" not in r.text
+        missing = api.post("/api/v1/risk/mfp/snapshot", who="viewer", json={})
+        assert missing.status_code == 422
+        bad = api.post("/api/v1/risk/mfp/snapshot", who="viewer", json={"api_key": "not-a-key"})
+        assert bad.status_code == 422
 
     def test_analyze_equity_with_profile(self, api: Ctx) -> None:
         t0 = to_ms("2025-03-03T00:00:00Z")
@@ -72,7 +108,7 @@ class TestRisk:
         res = api.post("/api/v1/risk/analyze-equity", json=body).json()
         assert res["status"] == "calculated"
         assert res["value"]["compliance"]["status"] in ("active", "passed", "failed")
-        assert any("NOT verified" in w for w in res["warnings"])
+        assert not any("NOT verified" in w for w in res["warnings"])  # official rules (legacy id resolves)
         assert {"to_max_drawdown_floor", "to_daily_loss_floor"} <= set(res["value"]["compliance"]["distance"])
         assert res["value"]["health"]["score"] >= 0
 

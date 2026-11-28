@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import json
 
+import httpx
 import numpy as np
 import pytest
 from scipy import stats
 
 from nexus.butterfly.prop_challenge import TradeModel, simulate_challenge, simulate_level
-from nexus.core.errors import ValidationFailed
+from nexus.core.errors import ProviderError, ValidationFailed
 from nexus.core.timeutil import to_ms
-from nexus.risk import metrics
+from nexus.data.providers.base import HttpClient
+from nexus.risk import metrics, mfp_api
 from nexus.risk.accounts import (
     equity_from_fills,
     parse_clearinghouse,
@@ -20,7 +22,7 @@ from nexus.risk.accounts import (
     parse_statement_csv,
     validate_address,
 )
-from nexus.risk.profiles import BUILTIN_PROFILES
+from nexus.risk.profiles import BUILTIN_PROFILES, LEGACY_PROFILE_IDS
 from nexus.risk.rules import RuleParams, evaluate, trading_day_index
 
 from ..conftest import FIXTURES
@@ -166,15 +168,86 @@ class TestRules:
 
 
 class TestProfiles:
-    def test_mfp_profiles_are_marked_unverified_with_sources(self) -> None:
-        mfp = [p for p in BUILTIN_PROFILES if p["firm"] == "MyFundedPerps"]
-        assert len(mfp) == 4
-        for p in mfp:
-            assert p["verified"] is False
-            assert p["source"]["sources"] and p["source"]["retrieved_at"]
-            assert p["params"]["commission_rate_per_fill"] == pytest.approx(0.00005)
-            assert p["params"]["drawdown_type"] == "static"
-            RuleParams(**p["params"])  # valid
+    def test_mfp_profiles_follow_the_official_rules(self) -> None:
+        mfp = {p["id"]: p for p in BUILTIN_PROFILES if p["firm"] == "MyFundedPerps"}
+        expected = {  # (target, static drawdown, daily loss) from the firm's official documentation
+            "mfp-select": (0.09, 0.03, 0.03),
+            "mfp-prime": (0.12, 0.05, 0.03),
+            "mfp-signature": (0.10, 0.06, 0.03),
+            "mfp-elite-3-dll": (0.10, 0.05, 0.03),
+            "mfp-elite-no-dll": (0.10, 0.05, None),
+        }
+        assert set(mfp) == set(expected)
+        for pid, (target, dd, daily) in expected.items():
+            p = mfp[pid]["params"]
+            assert (p["profit_target_pct"], p["max_drawdown_pct"], p["daily_loss_pct"]) == (target, dd, daily)
+            assert p["drawdown_type"] == "static"
+            assert p["daily_reset_timezone"] == "America/New_York" and p["daily_reset_hour"] == 0
+            assert p["commission_rate_per_fill"] == pytest.approx(0.0003)  # crypto: 0.03 % per fill
+            assert mfp[pid]["verified"] is True
+            assert all("docs.myfundedperpetuals.com" in src for src in mfp[pid]["source"]["sources"])
+            RuleParams(**p)
+
+    def test_legacy_ids_point_to_official_profiles(self) -> None:
+        ids = {p["id"] for p in BUILTIN_PROFILES}
+        assert set(LEGACY_PROFILE_IDS.values()) <= ids
+        assert not set(LEGACY_PROFILE_IDS) & ids
+
+
+class TestMyFundedPerpsApi:
+    FIX = json.loads((FIXTURES / "mfp_sandbox_account.json").read_text())
+
+    def _client(self, seen: list[httpx.Request], status: int = 200) -> HttpClient:
+        def handler(request: httpx.Request) -> httpx.Response:
+            seen.append(request)
+            if status != 200:
+                return httpx.Response(status, json={"error": {"code": "unauthorized", "message": "bad key"}})
+            path = request.url.path
+            if path == "/v1/accounts":
+                return httpx.Response(200, json={"data": [{k: self.FIX["account"][k] for k in ("id", "status")}]})
+            if path.endswith("/trading-policy"):
+                return httpx.Response(200, json={"data": self.FIX["policy"]})
+            if path == "/v1/positions":
+                return httpx.Response(200, json={"data": []})
+            return httpx.Response(200, json={"data": self.FIX["account"]})
+
+        return HttpClient(transport=httpx.MockTransport(handler), retries=0)
+
+    def test_key_prefix_selects_the_environment(self) -> None:
+        assert mfp_api.environment_for("fp_test_abc") == ("sandbox", mfp_api.SANDBOX_URL)
+        assert mfp_api.environment_for(" fp_live_abc ") == ("live", mfp_api.LIVE_URL)
+        with pytest.raises(ValidationFailed):
+            mfp_api.environment_for("sk-something-else")
+
+    def test_rules_come_from_the_account(self) -> None:
+        p = mfp_api.rules_to_params(self.FIX["account"], self.FIX["policy"])
+        assert (p.account_size, p.profit_target_pct, p.max_drawdown_pct, p.daily_loss_pct) == (
+            100_000,
+            0.08,
+            0.06,
+            0.04,
+        )
+        assert p.drawdown_type == "static" and p.daily_reset_timezone == "America/New_York"
+        assert p.consistency_max_day_share is None and p.commission_rate_per_fill == pytest.approx(0.0003)
+
+    def test_snapshot_is_get_only_and_never_returns_the_key(self) -> None:
+        seen: list[httpx.Request] = []
+        key = "fp_test_secret_value_123"
+        out = mfp_api.snapshot(key, http=self._client(seen))
+        assert {r.method for r in seen} == {"GET"}
+        assert all(r.url.host == "sandbox.myfundedperpetuals.com" for r in seen)
+        assert all(r.headers["authorization"] == f"Bearer {key}" for r in seen)
+        assert key not in json.dumps(out)
+        a = out["accounts"][0]
+        assert out["environment"] == "sandbox" and a["daily_loss"]["limit"] == 4_000
+        assert a["daily_loss"]["room"] == pytest.approx(a["equity"] - a["daily_loss"]["floor"])
+        assert 0 <= a["daily_loss"]["used_share"] < 1 and a["max_drawdown"]["limit"] == 6_000
+
+    def test_rejected_key_is_reported_without_the_key(self) -> None:
+        key = "fp_live_wrong_key_456"
+        with pytest.raises(ProviderError) as exc:
+            mfp_api.snapshot(key, http=self._client([], status=401))
+        assert "rejected the key (401 unauthorized)" in str(exc.value) and key not in str(exc.value)
 
 
 class TestSimulator:
