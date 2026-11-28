@@ -2,6 +2,21 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.7.0] — 2026-11-28
+
+### Added
+- **Mission Control** (`/mission`): every live number of the Risk Copilot on one terminal-style screen, with a full-screen mode.
+  - **Header and tickers:** a header with counters and a UTC clock, and live tickers.
+  - **Charts:** the breach gauge with a session risk tape, and the equity paths until the reset.
+  - **Risk orb:** positions, correlation chords, and a radial histogram of end-of-day equity.
+  - **Positions:** stop versus target probabilities per position.
+  - **Step log:** each step of a refresh with its timing.
+  - **Calibration and stream:** the calibration diagram and scoreboard, and the account stream's events.
+- **Copilot payload:** `trace` (steps and timings), `correlation` (positions' 1-minute correlation matrix), and `breach.end_histogram` (where the simulated paths end).
+
+### Fixed
+- A stop that the price has already crossed is no longer reported as "no stop". The copilot marks it as crossed and treats the position as closed at the current price, less slippage and commission.
+
 ## [0.6.0] — 2026-11-28
 
 ### Added

@@ -154,6 +154,7 @@ class CopilotSession:
         self.history: dict[str, tuple[float, np.ndarray, np.ndarray]] = {}
         self.markets: dict[str, dict[str, Any]] = {}
         self.contrib: tuple[float, tuple[Any, ...], list[float]] | None = None
+        self.reread: dict[str, bool] = {"account": False, "book": False}
         self.stream = AccountStream(api_key, self.environment).start() if use_stream else None
 
     def close(self) -> None:
@@ -192,10 +193,12 @@ class CopilotSession:
         now = time.monotonic()
         version = self.stream.version if self.stream else 0
         live = bool(self.stream and self.stream.state == "live")
+        self.reread = {"account": False, "book": False}
         if now - self.account_at > ACCOUNT_TTL_S:
             self.account = self.client.account(self.account_id)
             self.account_at = now
             self.account_mids = dict(self.mids())
+            self.reread["account"] = True
         stale_book = (live and version != self.book_version) or (not live and now - self.book_at > ACCOUNT_TTL_S)
         if stale_book or self.book_version < 0:
             self.positions = self.client.positions(self.account_id)
@@ -203,6 +206,7 @@ class CopilotSession:
                 self.client.get_page(f"/v1/orders?account_id={self.account_id}&status=working").get("data") or []
             )
             self.book_at, self.book_version = now, version
+            self.reread["book"] = True
         if not live:
             notes.append("account stream not live: positions and orders are re-read every 20 s")
         return notes
@@ -220,6 +224,20 @@ class CopilotSession:
                 self.history[coin] = cached
             out[coin] = (cached[1], cached[2])
         return out
+
+
+def stop_through(orders: list[dict[str, Any]], market_id: str, side: int, price: float) -> float | None:
+    """A working stop the price has already crossed (it fills at the next mark); None if there is none."""
+    crossed = [
+        float(o["trigger_price"])
+        for o in orders
+        if o.get("market_id") == market_id
+        and o.get("reduce_only")
+        and o.get("trigger_price") is not None
+        and (o.get("bracket_role") == "stop_loss" or o.get("type") in ("stop_market", "stop_limit"))
+        and (float(o["trigger_price"]) - price) * side >= 0
+    ]
+    return (min(crossed) if side > 0 else max(crossed)) if crossed else None
 
 
 def _levels(orders: list[dict[str, Any]], market_id: str, side: int, price: float) -> tuple[float | None, float | None]:
@@ -280,29 +298,62 @@ def view(
     model: Model | None = None,
 ) -> dict[str, Any]:
     model = model or Model(n_paths=2000, seed=0)
+    started = time.perf_counter()
+    trace: list[dict[str, Any]] = []
+    last = [started]
+
+    def mark(step: str, detail: str) -> None:
+        now = time.perf_counter()
+        trace.append(
+            {
+                "step": step,
+                "ms": round((now - last[0]) * 1000, 1),
+                "at_ms": round((now - started) * 1000, 1),
+                "detail": detail,
+            }
+        )
+        last[0] = now
+
     sess = _session(api_key, account_id, feed or HyperliquidFeed(), use_stream)
+    mark("session", "existing session" if sess.account_at else "new session: key checked, account found")
     with sess.lock:
         notes = sess.refresh()
+        mark(
+            "read",
+            ", ".join(
+                [
+                    "account re-read (GET)" if sess.reread["account"] else "account snapshot cached",
+                    "positions and orders re-read (GET)" if sess.reread["book"] else "positions and orders cached",
+                ]
+            ),
+        )
         risk = sess.account.get("risk") or {}
         if not risk.get("marks_complete", True) or risk.get("equity") is None:
             raise ValidationFailed("MyFundedPerps has no complete marks for this account right now; try again shortly")
         mids = sess.mids()
+        mark("prices", f"{len(mids)} public mids")
         held: list[tuple[dict[str, Any], str]] = []
         for p in sess.positions:
             held.append((p, sess.coin_for(p["market_id"])))
         cand_coin = sess.coin_for(order["market_id"]) if order else None
         coins = sorted({c for _, c in held} | ({cand_coin} if cand_coin else set()))
+        mark("map", f"{len(coins)} markets matched to a feed within 3 % of the quote")
         positions: list[OpenPosition] = []
         rows: list[dict[str, Any]] = []
         drift = 0.0
+        pending_cost = 0.0  # stops already crossed: closing at the current price costs slippage and commission
         for p, coin in held:
             side = 1 if p["side"] == "long" else -1
             price = float(mids.get(coin) or p["entry_price"])
             then = sess.account_mids.get(coin, price)
             drift += side * float(p["size"]) * (price - then)
             stop, take = _levels(sess.orders, p["market_id"], side, price)
+            through = stop_through(sess.orders, p["market_id"], side, price) if stop is None else None
             pos = OpenPosition(coin, side, float(p["size"]), price, stop, take)
-            positions.append(pos)
+            if through is None:
+                positions.append(pos)
+            else:
+                pending_cost += float(p["size"]) * price * (model.stop_slippage_bps / 1e4 + model.commission_rate)
             rows.append(
                 {
                     "market_id": p["market_id"],
@@ -313,7 +364,8 @@ def view(
                     "entry": float(p["entry_price"]),
                     "price": price,
                     "unrealized": round(side * float(p["size"]) * (price - float(p["entry_price"])), 2),
-                    "stop": stop,
+                    "stop": stop if through is None else through,
+                    "stop_status": "working" if stop is not None else "crossed" if through is not None else "none",
                     "take": take,
                     "loss_at_stop": None
                     if stop is None
@@ -321,7 +373,12 @@ def view(
                 }
             )
         equity_snapshot = float(risk["equity"])
-        equity = equity_snapshot + drift
+        equity = equity_snapshot + drift - pending_cost
+        for r in rows:
+            if r["stop_status"] == "crossed":
+                notes.append(
+                    f"{r['symbol']}: price is through its stop at {r['stop']}; treated as closed at the current price"
+                )
         minutes, reset_at = minutes_to_reset()
         acct = Account(
             equity=equity,
@@ -330,7 +387,12 @@ def view(
             minutes=minutes,
         )
         hist = History.from_closes(sess.closes(coins), halflife_min=model.halflife_min) if coins else None
+        mark(
+            "history",
+            "no positions" if hist is None else f"{len(coins)} markets × {len(hist.z)} aligned minutes, EWMA filtered",
+        )
         result = simulate(hist, positions, acct, model) if hist else simulate(_empty_history(), [], acct, model)
+        mark("simulate", f"{model.n_paths} paths × {minutes} minutes, floor {result['floor']:,.0f}")
         key = tuple((p.market, p.side, p.size, p.stop, p.take) for p in positions)
         if (
             positions
@@ -338,18 +400,28 @@ def view(
             and (sess.contrib is None or sess.contrib[1] != key or time.monotonic() - sess.contrib[0] > CONTRIB_TTL_S)
         ):
             sess.contrib = (time.monotonic(), key, contributions(hist, positions, acct, replace(model, n_paths=1000)))
+            mark("contributions", f"{len(positions)} reruns without one position each")
+        elif positions:
+            mark("contributions", "cached (same positions, under 60 s old)")
         contrib = sess.contrib[2] if sess.contrib and sess.contrib[1] == key else [None] * len(positions)
-        for row, extra, c in zip(rows, result.get("positions", []), contrib, strict=False):
+        simulated_rows = [r for r in rows if r["stop_status"] != "crossed"]
+        for row, extra, c in zip(simulated_rows, result.get("positions", []), contrib, strict=False):
             row.update({"p_stop": extra["p_stop"], "p_take": extra["p_take"], "contribution": c})
+        for row in rows:
+            if row["stop_status"] == "crossed":
+                row.update({"p_stop": 1.0, "p_take": 0.0, "contribution": None})
         floor, binding = acct.floor()
         slip = model.stop_slippage_bps / 1e4
-        unprotected = [r["symbol"] for r in rows if r["stop"] is None]
+        unprotected = [r["symbol"] for r in rows if r["stop_status"] == "none"]
         at_stops = None
         if positions and not unprotected:
-            at_stops = equity - sum(loss_at_stop(p, slip, model.commission_rate) for p in positions)
+            at_stops = equity - sum(
+                loss_at_stop(p, slip, model.commission_rate) for p in positions
+            )  # crossed: in equity
         what_if = None
         if order and hist and cand_coin:
             what_if = _what_if(hist, positions, acct, model, order, cand_coin, mids, target)
+            mark("what-if", "bisection on size with common random numbers")
         if not sess.markets:
             sess.markets = {m["market_id"]: m for m in sess.client.get_page("/v1/markets").get("data") or []}
         stream = sess.stream.status() if sess.stream else {"state": "disabled", "reason": None, "events": []}
@@ -380,6 +452,7 @@ def view(
                 "median_minutes_to_breach": result.get("median_minutes_to_breach"),
                 "end_equity": result.get("end_equity"),
                 "fan": result.get("fan", []),
+                "end_histogram": result.get("end_histogram"),
                 "n_paths": model.n_paths,
             },
             "stops": {
@@ -399,10 +472,23 @@ def view(
                 "history_minutes": None if hist is None else len(hist.z),
                 "minute_volatility": {} if hist is None else {m: round(v, 6) for m, v in hist.minute_vol().items()},
             },
+            "correlation": _correlation(hist, rows),
+            "trace": trace,
             "notes": notes,
             "computed_at": now_ms(),
             "refresh_after_ms": 5000,
         }
+
+
+def _correlation(hist: History | None, rows: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Correlation of the positions' 1-minute standardised returns (the dependence the simulation uses)."""
+    if hist is None or not rows:
+        return None
+    feeds = list(dict.fromkeys(r["feed"] for r in rows))
+    idx = [hist.index(f) for f in feeds]
+    sub = hist.corr[np.ix_(idx, idx)]
+    labels = [next(r["symbol"] for r in rows if r["feed"] == f) for f in feeds]
+    return {"markets": labels, "matrix": [[round(float(x), 3) for x in row] for row in sub]}
 
 
 def _what_if(

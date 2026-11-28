@@ -191,6 +191,19 @@ When the copilot says 25 %, the floor was touched in 26 % of the cases; at 45 %,
 
 ![Risk Copilot](docs/screenshots/risk-copilot.jpg)
 
+**Mission Control** (`/mission`) puts every live number of the copilot on one terminal-style screen, with a full-screen mode. Every mark on it is computed, none is decoration:
+- **Header and tickers.** Equity, room, breach risk, time to the reset, stream state and a UTC clock, plus a live ticker of positions and stops.
+- **Charts.** The breach gauge with a risk tape of the session, and the simulated equity paths until the reset.
+- **Risk orb.**
+  - Nodes are the positions, with area proportional to notional.
+  - Chords are the correlation of their 1-minute returns.
+  - The outer ring is a radial histogram of where the 2,000 simulated paths end at the reset; bars below the floor are red.
+- **Positions.** Which comes first for each position, stop or target, and its contribution to the risk.
+- **Step log.** Each step of a refresh with its timing: GET requests, prices, market mapping, history, simulation and contributions.
+- **Calibration and stream.** The calibration diagram and scoreboard, and the account stream's events.
+
+![Mission Control](docs/screenshots/mission-control.jpg)
+
 ![Calibration of the Risk Copilot](docs/screenshots/risk-copilot-calibration.jpg)
 
 ## Trader Card

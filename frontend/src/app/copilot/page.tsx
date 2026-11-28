@@ -10,7 +10,7 @@ import { Reliability, type ReliabilityBin, RiskGauge, riskTone } from "./parts";
 
 interface Row {
   market_id: string; symbol: string; feed: string; side: string; size: number; entry: number; price: number; unrealized: number;
-  stop: number | null; take: number | null; loss_at_stop: number | null; p_stop?: number; p_take?: number; contribution?: number | null;
+  stop: number | null; stop_status?: "working" | "crossed" | "none"; take: number | null; loss_at_stop: number | null; p_stop?: number; p_take?: number; contribution?: number | null;
 }
 interface StreamEvent { type: string; event: string | null; time: number | null; symbol: string | null; side: string | null; size: number | null; price: number | null; reason: string | null }
 interface View {
@@ -145,7 +145,7 @@ export default function RiskCopilot() {
             {v.positions.length === 0 ? <p className="text-xs text-ink-3">No open positions: nothing can move the equity before the reset.</p> : (
               <Table dense head={["Market", "Side", "Size", "Price", "Unrealized", "Stop", "Target", "Loss at stop", "Stop hit", "Target hit", "Contribution"]} rows={v.positions.map((r) => [
                 r.symbol, r.side, num(r.size, 4), num(r.price, 4), <span key="u" className={r.unrealized >= 0 ? "text-good" : "text-critical"}>{usd(r.unrealized)}</span>,
-                r.stop === null ? <span key="s" className="text-warning">none</span> : num(r.stop, 4), r.take === null ? "—" : num(r.take, 4),
+                r.stop === null ? <span key="s" className="text-warning">none</span> : r.stop_status === "crossed" ? <span key="s" className="text-warning">{num(r.stop, 4)} (crossed: fills at the next mark)</span> : num(r.stop, 4), r.take === null ? "—" : num(r.take, 4),
                 r.loss_at_stop === null ? "—" : usd(r.loss_at_stop), pct(r.p_stop ?? null, 0), pct(r.p_take ?? null, 0), pp(r.contribution),
               ])} />
             )}

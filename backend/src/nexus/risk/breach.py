@@ -275,6 +275,7 @@ def simulate(hist: History, positions: list[OpenPosition], account: Account, mod
     breach = 1.0 - survival
     p_breach = float(breach.mean())
     end_q = np.quantile(e_prev, [0.05, 0.5, 0.95])
+    counts, edges = np.histogram(e_prev, bins=36)
     return {
         **base,
         "p_breach": p_breach,
@@ -283,6 +284,7 @@ def simulate(hist: History, positions: list[OpenPosition], account: Account, mod
         "median_minutes_to_breach": float(np.nanmedian(breach_minute)) if hard.any() else None,
         "end_equity": {"q05": float(end_q[0]), "median": float(end_q[1]), "q95": float(end_q[2])},
         "fan": fan,
+        "end_histogram": {"edges": [float(x) for x in edges], "counts": [int(x) for x in counts]},
         "positions": [
             {
                 "market": pos.market,

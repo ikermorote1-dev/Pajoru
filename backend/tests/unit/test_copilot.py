@@ -103,6 +103,12 @@ def test_view_reads_the_account_and_prices_the_breach(mfp: list[str]) -> None:
     assert eth["stop"] is None and out["stops"]["unprotected"] == ["ETH"]
     assert btc["unrealized"] == pytest.approx(20.0) and btc["loss_at_stop"] > 60
     assert out["stream"]["state"] == "disabled" and out["notes"]
+    steps = [t["step"] for t in out["trace"]]
+    assert steps[:6] == ["session", "read", "prices", "map", "history", "simulate"]
+    assert all(t["ms"] >= 0 for t in out["trace"]) and out["trace"][-1]["at_ms"] >= out["trace"][0]["at_ms"]
+    corr = out["correlation"]
+    assert corr["markets"] == ["BTC", "ETH"] and corr["matrix"][0][0] == 1.0
+    assert corr["matrix"][0][1] == corr["matrix"][1][0]
 
 
 def test_equity_moves_with_prices_between_snapshots(mfp: list[str]) -> None:
@@ -142,3 +148,17 @@ def test_levels_and_candidates_and_reset() -> None:
     midnight_ny = 1_795_928_400_000  # 2026-11-29 00:00 New York (05:00 UTC)
     assert copilot.minutes_to_reset(midnight_ny - 60_000)[0] == 1
     assert copilot.minutes_to_reset(midnight_ny)[0] == 1440
+
+
+def test_a_stop_the_price_already_crossed_is_treated_as_filled(mfp: list[str]) -> None:
+    crossed = {"market_id": "binance|ETHUSDT", "reduce_only": True, "trigger_price": 49.0, "bracket_role": "stop_loss"}
+    ORDERS.append(crossed)
+    try:
+        out = copilot.view("fp_test_k", feed=FakeFeed(FEED), use_stream=False, model=Model(n_paths=300, seed=1))
+    finally:
+        ORDERS.remove(crossed)
+    eth = next(r for r in out["positions"] if r["symbol"] == "ETH")
+    assert eth["stop_status"] == "crossed" and eth["stop"] == 49.0 and eth["p_stop"] == 1.0
+    assert out["stops"]["unprotected"] == [] and any("through its stop" in n for n in out["notes"])
+    assert out["account"]["equity"] == pytest.approx(99_000 - 40 * 50 * (0.0005 + 0.0003))
+    assert out["correlation"]["markets"] == ["BTC", "ETH"]

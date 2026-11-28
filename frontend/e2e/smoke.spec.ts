@@ -14,6 +14,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/pass-map", /How good do you need to be to pass/i],
   ["/card", /Your trading, on one card/i],
   ["/copilot", /Will you breach today/i],
+  ["/mission", /Every live risk number of your account, on one screen/i],
   ["/memory", /searchable and versioned/i],
   ["/developers", /Build on the engine/i],
   ["/control", /Is everything healthy/i],

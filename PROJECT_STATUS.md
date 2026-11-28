@@ -1,6 +1,6 @@
 # Project status
 
-**Version 0.6.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
+**Version 0.7.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
 
 ## The twelve systems
 
@@ -23,12 +23,12 @@
 
 | Check | This container | CI (GitHub Actions) |
 |-------|----------------|---------------------|
-| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 338 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
+| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 339 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
 | Concurrent migrations (3 processes, empty DB) | ✔ PostgreSQL, 5 repeated runs | ✔ TimescaleDB |
 | ruff, ruff format, mypy --strict (134 files) | ✔ | ✔ |
 | Frontend: ESLint, `tsc`, Vitest, `next build` | ✔ 15 unit tests | ✔ |
 | TypeScript SDK | ✔ 4 tests | ✔ |
-| Playwright end-to-end | ✔ 27/27 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
+| Playwright end-to-end | ✔ 28/28 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
 | `pip-audit` / `npm audit --omit=dev --audit-level=high` | — | ✔ no known vulnerabilities / ✔ |
 | Docker images build; `docker compose config` | — (no Docker daemon) | ✔ |
 | Full production stack (`docker-compose.prod.yml`: Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | — (no Docker daemon) | ✔ starts, seeds the demo, accepts an HTTPS login; status reports TimescaleDB and live workers |
