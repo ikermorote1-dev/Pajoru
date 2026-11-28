@@ -7,6 +7,12 @@
     "key_id"
    ]
   },
+  "DELETE /api/v1/cards/{card_id}": {
+   "required_body": [],
+   "required_params": [
+    "card_id"
+   ]
+  },
   "DELETE /api/v1/memory/items/{item_id}": {
    "required_body": [],
    "required_params": [
@@ -37,6 +43,16 @@
    "required_body": [],
    "required_params": [
     "exp_id"
+   ]
+  },
+  "GET /api/v1/cards": {
+   "required_body": [],
+   "required_params": []
+  },
+  "GET /api/v1/cards/{card_id}": {
+   "required_body": [],
+   "required_params": [
+    "card_id"
    ]
   },
   "GET /api/v1/control/audit": {
@@ -563,6 +579,14 @@
    "required_body": [
     "equity"
    ],
+   "required_params": []
+  },
+  "POST /api/v1/risk/mfp/card": {
+   "required_body": [],
+   "required_params": []
+  },
+  "POST /api/v1/risk/mfp/card/publish": {
+   "required_body": [],
    "required_params": []
   },
   "POST /api/v1/risk/mfp/history": {

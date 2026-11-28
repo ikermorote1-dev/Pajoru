@@ -20,7 +20,11 @@ Signal (no proven edge; a mechanical test strategy): EMA(20)/EMA(50) crossover o
 candles; stop = 1.5 x ATR(14), target = 2 x stop.
 
 Standard library only. Key: env MFP_API_KEY (fp_test_... for the sandbox). Default host: sandbox.
-Usage:  python3 mfp_bot.py [--live-host] [--dry-run] [--test-order]
+Usage:  python3 mfp_bot.py [--live-host] [--dry-run] [--until-closed-trades N [--deadline-hours H]]
+
+--until-closed-trades N: stop opening once closed + open trades on the account reach N, exit when N trades
+are closed (positions keep their server-side stop and target). After --deadline-hours, any position the
+bot opened is closed at market and the bot exits.
 """
 
 from __future__ import annotations
@@ -129,8 +133,10 @@ def signal(cs: list[dict]) -> tuple[int, float, float]:
 
 
 class Bot:
-    def __init__(self, api: Api, dry_run: bool) -> None:
+    def __init__(self, api: Api, dry_run: bool, until_closed: int | None = None, deadline_hours: float = 12.0) -> None:
         self.api, self.dry = api, dry_run
+        self.until_closed = until_closed
+        self.deadline = time.time() + deadline_hours * 3600
         accts = [a for a in api.call("GET", "/v1/accounts")["data"] if a["status"] == "active"]
         if not accts:
             sys.exit("no active account for this key")
@@ -142,8 +148,10 @@ class Bot:
         self.state: dict[str, dict] = json.loads(STATE.read_text()) if STATE.exists() else {}
         self.universe = self.build_universe()
         self.universe_day = datetime.now(NY).date().isoformat()
+        self.closed = self.closed_trades() if until_closed else 0
         log("start", account=accts[0]["account_number"], host=api.base, dry_run=dry_run, markets=len(self.universe),
-            reserve_frac=RESERVE_FRAC, risk_pct=RISK_PCT, max_positions=MAX_POSITIONS)
+            reserve_frac=RESERVE_FRAC, risk_pct=RISK_PCT, max_positions=MAX_POSITIONS,
+            until_closed_trades=until_closed, closed_trades=self.closed if until_closed else None)
 
     # ---------------------------------------------------------------- universe
     def build_universe(self) -> dict[str, dict]:
@@ -190,6 +198,33 @@ class Bot:
     def positions(self) -> list[dict]:
         return self.api.call("GET", f"/v1/positions?account_id={self.acct}")["data"]
 
+    def closed_trades(self) -> int:
+        """Trades closed on the account so far: filled orders that left the position flat."""
+        n, cursor = 0, None
+        while True:
+            page = self.api.call("GET", f"/v1/fills?account_id={self.acct}&limit=100" + (f"&cursor={cursor}" if cursor else ""))
+            n += sum(1 for f in page.get("data") or [] if f.get("status") == "filled" and float(f.get("position_size_after") or 0) == 0)
+            cursor = page.get("next_cursor")
+            if not page.get("has_more") or not cursor:
+                return n
+
+    def finish(self, open_pos: list[dict]) -> bool:
+        """With --until-closed-trades: exit when done; close the bot's positions after the deadline."""
+        if not self.until_closed:
+            return False
+        mine = [p for p in open_pos if p["market_id"] in self.state]
+        if self.closed >= self.until_closed and not mine:
+            log("finished", closed_trades=self.closed)
+            sys.exit(0)
+        if time.time() >= self.deadline:
+            for p in mine:
+                if not self.dry:
+                    res = close_position(self.api, p)
+                    log("deadline_close", market=p["market_id"], status=res.get("status"))
+            log("finished", closed_trades=self.closed_trades(), reason="deadline")
+            sys.exit(0)
+        return self.closed + len(open_pos) >= self.until_closed  # enough trades: stop opening
+
     def committed_risk(self, open_pos: list[dict], equity: float) -> float:
         """Worst-case remaining loss of open positions: to their stop (from our records) or a full trade's risk."""
         total = 0.0
@@ -214,15 +249,21 @@ class Bot:
         room, equity = risk["daily_loss_room"], risk["equity"]
         open_pos = self.positions()
         held = {p["market_id"] for p in open_pos}
-        for mid in [m for m in self.state if m not in held]:
+        gone = [m for m in self.state if m not in held]
+        for mid in gone:
             log("position_closed", market=mid)
             self.state.pop(mid)
             self.save()
+        if gone and self.until_closed:
+            self.closed = self.closed_trades()
+            log("progress", closed_trades=self.closed, target=self.until_closed, open=len(open_pos))
         if limit and open_pos and room <= reserve + SAFETY_FRAC * limit:
             self.flatten(f"daily_loss_room {room:.2f} near reserve {reserve:.2f}")
             self.halted_day = day
             return
         if self.halted_day == day:
+            return
+        if self.finish(open_pos):
             return
         if self.universe_day != day:  # refresh markets (listings, transient failures) once per trading day
             self.universe, self.universe_day = self.build_universe(), day
@@ -334,5 +375,9 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--live-host", action="store_true", help="use the live API host (fp_live_ key)")
     ap.add_argument("--dry-run", action="store_true", help="log decisions, place nothing")
+    ap.add_argument("--until-closed-trades", type=int, default=None, help="stop after this many closed trades")
+    ap.add_argument("--deadline-hours", type=float, default=12.0, help="with --until-closed-trades: close and exit after")
     a = ap.parse_args()
-    Bot(Api(LIVE if a.live_host else SANDBOX), a.dry_run).run()
+    if a.until_closed_trades is not None and a.until_closed_trades < 1:
+        sys.exit("--until-closed-trades must be at least 1")
+    Bot(Api(LIVE if a.live_host else SANDBOX), a.dry_run, a.until_closed_trades, a.deadline_hours).run()

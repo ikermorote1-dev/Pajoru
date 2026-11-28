@@ -224,39 +224,61 @@ def default_account_id(client: MfpClient, account_id: str | None) -> str | None:
     return str(active[0]["id"]) if active else None
 
 
-def trade_sample(
-    client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None
-) -> dict[str, Any]:
-    """R-multiples (net of commissions), trading frequency and rules of one account, for the Pass Map."""
+@dataclass
+class AccountData:
+    """Everything read for one account: the account, its rules, the raw fills and the rebuilt trades."""
+
+    account: dict[str, Any]
+    params: RuleParams
+    fills: list[dict[str, Any]]
+    trades: list[RoundTrip]
+    r_basis: str
+
+
+def load_account(client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None) -> AccountData:
     account_id = default_account_id(client, account_id)
     if account_id is None:
         raise ValidationFailed("this key reaches no account")
     account = client.account(account_id)
     params = rules_to_params(account, client.policy(account_id))
-    trades = round_trips(fetch_fills(client, account_id))
-    basis = assign_r(trades, risk_amount)
-    days = max(1, len({ny(t.opened_at).date() for t in trades}))
+    fills = fetch_fills(client, account_id)
+    trades = round_trips(fills)
+    return AccountData(account, params, fills, trades, assign_r(trades, risk_amount))
+
+
+def trades_per_day(trades: list[RoundTrip]) -> float | None:
+    """Trades per New York day with at least one trade (the simulator treats every day as a trading day)."""
+    if not trades:
+        return None
+    return min(100.0, len(trades) / max(1, len({ny(t.opened_at).date() for t in trades})))
+
+
+def trade_sample(
+    client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None
+) -> dict[str, Any]:
+    """R-multiples (net of commissions), trading frequency and rules of one account, for the Pass Map."""
+    data = load_account(client, account_id, risk_amount=risk_amount)
     return {
-        "account_number": account.get("account_number"),
-        "params": params,
-        "r_multiples": [float(t.r) for t in trades if t.r is not None],
-        "trades": len(trades),
-        "trades_per_day": min(100.0, len(trades) / days) if trades else None,
-        "r_basis_without_stop": basis,
+        "account_number": data.account.get("account_number"),
+        "params": data.params,
+        "r_multiples": [float(t.r) for t in data.trades if t.r is not None],
+        "trades": len(data.trades),
+        "trades_per_day": trades_per_day(data.trades),
+        "r_basis_without_stop": data.r_basis,
     }
 
 
 def history(
     client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None, seed: int = 1
 ) -> dict[str, Any]:
-    account_id = default_account_id(client, account_id)
-    if account_id is None:
+    resolved = default_account_id(client, account_id)
+    if resolved is None:
         return {"accounts": 0, "message": "this key reaches no account"}
-    account = client.account(account_id)
-    params = rules_to_params(account, client.policy(account_id))
-    fills = fetch_fills(client, account_id)
-    trades = round_trips(fills)
-    basis = assign_r(trades, risk_amount)
+    return summarise_account(load_account(client, resolved, risk_amount=risk_amount), seed=seed)
+
+
+def summarise_account(data: AccountData, *, seed: int = 1) -> dict[str, Any]:
+    account, params, fills, trades, basis = data.account, data.params, data.fills, data.trades, data.r_basis
     start = float(account["starting_balance"])
 
     # realized equity curve at closing fills
@@ -284,9 +306,8 @@ def history(
     simulation: dict[str, Any] | None = None
     rs = tuple(float(t.r) for t in trades if t.r is not None)
     if len(rs) >= MIN_TRADES_FOR_SIMULATION:
-        days = max(1, len({ny(t.opened_at).date() for t in trades}))
         sim_params = RuleParams(**{**params.model_dump(), "commission_rate_per_fill": 0.0, "swap_rate_per_day": 0.0})
-        model = TradeModel(kind="empirical", r_multiples=rs, trades_per_day=min(100.0, len(trades) / days))
+        model = TradeModel(kind="empirical", r_multiples=rs, trades_per_day=trades_per_day(trades) or 1.0)
         grid = [0.0025, 0.005, 0.0075, 0.01, 0.015, 0.02]
         levels = simulate_challenge(sim_params, model, grid, n_paths=3000, max_days=60, seed=seed)
         best = max(levels, key=lambda o: o.p_pass)

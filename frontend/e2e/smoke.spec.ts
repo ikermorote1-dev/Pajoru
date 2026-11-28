@@ -12,6 +12,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/quant", /try hard to break it/i],
   ["/bot-lab", /survive real costs/i],
   ["/pass-map", /How good do you need to be to pass/i],
+  ["/card", /Your trading, on one card/i],
   ["/memory", /searchable and versioned/i],
   ["/developers", /Build on the engine/i],
   ["/control", /Is everything healthy/i],
@@ -112,4 +113,12 @@ test("the Pass Map places a trader on the odds of passing", async ({ page }) => 
   await expect(page.getByRole("img", { name: /Pass Map: Chance of passing/ })).toBeVisible();
   await page.getByRole("combobox", { name: "Colour by" }).selectOption("p_fail_daily");
   await expect(page.getByRole("img", { name: /daily loss limit/ })).toBeVisible();
+});
+
+test("a Trader Card link that does not exist says so", async ({ page }) => {
+  await page.goto("/card/card_0000000000000000");
+  await expect(page.getByText("This card does not exist or was deleted")).toBeVisible();
+  const og = await page.request.get("/card/card_0000000000000000/opengraph-image");
+  expect(og.status()).toBe(200);
+  expect(og.headers()["content-type"]).toContain("image/png");
 });

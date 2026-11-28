@@ -2,6 +2,28 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.5.0] — 2026-11-28
+
+### Added
+- **Trader Card** (`/card`, `POST /api/v1/risk/mfp/card`): a shareable 1200 × 630 card of a MyFundedPerps account, computed from its fills through the official API (read-only). It shows:
+  - the simulated chance of passing under the account's own rules;
+  - the edge verdict, from a bootstrap 95 % interval of the result per trade;
+  - how close the equity came to each loss floor, and a mini Pass Map with the account's position;
+  - a SHA-256 fingerprint of the fills.
+
+  Sandbox cards are labelled on their face, and account numbers are masked by default.
+- **Published cards** (`POST /api/v1/risk/mfp/card/publish`, `GET|DELETE /api/v1/cards/{id}`, `GET /api/v1/cards`):
+  - the server computes the card itself and stores only the card;
+  - the public link works without an account;
+  - each published card gets a server-drawn preview image for social links (`/card/<id>/opengraph-image`);
+  - the owner can delete the card.
+- **PNG export and clipboard copy** of the card in the browser.
+- **Sandbox bot:** `--until-closed-trades N` stops opening new positions once the account's closed plus open trades reach N, and exits when N are closed. `--deadline-hours` closes the bot's positions and exits after a time limit.
+
+### Changed
+- MyFundedPerps account loading is shared by the trading history, the Pass Map and the Trader Card.
+- Database migration `0002` adds the `trader_cards` table.
+
 ## [0.4.0] — 2026-11-28
 
 ### Added

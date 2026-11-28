@@ -301,6 +301,52 @@ def pass_map_route(body: PassMapIn, principal: ReadPrincipal, s: SessionDep, ser
     return out
 
 
+class CardIn(MfpHistoryIn):
+    show_account_number: bool = Field(default=False, description="show the full account number on the card")
+
+
+def _card(body: CardIn, services: Any) -> dict[str, Any]:
+    from nexus.risk import trader_card
+
+    key = body.api_key or services.settings.mfp_api_key
+    if key is None:
+        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+    client = mfp_api.MfpClient(key.get_secret_value())
+    try:
+        return trader_card.build_card(
+            client,
+            body.account_id,
+            risk_amount=body.risk_amount,
+            show_account_number=body.show_account_number,
+        )
+    finally:
+        client.close()
+
+
+@router.post("/mfp/card", summary="Trader Card: a shareable summary of your MyFundedPerps account (read-only API)")
+def mfp_card(body: CardIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _card(body, services)
+
+
+@router.post("/mfp/card/publish", summary="Publish your Trader Card at a public link (computed by this server)")
+def mfp_card_publish(
+    body: CardIn, principal: ResearchPrincipal, s: SessionDep, services: ServicesDep
+) -> dict[str, Any]:
+    from nexus.db.models import TraderCard
+
+    assert principal.user_id is not None
+    card = _card(body, services)
+    row = TraderCard(
+        owner_id=principal.user_id,
+        environment=card["environment"],
+        fingerprint=card["fingerprint"]["sha256"],
+        payload=card,
+    )
+    s.add(row)
+    s.flush()
+    return {"id": row.id, "path": f"/card/{row.id}", "created_at": row.created_at, "card": card}
+
+
 class SizingIn(BaseModel):
     equity: float = Field(gt=0)
     risk_fraction: float = Field(gt=0, lt=1)

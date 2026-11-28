@@ -21,7 +21,7 @@ An open-source research and simulation platform for perpetual-futures markets. T
 | 07 | **Event Intelligence** | What did markets do around documented events? | Sourced event database with `occurs_at`/`known_at`, event studies with t-tests and a placebo test on random dates |
 | 08 | **Quant Laboratory** | Does this strategy survive honest testing? | Causal signals with a leakage audit, next-bar execution with commission, slippage and funding, walk-forward, Probabilistic and Deflated Sharpe (counting every version tried), PBO via CSCV, bootstrap CIs |
 | 09 | **Market Memory** | What have I already learned? | Auto-indexed results, hybrid BM25 + LSA search (local, no external model), immutable hypothesis versions |
-| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (111 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
+| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (116 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
 | 11 | **Control Center** | Is everything healthy? | Dependency checks, data freshness and checksums, model convergence, jobs, audit log, grouped errors, API usage |
 | 12 | **Research Network** | Can anyone reproduce this? | Publication of reproducibility manifests, independent re-runs (`reproduced` / `data_drift` / `failed`), review checklist, leaderboard ranked by research quality, never by returns |
 
@@ -165,6 +165,20 @@ The EMA bot from the Bot Lab, on its real test period (571 trades, 33 % win rate
 
 ![Pass Map](docs/screenshots/pass-map.jpg)
 
+## Trader Card
+
+The Trader Card puts a MyFundedPerps account on one shareable 1200 × 630 card, the size of a social preview. Pajoru reads the account through the official API (read-only, `GET` only) and computes every figure from its own fills:
+- **Chance of passing.** Simulated from the trader's own trades under the account's own rules, with its 95 % interval and the median days to pass.
+- **Edge.** The result per trade with a bootstrap 95 % interval. It is called positive or negative only when the interval excludes zero; otherwise *not yet proven*. Under 20 trades: *too early to tell*.
+- **Risk discipline.** How close the realized equity came to the daily-loss and drawdown floors, and the number of breaches.
+- **Where you stand.** A small Pass Map with the account's point and its bootstrap cloud.
+- **Facts.** Win rate, payoff, net result, commissions and other charges, best and worst market, best New York hour.
+- **Fingerprint.** The SHA-256 of the fills read, in canonical JSON. The same fills give the same hash. It shows which data the card came from, not who computed it.
+
+A sandbox card says *Sandbox · simulated balance* on its face. The account number is masked unless the owner chooses to show it.
+
+**Sharing.** Download the card as PNG or copy it to the clipboard; both happen in the browser. A signed-in researcher can also publish it. Pajoru then computes the card on the server from the API and stores only the card: no key and no fills. The link (`/card/<id>`) works for anyone, without an account. Its preview image for X, Telegram and Discord is drawn on the server. The owner can delete the card at any time, and the link stops working.
+
 ## MyFundedPerps
 
 Pajoru connects to a MyFundedPerps account through the firm's **official REST API**, in read-only mode. Paste an API key in Risk Intelligence → **Live account (API)**; a Read Only key is enough, and `fp_test_` keys reach sandbox accounts. Pajoru then shows:
@@ -188,7 +202,7 @@ The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, E
 
 ## Quality
 
-Lint, strict typing, about 310 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Lint, strict typing, about 320 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Documentation
 

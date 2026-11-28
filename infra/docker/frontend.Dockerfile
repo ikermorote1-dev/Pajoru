@@ -15,7 +15,9 @@ RUN npm run build
 
 FROM node:22-alpine AS run
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Server components (published Trader Cards and their preview images) read the API at run time.
+ARG NEXUS_API_URL=http://api:8000
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 NEXUS_API_URL=${NEXUS_API_URL}
 RUN addgroup -S nexus && adduser -S nexus -G nexus
 COPY --from=build --chown=nexus:nexus /app/.next/standalone ./
 COPY --from=build --chown=nexus:nexus /app/.next/static ./.next/static

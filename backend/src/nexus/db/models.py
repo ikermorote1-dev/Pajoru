@@ -373,6 +373,23 @@ class AccountEquity(Base):
     equity: Mapped[float] = mapped_column(Float)
 
 
+# --------------------------------------------------------------------------- trader cards (System 06)
+class TraderCard(Base):
+    """A Trader Card its owner chose to publish: computed by this server from the MyFundedPerps API.
+
+    Holds only the card's figures (no API key, no raw fills); the account number is masked unless the owner
+    chose to show it.
+    """
+
+    __tablename__ = "trader_cards"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("card"))
+    owner_id: Mapped[str] = mapped_column(String(40), index=True)
+    environment: Mapped[str] = mapped_column(String(20))
+    fingerprint: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONType, default=dict)
+    created_at: Mapped[int] = mapped_column(BigInteger, default=_ts)
+
+
 # --------------------------------------------------------------------------- research network (System 12)
 class Publication(Base):
     __tablename__ = "publications"
