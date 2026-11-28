@@ -26,6 +26,9 @@ def test_backtest_returns_an_out_of_sample_verdict(api: Ctx) -> None:
     assert v["combinations"] == 3 and v["chosen"]["lookback"] in (10, 20, 40)
     assert v["verdict"]["code"] in ("edge_survived", "inconclusive", "no_edge", "too_few_trades")
     assert {"train", "test", "grid", "per_market_test", "cumulative_r", "challenge_test"} <= set(v)
+    assert len(v["test_r"]) == v["test"]["trades"]  # handed to the Pass Map
+    if v["test_r"]:
+        assert v["test_trades_per_day"] > 0 and v["test_avg_hold_hours"] >= 0
     assert any("synthetic" in w for w in res["warnings"])
 
 

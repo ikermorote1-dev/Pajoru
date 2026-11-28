@@ -29,7 +29,7 @@ export function useSize<T extends HTMLElement>(): [React.RefObject<T | null>, nu
   return [ref, w];
 }
 
-function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
+export function Tooltip({ x, y, width, children }: { x: number; y: number; width: number; children: ReactNode }) {
   const left = Math.min(Math.max(8, x + 14), Math.max(8, width - 220));
   return (
     <div className="pointer-events-none absolute z-10 min-w-36 rounded-md border border-line-strong bg-[#0a1220]/95 px-2.5 py-1.5 text-[11px] shadow-xl" style={{ left, top: Math.max(0, y - 10) }}>

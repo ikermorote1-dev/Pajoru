@@ -2,6 +2,18 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.4.0] — 2026-11-28
+
+### Added
+- **Pass Map** (`/pass-map`, `POST /api/v1/risk/pass-map`): a heatmap of the chance of passing an evaluation over win rate × payoff.
+  - Every square runs the Prop Challenge Simulator's day-by-day engine with common random numbers; layers for pass, daily-loss fail, drawdown fail, unresolved and median days to pass.
+  - Overlays: the break-even line after costs and the line where the odds reach a chosen target, with a table of the win rate each payoff needs.
+  - Your position from a manual point, a MyFundedPerps account (its own rules and trades), a Bot Lab bot or pasted R-multiples, with a 400-resample bootstrap cloud and the same simulation run on your own R-multiples.
+- **Bot Lab:** "Put this bot on the Pass Map" sends the test-period trades, their frequency and holding time.
+
+### Changed
+- The simulator's daily loop is shared by the Prop Challenge Simulator and the Pass Map; results for the same seed are unchanged.
+
 ## [0.3.0] — 2026-11-28
 
 ### Added

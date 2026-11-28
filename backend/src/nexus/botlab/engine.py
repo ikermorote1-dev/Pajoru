@@ -387,6 +387,16 @@ def run(
         "by_year": {y: summarise(np.array(v), seed) for y, v in sorted(years.items())},
         "exit_reasons_test": {r: sum(t.exit_reason == r for t in test_trades) for r in ("stop", "target", "time")},
         "cumulative_r": curve[::step],
+        # the test-period trades in entry order, for the Pass Map
+        "test_r": [round(float(t.r), 4) for t in sorted(test_trades, key=lambda t: t.entry_ts)],
+        "test_trades_per_day": round(
+            len(test_trades) / max(1.0, (max(t.exit_ts for t in test_trades) - split) / 86_400_000), 4
+        )
+        if test_trades
+        else None,
+        "test_avg_hold_hours": round(float(np.mean([(t.exit_ts - t.entry_ts) / 3_600_000 for t in test_trades])), 2)
+        if test_trades
+        else None,
     }
     if rules is not None and test_trades:
         out["challenge_test"] = challenge_runs(

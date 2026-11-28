@@ -21,7 +21,7 @@ An open-source research and simulation platform for perpetual-futures markets. T
 | 07 | **Event Intelligence** | What did markets do around documented events? | Sourced event database with `occurs_at`/`known_at`, event studies with t-tests and a placebo test on random dates |
 | 08 | **Quant Laboratory** | Does this strategy survive honest testing? | Causal signals with a leakage audit, next-bar execution with commission, slippage and funding, walk-forward, Probabilistic and Deflated Sharpe (counting every version tried), PBO via CSCV, bootstrap CIs |
 | 09 | **Market Memory** | What have I already learned? | Auto-indexed results, hybrid BM25 + LSA search (local, no external model), immutable hypothesis versions |
-| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (106 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
+| 10 | **Global API & SDK** | How do I build on it? | Versioned REST (111 operations, OpenAPI 3.1), WebSocket replay, scoped API keys, token-bucket rate limits, Python and TypeScript SDKs |
 | 11 | **Control Center** | Is everything healthy? | Dependency checks, data freshness and checksums, model convergence, jobs, audit log, grouped errors, API usage |
 | 12 | **Research Network** | Can anyone reproduce this? | Publication of reproducibility manifests, independent re-runs (`reproduced` / `data_drift` / `failed`), review checklist, leaderboard ranked by research quality, never by returns |
 
@@ -149,6 +149,22 @@ On real Binance data (8 perpetuals, 2023–2026, 4-hour bars), every built-in st
 
 ![Bot Lab](docs/screenshots/bot-lab.jpg)
 
+## Pass Map
+
+The Pass Map answers: *how good do you need to be to pass these rules?* It is a heatmap. Each square is a win rate and a payoff (average win ÷ average loss). Its colour is the chance of passing the evaluation, from 800 simulated accounts that trade day by day under the plan's rules, with the daily-loss and drawdown checks after every trade.
+
+What it shows:
+- **Two lines.** The dashed line is break-even after costs. The solid line is where the chance of passing reaches your target (50 % by default). The gap between them is what the evaluation demands beyond not losing money.
+- **Five layers.** Chance of passing, failing on the daily loss limit, failing on the drawdown floor, still trading at the end, and median days to pass.
+- **Your position.** Type a win rate and payoff, connect a MyFundedPerps account (its own rules and trades), send a bot from the Bot Lab, or paste R-multiples. Pajoru marks the point and resamples your trades 400 times. The cloud shows where the same trades could land with other luck.
+- **The numbers next to it.** Your chance of passing, the same simulation with your own R-multiples, the win rate you would need at your payoff, and the share of resamples that land in the passing zone.
+
+All squares share the same random draws, so neighbouring squares differ because of the edge, not because of noise. A one-square map reproduces the Prop Challenge Simulator exactly (tested).
+
+The EMA bot from the Bot Lab, on its real test period (571 trades, 33 % win rate, payoff 1.85), sits below break-even. At 0.25 % risk it needs a 49.6 % win rate for even odds under the Signature rules; none of the 400 resamples reaches the passing zone.
+
+![Pass Map](docs/screenshots/pass-map.jpg)
+
 ## MyFundedPerps
 
 Pajoru connects to a MyFundedPerps account through the firm's **official REST API**, in read-only mode. Paste an API key in Risk Intelligence → **Live account (API)**; a Read Only key is enough, and `fp_test_` keys reach sandbox accounts. Pajoru then shows:
@@ -172,7 +188,7 @@ The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, E
 
 ## Quality
 
-Lint, strict typing, about 270 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
+Lint, strict typing, about 310 backend and SDK tests on SQLite and on TimescaleDB with Redis, frontend unit tests, Playwright end-to-end flows, dependency audits and Docker builds all run in CI. What ran where, and what has not been tested, is recorded in [TESTING.md](TESTING.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Documentation
 

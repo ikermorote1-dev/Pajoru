@@ -16,8 +16,9 @@ Quantitative software fails silently: a look-ahead bug or a mis-scaled estimator
 | TypeScript SDK | `sdk/typescript/test/` | Client behaviour with a mocked `fetch` |
 | Frontend unit | `frontend/src/**/*.test.ts(x)` | Formatting, CSRF header and error-envelope handling, status badges always carry a text label |
 | Bot Lab | `backend/tests/unit/test_botlab.py`, `tests/api/test_api_botlab.py` | No look-ahead in signals (property test), next-bar entry, stop-first rule, gaps, exact commission and swap, the choice of parameters is unaffected by test-period data, noise is not called an edge, and evaluation outcomes (stalled behind the reserve vs breach vs pass) |
+| Pass Map | `backend/tests/unit/test_pass_map.py`, `tests/api/test_api_pass_map.py` | A one-square map equals the Prop Challenge Simulator exactly; with common random numbers the odds never fall as win rate or payoff rise (static drawdown); layers add up to 1; commission and swap per trade; break-even and threshold lines; bootstrap position in units of the average loss; maps still drawn when a history is too short; MyFundedPerps source uses GET only and the account's own rules |
 | Trading history | `backend/tests/unit/test_mfp_history.py` | Fills grouped into trades (adding, partial close, flip, rejected fills), R from stops and the documented fallback, pagination, GET-only, balance reconciliation, simulation threshold |
-| End-to-end | `frontend/e2e/` | All pages render without page errors; anonymous replay and Monte Carlo; read-only MyFundedPerps connection form; Bot Lab verdict; signed-in prop-challenge simulation and offline investigation |
+| End-to-end | `frontend/e2e/` | All pages render without page errors; anonymous replay and Monte Carlo; read-only MyFundedPerps connection form; Bot Lab verdict; Pass Map with a position and layer switch; signed-in prop-challenge simulation and offline investigation |
 
 Tests that need PostgreSQL or Redis are skipped unless `NEXUS_TEST_POSTGRES_URL` / `NEXUS_TEST_REDIS_URL` are set. CI sets both, with **TimescaleDB** as the PostgreSQL server.
 

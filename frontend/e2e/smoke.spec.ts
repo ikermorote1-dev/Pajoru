@@ -11,6 +11,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/events", /documented events/i],
   ["/quant", /try hard to break it/i],
   ["/bot-lab", /survive real costs/i],
+  ["/pass-map", /How good do you need to be to pass/i],
   ["/memory", /searchable and versioned/i],
   ["/developers", /Build on the engine/i],
   ["/control", /Is everything healthy/i],
@@ -100,4 +101,15 @@ test("the Bot Lab judges a strategy on data it never saw", async ({ page }) => {
   await expect(page.getByText("Test period: result per trade")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/edge survived|inconclusive|no edge|too few trades/i).first()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Every combination tried" })).toBeVisible();
+});
+
+test("the Pass Map places a trader on the odds of passing", async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto("/pass-map");
+  await page.getByRole("button", { name: "Draw the map" }).click();
+  await expect(page.getByText("Your chance of passing")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole("heading", { name: "What the rules demand" })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Pass Map: Chance of passing/ })).toBeVisible();
+  await page.getByRole("combobox", { name: "Colour by" }).selectOption("p_fail_daily");
+  await expect(page.getByRole("img", { name: /daily loss limit/ })).toBeVisible();
 });

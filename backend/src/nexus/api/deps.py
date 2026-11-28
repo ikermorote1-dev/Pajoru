@@ -83,6 +83,7 @@ HEAVY_POST_SEGMENTS = (
     "/data/ingest",
     "/risk/prop-challenge",
     "/risk/mfp/",
+    "/risk/pass-map",
     "/botlab/",
     "/twin/",
     "/events/study",

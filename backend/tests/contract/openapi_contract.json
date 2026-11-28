@@ -573,6 +573,10 @@
    "required_body": [],
    "required_params": []
   },
+  "POST /api/v1/risk/pass-map": {
+   "required_body": [],
+   "required_params": []
+  },
   "POST /api/v1/risk/position-size": {
    "required_body": [
     "equity",

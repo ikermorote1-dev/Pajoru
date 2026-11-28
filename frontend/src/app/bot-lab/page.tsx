@@ -1,12 +1,14 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LineChart, SERIES } from "@/components/charts";
 import { MultiSeriesPicker, familyOf } from "@/components/SeriesPicker";
 import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, StatusPill, Table } from "@/components/ui";
 import { api, type Result } from "@/lib/api";
 import { date, num, pct } from "@/lib/format";
+import { saveBot } from "@/lib/handoff";
 import { useSeries } from "@/lib/hooks";
 
 interface Strategy { id: string; label: string; doc: string; params: Record<string, number[]> }
@@ -19,6 +21,7 @@ interface Lab {
   grid: Array<{ params: Record<string, number>; train: Summary; test: Summary }>;
   per_market_test: Record<string, Summary>; by_year: Record<string, Summary>; exit_reasons_test: Record<string, number>;
   cumulative_r: [number, number][]; challenge_test?: Challenge; markets: Array<{ symbol: string; resolution: string; bars: number }>;
+  test_r: number[]; test_trades_per_day: number | null; test_avg_hold_hours: number | null;
 }
 interface Profile { id: string; name: string }
 
@@ -67,6 +70,15 @@ export default function BotLab() {
     },
   });
   const v = run.data?.value;
+  const router = useRouter();
+  const toPassMap = () => {
+    if (!v) return;
+    const ok = saveBot({
+      label: `${strat?.label ?? v.strategy} (${Object.entries(v.chosen).map(([k, x]) => `${k} ${x}`).join(", ")})`,
+      r: v.test_r, tradesPerDay: v.test_trades_per_day, holdHours: v.test_avg_hold_hours, profile, size, riskPct,
+    });
+    if (ok) router.push("/pass-map?from=bot-lab");
+  };
   const tone = v?.verdict.code === "edge_survived" ? "good" : v?.verdict.code === "no_edge" ? "critical" : "warning";
 
   if (series.isLoading) return <Skeleton h={400} />;
@@ -109,6 +121,12 @@ export default function BotLab() {
           <div className="mb-4"><Notice tone={tone === "good" ? "info" : "warning"}>
             <StatusPill tone={tone}>{v.verdict.code.replace(/_/g, " ")}</StatusPill> <span className="ml-1">{v.verdict.text}</span>
           </Notice></div>
+          {v.test_r.length >= 10 ? (
+            <div className="mb-4 flex flex-wrap items-center gap-3 text-xs text-ink-2">
+              <Button size="sm" onClick={toPassMap}>Put this bot on the Pass Map</Button>
+              <span>See its {v.test_r.length} test-period trades against the odds of passing your evaluation.</span>
+            </div>
+          ) : null}
           <Grid cols={4} className="mb-4">
             <Stat label="Test period: result per trade" status="simulated" tone={tone} value={r(v.test.mean_r)} hint={`${ci(v.test)} · ${v.test.trades} trades`} />
             <Stat label="Training period" status="simulated" value={r(v.train.mean_r)} hint={`${ci(v.train)} · ${v.train.trades} trades`} />

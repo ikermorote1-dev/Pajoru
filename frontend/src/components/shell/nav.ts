@@ -22,7 +22,10 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
   },
   {
     group: "Risk",
-    items: [{ href: "/risk", label: "Risk Intelligence", code: "06", blurb: "Prop-firm rules, simulator, VaR/ES" }],
+    items: [
+      { href: "/risk", label: "Risk Intelligence", code: "06", blurb: "Prop-firm rules, simulator, VaR/ES" },
+      { href: "/pass-map", label: "Pass Map", code: "06b", blurb: "Heatmap of your odds of passing an evaluation" },
+    ],
   },
   {
     group: "Ecosystem",

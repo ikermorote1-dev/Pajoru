@@ -27,6 +27,7 @@ import numpy as np
 
 from nexus.butterfly.prop_challenge import TradeModel, simulate_challenge
 from nexus.core.epistemics import MethodCard, Status, register
+from nexus.core.errors import ValidationFailed
 from nexus.core.serialize import jsonable
 from nexus.risk.mfp_api import MfpClient, rules_to_params
 from nexus.risk.rules import RuleParams, evaluate
@@ -214,15 +215,43 @@ def stats(trades: list[RoundTrip]) -> dict[str, Any]:
     return out
 
 
+def default_account_id(client: MfpClient, account_id: str | None) -> str | None:
+    """The given account, else the key's first active account (else its first account)."""
+    if account_id is not None:
+        return account_id
+    accounts = client.accounts()
+    active = [a for a in accounts if a.get("status") == "active"] or accounts
+    return str(active[0]["id"]) if active else None
+
+
+def trade_sample(
+    client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None
+) -> dict[str, Any]:
+    """R-multiples (net of commissions), trading frequency and rules of one account, for the Pass Map."""
+    account_id = default_account_id(client, account_id)
+    if account_id is None:
+        raise ValidationFailed("this key reaches no account")
+    account = client.account(account_id)
+    params = rules_to_params(account, client.policy(account_id))
+    trades = round_trips(fetch_fills(client, account_id))
+    basis = assign_r(trades, risk_amount)
+    days = max(1, len({ny(t.opened_at).date() for t in trades}))
+    return {
+        "account_number": account.get("account_number"),
+        "params": params,
+        "r_multiples": [float(t.r) for t in trades if t.r is not None],
+        "trades": len(trades),
+        "trades_per_day": min(100.0, len(trades) / days) if trades else None,
+        "r_basis_without_stop": basis,
+    }
+
+
 def history(
     client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None, seed: int = 1
 ) -> dict[str, Any]:
-    accounts = client.accounts()
+    account_id = default_account_id(client, account_id)
     if account_id is None:
-        active = [a for a in accounts if a.get("status") == "active"] or accounts
-        if not active:
-            return {"accounts": 0, "message": "this key reaches no account"}
-        account_id = active[0]["id"]
+        return {"accounts": 0, "message": "this key reaches no account"}
     account = client.account(account_id)
     params = rules_to_params(account, client.policy(account_id))
     fills = fetch_fills(client, account_id)

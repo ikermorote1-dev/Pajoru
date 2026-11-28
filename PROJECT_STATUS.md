@@ -1,6 +1,6 @@
 # Project status
 
-**Version 0.3.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
+**Version 0.4.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
 
 ## The twelve systems
 
@@ -11,11 +11,11 @@
 | 03 | Financial Time Machine | Working | Hypothesis property test: no bar after the cursor. Saved and stateless frames are identical. WebSocket play/pause/seek/speed. Period comparison |
 | 04 | Butterfly Engine | Working | GBM matches analytical moments; bootstrap keeps the first two moments; the same seed gives the same hash; sensitivity uses common random numbers |
 | 05 | AI Market Investigator | Working (offline provider); Anthropic provider not exercised live | Verifier rejects fabricated numbers, dates, assets, forward-looking and causal language. Permission violations raise. Fallback chain and cost accounting tested with a mocked SDK client. End-to-end run in Playwright |
-| 06 | Risk Intelligence | Working; live MyFundedPerps account and trading history via the official API (read-only) | Gambler's-ruin closed form; hand-computed rule fixtures (static, trailing intraday and end-of-day, daily loss with time-zone reset, consistency); Hyperliquid parsers on recorded real responses |
+| 06 | Risk Intelligence + Pass Map | Working; live MyFundedPerps account and trading history via the official API (read-only) | Gambler's-ruin closed form; Pass Map (`tests/unit/test_pass_map.py`): a one-square map equals the simulator exactly and the map is monotone under common random numbers; hand-computed rule fixtures (static, trailing intraday and end-of-day, daily loss with time-zone reset, consistency); Hyperliquid parsers on recorded real responses |
 | 07 | Event Intelligence | Working; seed events end 2025-12-10 | Every seed event has a source and times. The event study detects an injected shock and the placebo stays at the nominal rate. Point-in-time visibility |
 | 08 | Quant Laboratory + Bot Lab | Working | Next-bar execution (perfect-foresight signal yields nothing impossible); every signal is truncation-invariant (property test); walk-forward never sees test data; PSR calibrated under the null; DSR deflates the best of 50 noise strategies; PBO ≈ 0.5 on noise. Bot Lab (`tests/unit/test_botlab.py`): signals never use future bars (property test); stop first when a bar touches both levels; gaps fill at the open; exact costs; the choice of parameters is unchanged when test-period data is rewritten; noise yields no edge verdict |
 | 09 | Market Memory | Working | The exact title ranks first; the LSA component finds related documents; hypothesis versions are immutable |
-| 10 | Global API & SDK | Working | OpenAPI contract snapshot (106 operations, breaking changes fail CI); scopes; 429 with `Retry-After`; Python SDK and WebSocket against a live server; TypeScript SDK tests |
+| 10 | Global API & SDK | Working | OpenAPI contract snapshot (111 operations, breaking changes fail CI); scopes; 429 with `Retry-After`; Python SDK and WebSocket against a live server; TypeScript SDK tests |
 | 11 | Control Center | Working | Status reports a stopped Redis, a stopped database, and live vs stale worker heartbeats (`tests/integration/test_control_status.py`); audit and usage recorded; errors grouped |
 | 12 | Research Network | Working | Publish → verify → `reproduced`; changed data → `data_drift`; the score ignores returns (test) |
 
@@ -23,18 +23,18 @@
 
 | Check | This container | CI (GitHub Actions) |
 |-------|----------------|---------------------|
-| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 297 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
+| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 312 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
 | Concurrent migrations (3 processes, empty DB) | ✔ PostgreSQL, 5 repeated runs | ✔ TimescaleDB |
-| ruff, ruff format, mypy --strict (119 files) | ✔ | ✔ |
+| ruff, ruff format, mypy --strict (126 files) | ✔ | ✔ |
 | Frontend: ESLint, `tsc`, Vitest, `next build` | ✔ 12 unit tests | ✔ |
 | TypeScript SDK | ✔ 4 tests | ✔ |
-| Playwright end-to-end | ✔ 21/21 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
+| Playwright end-to-end | ✔ 23/23 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
 | `pip-audit` / `npm audit --omit=dev --audit-level=high` | — | ✔ no known vulnerabilities / ✔ |
 | Docker images build; `docker compose config` | — (no Docker daemon) | ✔ |
 | Full production stack (`docker-compose.prod.yml`: Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | — (no Docker daemon) | ✔ starts, seeds the demo, accepts an HTTPS login; status reports TimescaleDB and live workers |
 | Anthropic API live call | **not run** (no key; request shape and failures tested with a mocked client) | not run |
 | Market Twin at 200 nodes, ≥ 50 fps on a laptop (ROADMAP D-1) | **not measured** | not measured |
-| Accessibility: axe-core WCAG 2.1 A/AA | ✔ 0 violations (14 pages + 11 result states) | — |
+| Accessibility: axe-core WCAG 2.1 A/AA | ✔ 0 violations (14 pages + 11 result states; Pass Map and Bot Lab results re-scanned for 0.4.0) | — |
 
 The CI column refers to commit `4b90fb5`; later commits added tests (rate-limit costs, MyFundedPerps API). The Actions tab shows the result for every commit. The CI status of each commit is on the repository's Actions tab. The first CI run caught one defect that only TimescaleDB could show: default hypertable indexes made the schema drift from the models. It was fixed by creating hypertables without those indexes.
 

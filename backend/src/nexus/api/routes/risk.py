@@ -191,6 +191,116 @@ def mfp_history_route(body: MfpHistoryIn, _: ReadPrincipal, services: ServicesDe
     return out
 
 
+class PositionIn(BaseModel):
+    win_rate: float | None = Field(default=None, gt=0, lt=1, description="manual point: share of winning trades")
+    payoff: float | None = Field(default=None, gt=0, le=50, description="manual point: average win ÷ average loss")
+    r_multiples: list[float] | None = Field(
+        default=None, min_length=1, max_length=20_000, description="trades in R (e.g. a Bot Lab test period)"
+    )
+    costs_in_trades: bool = Field(default=True, description="R-multiples already include commission and swap")
+    source: str | None = Field(default=None, max_length=40)
+
+
+class PassMapIn(BaseModel):
+    profile_id: str | None = "mfp-signature"
+    params: dict[str, Any] | None = None
+    account_size: float | None = Field(default=None, gt=0)
+    risk_per_trade: float = Field(
+        default=0.005, gt=0, le=0.1, description="1 unit on the map, as a share of the account"
+    )
+    trades_per_day: float = Field(default=3.0, gt=0, le=100)
+    use_observed_frequency: bool = Field(
+        default=True, description="with a MyFundedPerps account, use its own trades per day"
+    )
+    poisson_trades: bool = True
+    stop_distance_pct: float = Field(default=0.01, gt=0, lt=1)
+    hold_hours: float = Field(default=4.0, ge=0, le=8760)
+    win_rates: list[float] | None = Field(default=None, min_length=3, max_length=41)
+    payoffs: list[float] | None = Field(default=None, min_length=3, max_length=41)
+    target_p_pass: float = Field(default=0.5, ge=0.05, le=0.95)
+    n_paths: int = Field(default=800, ge=100, le=4000, description="simulated evaluations per cell")
+    max_days: int = Field(
+        default=90, ge=1, le=365, description="trading days simulated; later passes count as unresolved"
+    )
+    seed: int = Field(default=0, ge=0)
+    position: PositionIn | None = None
+    mfp: MfpHistoryIn | None = Field(default=None, description="place your MyFundedPerps account on the map")
+
+
+@router.post("/pass-map", response_model=ResultEnvelope, summary="Pass Map: odds of passing over win rate × payoff")
+def pass_map_route(body: PassMapIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
+    from nexus.risk import pass_map
+
+    win_rates = tuple(body.win_rates or pass_map.DEFAULT_WIN_RATES)
+    payoffs = tuple(body.payoffs or pass_map.DEFAULT_PAYOFFS)
+    if len(win_rates) * len(payoffs) * body.n_paths > services.settings.max_mc_paths * 20:
+        raise ValidationFailed("cells × paths exceeds the per-request limit; use fewer cells or paths")
+    pos = body.position
+    if pos is not None and body.mfp is not None:
+        raise ValidationFailed("give either a position or a MyFundedPerps account, not both")
+    r_multiples: list[float] | None = None
+    point: tuple[float, float] | None = None
+    costs_in_trades = False
+    source: str | None = None
+    tpd = body.trades_per_day
+    account: dict[str, Any] | None = None
+    if body.mfp is not None:
+        key = body.mfp.api_key or services.settings.mfp_api_key
+        if key is None:
+            raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+        client = mfp_api.MfpClient(key.get_secret_value())
+        try:
+            sample = mfp_history.trade_sample(client, body.mfp.account_id, risk_amount=body.mfp.risk_amount)
+        finally:
+            client.close()
+        params = sample["params"]
+        r_multiples, costs_in_trades, source = sample["r_multiples"], True, "myfundedperps"
+        if body.use_observed_frequency and sample["trades_per_day"]:
+            tpd = round(float(sample["trades_per_day"]), 3)
+        account = {
+            "environment": client.environment,
+            "account_number": sample["account_number"],
+            "trades": sample["trades"],
+            "trades_per_day": sample["trades_per_day"],
+            "r_basis_without_stop": sample["r_basis_without_stop"],
+            "rules_from_account": True,
+        }
+    else:
+        params, _ = service.resolve_params(s, body.profile_id, body.params, principal.user_id, body.account_size)
+        if pos is not None:
+            if pos.r_multiples is not None:
+                if pos.win_rate is not None or pos.payoff is not None:
+                    raise ValidationFailed("give either R-multiples or a manual win rate and payoff")
+                r_multiples, costs_in_trades = pos.r_multiples, pos.costs_in_trades
+            elif pos.win_rate is not None and pos.payoff is not None:
+                point = (pos.win_rate, pos.payoff)
+            else:
+                raise ValidationFailed("a position needs R-multiples, or both a win rate and a payoff")
+            source = pos.source
+    res = pass_map.pass_map(
+        params,
+        risk_per_trade=body.risk_per_trade,
+        trades_per_day=tpd,
+        poisson_trades=body.poisson_trades,
+        stop_distance_pct=body.stop_distance_pct,
+        hold_hours=body.hold_hours,
+        win_rates=win_rates,
+        payoffs=payoffs,
+        target_p_pass=body.target_p_pass,
+        n_paths=body.n_paths,
+        max_days=body.max_days,
+        seed=body.seed,
+        r_multiples=r_multiples,
+        point=point,
+        costs_in_trades=costs_in_trades,
+        source=source,
+    )
+    out = _out(res)
+    if account is not None:
+        out["value"]["account"] = account
+    return out
+
+
 class SizingIn(BaseModel):
     equity: float = Field(gt=0)
     risk_fraction: float = Field(gt=0, lt=1)

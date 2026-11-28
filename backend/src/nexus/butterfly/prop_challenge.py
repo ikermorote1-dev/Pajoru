@@ -16,6 +16,7 @@ holding cost swap_rate_per_day × notional × hold_hours / 24.
 from __future__ import annotations
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 
 import numpy as np
@@ -78,18 +79,39 @@ def _draw_r(model: TradeModel, rng: np.random.Generator, n: int) -> FloatArray:
     return drawn
 
 
-def simulate_level(
-    params: RuleParams, model: TradeModel, risk_per_trade: float, *, n_paths: int, max_days: int, seed: int
-) -> RiskLevelOutcome:
-    if not 0 < risk_per_trade < 0.5:
-        raise ValidationFailed("risk_per_trade must be in (0, 0.5)")
-    rng = np.random.Generator(np.random.PCG64(seed))
+@dataclass(frozen=True)
+class PathOutcomes:
+    """Per-path results of one batched run (0 unresolved, 1 pass, 2 daily-loss fail, 3 drawdown fail)."""
+
+    outcome: np.ndarray
+    days_to_pass: FloatArray
+    trades: FloatArray
+    fees: FloatArray
+
+
+def fee_per_trade(params: RuleParams, risk_amt: float, stop_distance_pct: float, hold_hours: float) -> float:
+    """Commission for two fills plus swap for the holding time, on notional = risk / stop distance."""
+    notional = risk_amt / stop_distance_pct
+    return 2 * params.commission_rate_per_fill * notional + params.swap_rate_per_day * notional * hold_hours / 24
+
+
+def run_paths(
+    params: RuleParams,
+    *,
+    n_paths: int,
+    risk_amt: float,
+    fee: float,
+    max_days: int,
+    draw_k: Callable[[], np.ndarray],
+    draw_r: Callable[[], FloatArray],
+) -> PathOutcomes:
+    """Day-by-day evaluation of ``n_paths`` accounts.
+
+    ``draw_k()`` returns the number of trades each path takes today and ``draw_r()`` one R outcome per path.
+    Callers control the random stream through these two functions, so several outcome models can share the
+    same draws (common random numbers).
+    """
     size = params.account_size
-    risk_amt = size * risk_per_trade  # fixed-dollar risk, the usual prop-firm practice
-    notional = risk_amt / model.stop_distance_pct
-    fee_per_trade = (
-        2 * params.commission_rate_per_fill * notional + params.swap_rate_per_day * notional * model.hold_hours / 24
-    )
     # Thresholds are rounded to cents: 100 000 × 1.1 is 110 000.00000000001 in binary floating point,
     # which would otherwise make "exactly reaching the target" fail.
     target = round(size * (1 + params.profit_target_pct), 2) if params.profit_target_pct else math.inf
@@ -99,11 +121,10 @@ def simulate_level(
     eq = np.full(n_paths, size)
     hwm = np.full(n_paths, size)
     alive = np.ones(n_paths, dtype=bool)
-    outcome = np.zeros(n_paths, dtype=np.int8)  # 0 unresolved, 1 pass, 2 daily, 3 drawdown
+    outcome = np.zeros(n_paths, dtype=np.int8)
     days_to_pass = np.full(n_paths, np.nan)
     trades = np.zeros(n_paths)
     fees = np.zeros(n_paths)
-    max_k = int(max(1, math.ceil(model.trades_per_day * 4))) if model.poisson_trades else int(model.trades_per_day)
     floor_today = np.full(n_paths, size - dd_amt)
     for day in range(1, max_days + 1):
         if not alive.any():
@@ -111,20 +132,16 @@ def simulate_level(
         day_start = eq.copy()
         if params.drawdown_type == "trailing_eod":
             floor_today = np.minimum(hwm - dd_amt, size) if params.trailing_locks_at_start else hwm - dd_amt
-        k = (
-            np.minimum(rng.poisson(model.trades_per_day, n_paths), max_k)
-            if model.poisson_trades
-            else np.full(n_paths, int(model.trades_per_day))
-        )
+        k = draw_k()
         for j in range(int(k.max()) if len(k) else 0):
             active = alive & (k > j)
             if not active.any():
                 break
-            r = _draw_r(model, rng, n_paths)
-            pnl = np.where(active, r * risk_amt - fee_per_trade, 0.0)
+            r = draw_r()
+            pnl = np.where(active, r * risk_amt - fee, 0.0)
             eq = eq + pnl
             trades += active
-            fees += np.where(active, fee_per_trade, 0.0)
+            fees += np.where(active, fee, 0.0)
             if params.drawdown_type == "static":
                 floor = np.full(n_paths, size - dd_amt)
             elif params.drawdown_type == "trailing_intraday":
@@ -147,9 +164,41 @@ def simulate_level(
             hwm = np.maximum(hwm, eq)
         if params.time_limit_days is not None and day >= params.time_limit_days:
             break
+    return PathOutcomes(outcome=outcome, days_to_pass=days_to_pass, trades=trades, fees=fees)
+
+
+def max_trades_per_day(model: TradeModel) -> int:
+    return int(max(1, math.ceil(model.trades_per_day * 4))) if model.poisson_trades else int(model.trades_per_day)
+
+
+def simulate_level(
+    params: RuleParams, model: TradeModel, risk_per_trade: float, *, n_paths: int, max_days: int, seed: int
+) -> RiskLevelOutcome:
+    if not 0 < risk_per_trade < 0.5:
+        raise ValidationFailed("risk_per_trade must be in (0, 0.5)")
+    rng = np.random.Generator(np.random.PCG64(seed))
+    risk_amt = params.account_size * risk_per_trade  # fixed-dollar risk, the usual prop-firm practice
+    fee = fee_per_trade(params, risk_amt, model.stop_distance_pct, model.hold_hours)
+    max_k = max_trades_per_day(model)
+
+    def draw_k() -> np.ndarray:
+        if model.poisson_trades:
+            return np.minimum(rng.poisson(model.trades_per_day, n_paths), max_k)
+        return np.full(n_paths, int(model.trades_per_day))
+
+    res = run_paths(
+        params,
+        n_paths=n_paths,
+        risk_amt=risk_amt,
+        fee=fee,
+        max_days=max_days,
+        draw_k=draw_k,
+        draw_r=lambda: _draw_r(model, rng, n_paths),
+    )
+    outcome = res.outcome
     n = n_paths
     n_pass = int((outcome == 1).sum())
-    d = days_to_pass[outcome == 1]
+    d = res.days_to_pass[outcome == 1]
     exp_r = (
         model.win_rate * model.reward_risk - (1 - model.win_rate)
         if model.kind == "parametric"
@@ -165,9 +214,9 @@ def simulate_level(
         p_unresolved=float((outcome == 0).mean()),
         median_days_to_pass=float(np.median(d)) if len(d) else None,
         p90_days_to_pass=float(np.quantile(d, 0.9)) if len(d) else None,
-        mean_trades=float(trades.mean()),
-        mean_fees=float(fees.mean()),
-        expected_r_per_trade=exp_r - fee_per_trade / risk_amt,
+        mean_trades=float(res.trades.mean()),
+        mean_fees=float(res.fees.mean()),
+        expected_r_per_trade=exp_r - fee / risk_amt,
     )
 
 
