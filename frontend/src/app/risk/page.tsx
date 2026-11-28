@@ -107,6 +107,79 @@ function LimitBar({ label, l }: { label: string; l: Limit }) {
   );
 }
 
+interface HistGroup { key: string | number; trades: number; net: number; win_rate: number }
+interface HistSummary { trades: number; win_rate: number | null; net_pnl: number; avg_win: number | null; avg_loss: number | null; profit_factor: number | null; expectancy_usd: number | null; fees: number; gross_pnl: number; median_hold_hours: number | null; r_trades: number; mean_r: number | null; mean_r_ci95?: [number, number] }
+interface HistTrade { market: string; side: string; opened_at: number; closed_at: number; entry_price: number; size: number; net: number; fees: number; r: number | null; r_basis: string | null; hours: number }
+interface History {
+  status: string; summary: HistSummary; fills_read: number; truncated: boolean; r_basis_without_stop: string; other_charges: number;
+  equity: [number, number][]; max_drawdown_realized: number;
+  compliance: { status: string; breaches: Array<{ rule: string; message: string }>; closest_to_daily_floor: number | null; closest_to_drawdown_floor: number; trading_days: number } | null;
+  by_market: HistGroup[]; by_side: HistGroup[]; by_hour_ny: HistGroup[]; by_weekday: HistGroup[]; trades: HistTrade[];
+  simulation: { levels: Level[]; best_risk_per_trade: number; best_p_pass: number; trades_per_day: number; note: string } | null;
+  simulation_needs: string | null; limitations: string[];
+}
+
+function TradingHistory({ apiKey, accountId }: { apiKey: string; accountId: string }) {
+  const [riskAmount, setRiskAmount] = useState("");
+  const h = useMutation({ mutationFn: () => api.post<History>("/risk/mfp/history", { api_key: apiKey.trim(), account_id: accountId, risk_amount: riskAmount ? Number(riskAmount) : undefined }) });
+  const v = h.data;
+  return (
+    <div className="mt-4 border-t border-line pt-4">
+      <div className="flex flex-wrap items-end gap-3">
+        <Button variant="primary" onClick={() => h.mutate()} disabled={h.isPending}>{h.isPending ? "Reading your fills…" : "Analyse my trading history"}</Button>
+        <Field label="1 R in USD (optional)" hint="Used for trades without an attached stop"><Input type="number" min={1} value={riskAmount} onChange={(e) => setRiskAmount(e.target.value)} className="w-40" placeholder="auto" /></Field>
+      </div>
+      {h.isError ? <div className="mt-3"><ErrorState error={h.error} /></div> : null}
+      {h.isPending ? <div className="mt-3"><Skeleton h={220} /></div> : v ? (
+        <div className="mt-4 space-y-4">
+          {v.summary.trades === 0 ? <EmptyState title="No closed trades yet on this account" /> : (
+            <>
+              <Grid cols={4}>
+                <Stat label="Closed trades" status="observed" value={v.summary.trades} hint={`${v.fills_read} fills read${v.truncated ? " (latest 5,000)" : ""}`} />
+                <Stat label="Win rate" status="calculated" value={pct(v.summary.win_rate, 0)} hint={`avg win ${v.summary.avg_win === null ? "—" : usd(v.summary.avg_win)} · avg loss ${v.summary.avg_loss === null ? "—" : usd(v.summary.avg_loss)}`} />
+                <Stat label="Net result" status="calculated" tone={v.summary.net_pnl >= 0 ? "good" : "critical"} value={usd(v.summary.net_pnl)} hint={`${usd(v.summary.expectancy_usd ?? 0)} per trade · profit factor ${v.summary.profit_factor ?? "—"}`} />
+                <Stat label="Result per trade" status="calculated" value={v.summary.mean_r === null ? "—" : `${v.summary.mean_r.toFixed(2)} R`} hint={v.summary.mean_r_ci95 ? `95 % CI ${v.summary.mean_r_ci95[0].toFixed(2)} … ${v.summary.mean_r_ci95[1].toFixed(2)} R` : `${v.summary.r_trades} trades with R`} />
+              </Grid>
+              <Grid cols={4}>
+                <Stat label="Commissions paid" status="observed" value={usd(v.summary.fees)} hint={`gross P&L before commissions ${usd(v.summary.gross_pnl)}`} />
+                <Stat label="Swap and other charges" status="calculated" value={usd(v.other_charges)} hint="balance minus realized P&L and commissions" />
+                <Stat label="Largest realized drawdown" status="calculated" value={usd(v.max_drawdown_realized)} />
+                <Stat label="Closest to the daily floor" status="calculated" tone={v.compliance?.closest_to_daily_floor !== null && v.compliance?.closest_to_daily_floor !== undefined && v.compliance.closest_to_daily_floor < 0 ? "critical" : undefined} value={v.compliance?.closest_to_daily_floor === null || v.compliance?.closest_to_daily_floor === undefined ? "—" : usd(v.compliance.closest_to_daily_floor)} hint={`drawdown floor: closest ${v.compliance ? usd(v.compliance.closest_to_drawdown_floor) : "—"}`} />
+              </Grid>
+              <Grid cols={2}>
+                <Panel title="Realized equity" subtitle="At each closing fill (open P&L between fills is not available)">
+                  <LineChart yFormat={(x) => usd(x)} series={[{ id: "eq", label: "Realized equity", points: v.equity, color: SERIES[0] }]} />
+                </Panel>
+                <Panel title="Where you win and lose" subtitle="Net result after commissions">
+                  <Table dense head={["Market", "Trades", "Win rate", "Net"]} rows={v.by_market.map((g) => [String(g.key), g.trades, pct(g.win_rate, 0), usd(g.net)])} />
+                  <div className="mt-3"><Table dense head={["Side", "Trades", "Win rate", "Net"]} rows={v.by_side.map((g) => [String(g.key), g.trades, pct(g.win_rate, 0), usd(g.net)])} /></div>
+                </Panel>
+              </Grid>
+              <Grid cols={2}>
+                <Panel title="By opening hour (New York)"><Table dense head={["Hour", "Trades", "Win rate", "Net"]} rows={v.by_hour_ny.map((g) => [`${String(g.key).padStart(2, "0")}:00`, g.trades, pct(g.win_rate, 0), usd(g.net)])} /></Panel>
+                <Panel title="By weekday (New York)"><Table dense head={["Day", "Trades", "Win rate", "Net"]} rows={v.by_weekday.map((g) => [String(g.key), g.trades, pct(g.win_rate, 0), usd(g.net)])} /></Panel>
+              </Grid>
+              <Panel title="Your evaluation odds from your own trades" subtitle="Your R-multiples resampled under this account's rules (commissions already included)">
+                {v.simulation ? (
+                  <>
+                    <p className="mb-2 text-sm text-ink">Best: <span className="num">{pct(v.simulation.best_p_pass)}</span> pass probability at <span className="num">{pct(v.simulation.best_risk_per_trade, 2)}</span> risk per trade ({v.simulation.trades_per_day} trades per day).</p>
+                    <Table dense head={["Risk / trade", "P(pass)", "Fail daily", "Fail drawdown", "Unresolved"]} rows={v.simulation.levels.map((l) => [pct(l.risk_per_trade, 2), pct(l.p_pass), pct(l.p_fail_daily), pct(l.p_fail_drawdown), pct(l.p_unresolved)])} />
+                    <p className="mt-2 text-[11px] text-st-simulated">Simulated: assumes future trades resemble past ones. Not a prediction.</p>
+                  </>
+                ) : <p className="text-xs text-ink-3">Needs {v.simulation_needs}. You have {v.summary.r_trades}.</p>}
+              </Panel>
+              <Panel title="Recent trades">
+                <Table dense head={["Closed", "Market", "Side", "Size", "Hours", "Net", "R"]} rows={v.trades.slice(0, 20).map((t) => [date(t.closed_at, true), t.market, t.side, num(t.size, 3), num(t.hours, 1), usd(t.net), t.r === null ? "—" : `${t.r.toFixed(2)}${t.r_basis === "attached_stop" ? "" : "*"}`])} />
+                <p className="mt-2 text-[11px] text-ink-3">* R estimated without an attached stop ({v.r_basis_without_stop.replace(/_/g, " ")}). {v.limitations.join(" ")}</p>
+              </Panel>
+            </>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 function LiveAccount({ onUseRules }: { onUseRules: (r: LiveRules) => void }) {
   const [key, setKey] = useState("");
   const snap = useMutation({ mutationFn: () => api.post<MfpSnapshot>("/risk/mfp/snapshot", { api_key: key.trim() }) });
@@ -153,6 +226,7 @@ function LiveAccount({ onUseRules }: { onUseRules: (r: LiveRules) => void }) {
             </div>
           </Grid>
           <p className="mt-3 text-[11px] text-ink-3">{snap.data.source}</p>
+          <TradingHistory apiKey={key} accountId={a.id} />
         </Panel>
       ))}
     </>
@@ -165,10 +239,11 @@ function Simulator({ pid, size, params }: { pid: string; size: number; params?: 
   const [tpd, setTpd] = useState(3);
   const [stop, setStop] = useState(0.01);
   const [days, setDays] = useState(60);
+  const [hold, setHold] = useState(4);
   const run = useMutation({
     mutationFn: () => api.post<Result<Challenge>>("/risk/prop-challenge", {
       ...(params ? { params } : { profile_id: pid }), account_size: size, n_paths: 4000, max_days: days, seed: 1,
-      model: { kind: "parametric", win_rate: winRate, reward_risk: rr, trades_per_day: tpd, stop_distance_pct: stop },
+      model: { kind: "parametric", win_rate: winRate, reward_risk: rr, trades_per_day: tpd, stop_distance_pct: stop, hold_hours: hold },
       risk_grid: [0.0025, 0.005, 0.0075, 0.01, 0.0125, 0.015, 0.02, 0.025, 0.03],
     }),
   });
@@ -178,12 +253,13 @@ function Simulator({ pid, size, params }: { pid: string; size: number; params?: 
   return (
     <>
       <Panel className="mb-4" title="Assumed trade model" subtitle="The edge is an input, not a finding: the simulator answers 'if my trades look like this, how does sizing change my odds?'">
-        <div className="grid grid-cols-2 gap-3 md:grid-cols-6">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-7">
           <Field label="Win rate"><Input type="number" min={0.05} max={0.95} step={0.01} value={winRate} onChange={(e) => setWinRate(Number(e.target.value))} /></Field>
           <Field label="Reward : risk"><Input type="number" min={0.2} max={10} step={0.1} value={rr} onChange={(e) => setRr(Number(e.target.value))} /></Field>
           <Field label="Trades / day"><Input type="number" min={0.2} max={50} step={0.5} value={tpd} onChange={(e) => setTpd(Number(e.target.value))} /></Field>
           <Field label="Stop distance"><Input type="number" min={0.001} max={0.2} step={0.001} value={stop} onChange={(e) => setStop(Number(e.target.value))} /></Field>
           <Field label="Max days"><Input type="number" min={5} max={365} value={days} onChange={(e) => setDays(Number(e.target.value))} /></Field>
+          <Field label="Avg hold (hours)" hint="for the swap cost"><Input type="number" min={0} max={720} step={1} value={hold} onChange={(e) => setHold(Number(e.target.value))} /></Field>
           <div className="flex items-end"><Button variant="primary" onClick={() => run.mutate()} disabled={run.isPending}>{run.isPending ? "Simulating 36k paths…" : "Simulate evaluation"}</Button></div>
         </div>
         <p className="mt-2 text-xs text-ink-3">Assumed expectancy <span className="num text-ink">{expectancy.toFixed(2)} R</span> per trade before commissions{expectancy <= 0 ? " — negative edge: passing is luck" : ""}.</p>

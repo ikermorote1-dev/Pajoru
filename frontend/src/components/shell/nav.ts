@@ -16,6 +16,7 @@ export const NAV: Array<{ group: string; items: NavItem[] }> = [
       { href: "/investigator", label: "AI Investigator", code: "05", blurb: "Eight agents, evidence-locked reports" },
       { href: "/events", label: "Event Intelligence", code: "07", blurb: "Documented events and event studies" },
       { href: "/quant", label: "Quant Laboratory", code: "08", blurb: "Walk-forward, Deflated Sharpe, PBO" },
+      { href: "/bot-lab", label: "Bot Lab", code: "08b", blurb: "Test trading bots with real prop-firm costs" },
       { href: "/memory", label: "Market Memory", code: "09", blurb: "Searchable research and hypotheses" },
     ],
   },

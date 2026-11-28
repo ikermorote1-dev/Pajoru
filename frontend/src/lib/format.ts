@@ -27,7 +27,8 @@ export function price(x: number | null | undefined): string {
 
 export function usd(x: number | null | undefined, digits = 0): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  return x.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: digits, minimumFractionDigits: digits });
+  const d = digits === 0 && x !== 0 && Math.abs(x) < 10 ? 2 : digits; // never show −$0 for a few cents
+  return x.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: d, minimumFractionDigits: d });
 }
 
 export function date(ms: number | null | undefined, withTime = false): string {

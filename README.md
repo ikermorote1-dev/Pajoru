@@ -134,6 +134,21 @@ Long-running work (ingestion, experiments, investigations, verifications) runs a
 
 By default, the Investigator uses a deterministic **offline provider**: no network, no key, reproducible. To let Claude plan and write the reports, set `NEXUS_LLM_PROVIDERS='["anthropic","offline"]'` and `NEXUS_ANTHROPIC_API_KEY`. The default model is `claude-opus-5-5` with structured JSON output and Anthropic's server-side model fallback enabled. A monthly budget guard (`NEXUS_LLM_MONTHLY_BUDGET_USD`) applies, and every call's tokens and cost are recorded. Whichever provider writes, the same verifier checks every claim against the evidence ledger.
 
+## Bot Lab
+
+The Bot Lab answers one question: *would this trading bot survive real costs?* It tests rule-based bots on stored market data. Three strategies are available: EMA crossover, Donchian breakout and RSI reversion, each with an ATR stop and a target.
+
+How a test works:
+- **Execution:** entries happen at the next bar after the signal. A bar that touches both the stop and the target counts as a stop.
+- **Costs:** MyFundedPerps commission and hourly swap are charged on every trade.
+- **Choosing parameters:** every combination is tried on the **first 60 %** of the history. The best one is then judged only on the **later 40 %**, which it never saw.
+- **Verdict:** a Deflated Sharpe ratio accounts for how many combinations were tried. The verdict is *edge survived*, *inconclusive* or *no edge*.
+- **Evaluation runs:** the chosen version runs through simulated evaluations with your rules, risk per trade and daily-loss reserve.
+
+On real Binance data (8 perpetuals, 2023–2026, 4-hour bars), every built-in strategy looked profitable in training and failed out of sample. Catching that is the point of the lab.
+
+![Bot Lab](docs/screenshots/bot-lab.jpg)
+
 ## MyFundedPerps
 
 Pajoru connects to a MyFundedPerps account through the firm's **official REST API**, in read-only mode. Paste an API key in Risk Intelligence → **Live account (API)**; a Read Only key is enough, and `fp_test_` keys reach sandbox accounts. Pajoru then shows:
@@ -142,11 +157,18 @@ Pajoru connects to a MyFundedPerps account through the firm's **official REST AP
 - room to the static drawdown floor and profit still needed;
 - the account's own rules.
 
-One click simulates the evaluation under those rules. Pajoru only sends `GET` requests, and it never stores or logs the key. A self-hosted instance can set `NEXUS_MFP_API_KEY` instead.
+One click simulates the evaluation under those rules. **Analyse my trading history** reads the account's fills and shows:
+- every trade, rebuilt from the fills;
+- commissions and swap;
+- where you win and lose, by market, side, New York hour and weekday;
+- the closest you came to each loss floor;
+- with 20 trades or more, your evaluation odds simulated from your own results. Pajoru only sends `GET` requests, and it never stores or logs the key. A self-hosted instance can set `NEXUS_MFP_API_KEY` instead.
 
 The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, Elite with none) follow the firm's [official rules documentation](https://docs.myfundedperpetuals.com/guides/challenges-and-rules.md), retrieved on 2026-11-28. An account's own rules, read through the API, take precedence.
 
 ![Live MyFundedPerps account](docs/screenshots/mfp-live-account.jpg)
+
+![Trading history from the API](docs/screenshots/mfp-history.jpg)
 
 ## Quality
 

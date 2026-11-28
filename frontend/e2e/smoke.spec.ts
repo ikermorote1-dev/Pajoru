@@ -10,6 +10,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/risk", /survive its rules/i],
   ["/events", /documented events/i],
   ["/quant", /try hard to break it/i],
+  ["/bot-lab", /survive real costs/i],
   ["/memory", /searchable and versioned/i],
   ["/developers", /Build on the engine/i],
   ["/control", /Is everything healthy/i],
@@ -90,4 +91,13 @@ test("researcher can run an evidence-locked investigation offline", async ({ pag
   await expect(button).toHaveText("Investigate", { timeout: 120_000 }); // job finished (not a previous result)
   await expect(page.getByText("Grounding score")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Evidence ledger" })).toBeVisible();
+});
+
+test("the Bot Lab judges a strategy on data it never saw", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/bot-lab");
+  await page.getByRole("button", { name: "Test the bot" }).click();
+  await expect(page.getByText("Test period: result per trade")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/edge survived|inconclusive|no edge|too few trades/i).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Every combination tried" })).toBeVisible();
 });

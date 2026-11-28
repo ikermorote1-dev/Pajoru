@@ -1,6 +1,6 @@
 # Project status
 
-**Version 0.2.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
+**Version 0.3.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
 
 ## The twelve systems
 
@@ -11,9 +11,9 @@
 | 03 | Financial Time Machine | Working | Hypothesis property test: no bar after the cursor. Saved and stateless frames are identical. WebSocket play/pause/seek/speed. Period comparison |
 | 04 | Butterfly Engine | Working | GBM matches analytical moments; bootstrap keeps the first two moments; the same seed gives the same hash; sensitivity uses common random numbers |
 | 05 | AI Market Investigator | Working (offline provider); Anthropic provider not exercised live | Verifier rejects fabricated numbers, dates, assets, forward-looking and causal language. Permission violations raise. Fallback chain and cost accounting tested with a mocked SDK client. End-to-end run in Playwright |
-| 06 | Risk Intelligence | Working; live MyFundedPerps account via the official API (read-only) | Gambler's-ruin closed form; hand-computed rule fixtures (static, trailing intraday and end-of-day, daily loss with time-zone reset, consistency); Hyperliquid parsers on recorded real responses |
+| 06 | Risk Intelligence | Working; live MyFundedPerps account and trading history via the official API (read-only) | Gambler's-ruin closed form; hand-computed rule fixtures (static, trailing intraday and end-of-day, daily loss with time-zone reset, consistency); Hyperliquid parsers on recorded real responses |
 | 07 | Event Intelligence | Working; seed events end 2025-12-10 | Every seed event has a source and times. The event study detects an injected shock and the placebo stays at the nominal rate. Point-in-time visibility |
-| 08 | Quant Laboratory | Working | Next-bar execution (perfect-foresight signal yields nothing impossible); every signal is truncation-invariant (property test); walk-forward never sees test data; PSR calibrated under the null; DSR deflates the best of 50 noise strategies; PBO ≈ 0.5 on noise |
+| 08 | Quant Laboratory + Bot Lab | Working | Next-bar execution (perfect-foresight signal yields nothing impossible); every signal is truncation-invariant (property test); walk-forward never sees test data; PSR calibrated under the null; DSR deflates the best of 50 noise strategies; PBO ≈ 0.5 on noise. Bot Lab (`tests/unit/test_botlab.py`): signals never use future bars (property test); stop first when a bar touches both levels; gaps fill at the open; exact costs; the choice of parameters is unchanged when test-period data is rewritten; noise yields no edge verdict |
 | 09 | Market Memory | Working | The exact title ranks first; the LSA component finds related documents; hypothesis versions are immutable |
 | 10 | Global API & SDK | Working | OpenAPI contract snapshot (106 operations, breaking changes fail CI); scopes; 429 with `Retry-After`; Python SDK and WebSocket against a live server; TypeScript SDK tests |
 | 11 | Control Center | Working | Status reports a stopped Redis, a stopped database, and live vs stale worker heartbeats (`tests/integration/test_control_status.py`); audit and usage recorded; errors grouped |
@@ -23,12 +23,12 @@
 
 | Check | This container | CI (GitHub Actions) |
 |-------|----------------|---------------------|
-| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 274 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
+| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 297 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
 | Concurrent migrations (3 processes, empty DB) | ✔ PostgreSQL, 5 repeated runs | ✔ TimescaleDB |
 | ruff, ruff format, mypy --strict (119 files) | ✔ | ✔ |
 | Frontend: ESLint, `tsc`, Vitest, `next build` | ✔ 12 unit tests | ✔ |
 | TypeScript SDK | ✔ 4 tests | ✔ |
-| Playwright end-to-end | ✔ 19/19 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
+| Playwright end-to-end | ✔ 21/21 against the **real-data** demo | ✔ 18/18 against the synthetic demo |
 | `pip-audit` / `npm audit --omit=dev --audit-level=high` | — | ✔ no known vulnerabilities / ✔ |
 | Docker images build; `docker compose config` | — (no Docker daemon) | ✔ |
 | Full production stack (`docker-compose.prod.yml`: Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | — (no Docker daemon) | ✔ starts, seeds the demo, accepts an HTTPS login; status reports TimescaleDB and live workers |
@@ -44,7 +44,11 @@ The CI column refers to commit `4b90fb5`; later commits added tests (rate-limit 
 
 ## Open items
 
-1. **MyFundedPerps integration covers reading, not history.** Pajoru reads accounts, risk snapshots, rules and open positions through the official API, GET only. It was tested against a real sandbox account and with recorded, anonymised responses. It does not yet import the fill history into Rule compliance, which still takes an equity CSV. The simulator does not model the hourly swap fee (0.03% of notional per day on crypto).
+1. **Limits of the trading-history analysis.** Pajoru rebuilds trades from the fills (GET only). It was tested on a real sandbox account, where the balance reconciled to the cent, and on synthetic fills (adding to positions, partial closes, flips, pagination). Two gaps remain:
+   - The API does not attribute swap per trade, so Pajoru reconciles total swap from the balance.
+   - Historical open P&L is not available, so floor touches between closing fills can be missed.
+
+   The simulator charges swap for the holding time entered.
 2. **Plan profiles follow the official documentation as of 2026-11-28.** Earlier third-party figures were wrong on the commission (0.03% per fill, not 0.005%) and on the daily reset (midnight New York, not 00:00 UTC). The old profile IDs still resolve to the official profiles.
 3. **Event coverage ends 2025-12-10** (49 curated events, 2016-07-09 → 2025-12-10). Replays and event studies after that date show no documented events. New events must be added with a source; Pajoru never generates real-world events.
 4. **Anthropic provider not exercised live.** Model `claude-opus-5-5`, structured JSON output, server-side model fallback (beta `server-side-fallback-2026-07-01`, `fallbacks: "default"`), budget guard. Only mocked-client tests ran.

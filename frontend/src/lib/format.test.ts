@@ -24,5 +24,7 @@ describe("format", () => {
     expect(date(1_704_067_200_000, true)).toBe("2024-01-01 00:00 UTC");
     expect(shortHash("abcdef0123456789", 6)).toBe("abcdef…");
     expect(usd(50_000)).toBe("$50,000");
+    expect(usd(-0.03)).toBe("-$0.03");
+    expect(usd(0)).toBe("$0");
   });
 });

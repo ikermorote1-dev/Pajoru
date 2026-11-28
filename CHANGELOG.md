@@ -2,6 +2,19 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.3.0] — 2026-11-28
+
+### Added
+- **Bot Lab** (`/bot-lab`, `POST /api/v1/botlab/backtest`): EMA crossover, Donchian breakout and RSI reversion bots.
+  - Execution: ATR stop and target; next-bar execution; stop first when a bar touches both levels; gap fills; commission and hourly swap.
+  - Selection: the grid is chosen on the training period and judged on the later test period, with a Deflated Sharpe for the number of combinations.
+  - Evaluation: monthly evaluation runs under your rules and daily-loss reserve.
+- **Trading history from the MyFundedPerps API** (`POST /api/v1/risk/mfp/history`, Risk → Live account → Analyse my trading history):
+  - Trades: rebuilt from fills, with R from attached stops, commissions and reconciled swap.
+  - Results: realized equity checked against the account's rules, plus results by market, side, New York hour and weekday.
+  - Odds: evaluation odds from your own results once you have 20 trades or more.
+- **Simulator:** charges swap for the average holding time.
+
 ## [0.2.0] — 2026-11-28
 
 ### Added

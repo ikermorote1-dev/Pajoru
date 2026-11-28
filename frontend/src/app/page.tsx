@@ -57,7 +57,7 @@ export default function Overview() {
         </Panel>
       </Grid>
 
-      <h2 className="mb-3 text-sm font-semibold tracking-wide text-ink-2">Twelve systems</h2>
+      <h2 className="mb-3 text-sm font-semibold tracking-wide text-ink-2">Twelve systems and the Bot Lab</h2>
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {NAV.flatMap((g) => g.items).sort((a, b) => a.code.localeCompare(b.code)).map((it) => (
           <Link key={it.href} href={it.href} className="group rounded-lg border border-line bg-surface/70 p-4 transition hover:border-accent/50 hover:bg-surface-2">
