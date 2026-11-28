@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nexus-omega"
-version = "0.7.0"
+version = "0.7.1"
 description = "Pajoru — open-source financial research and simulation platform for perpetual-futures markets"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -27,6 +27,7 @@ dependencies = [
   "scipy>=1.13",
   "python-multipart>=0.0.9",
   "prometheus-client>=0.20",
+  "websockets>=13",  # MyFundedPerps account stream (Risk Copilot)
 ]
 
 [project.optional-dependencies]

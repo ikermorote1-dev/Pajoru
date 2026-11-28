@@ -149,7 +149,8 @@ class History:
 def loss_at_stop(pos: OpenPosition, slip: float, commission: float) -> float:
     """Loss if the stop fills at its price less the slippage allowance, commission included."""
     assert pos.stop is not None
-    return float(pos.size * abs(pos.price - pos.stop) * (1 + slip) + commission * pos.size * pos.stop)
+    fill = pos.stop * (1 - pos.side * slip)  # the same fill as in :func:`simulate`
+    return float(pos.side * pos.size * (pos.price - fill) + commission * pos.size * fill)
 
 
 def _touched(

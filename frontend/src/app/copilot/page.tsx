@@ -9,14 +9,14 @@ import { date, num, pct, usd } from "@/lib/format";
 import { Reliability, type ReliabilityBin, RiskGauge, riskTone } from "./parts";
 
 interface Row {
-  market_id: string; symbol: string; feed: string; side: string; size: number; entry: number; price: number; unrealized: number;
-  stop: number | null; stop_status?: "working" | "crossed" | "none"; take: number | null; loss_at_stop: number | null; p_stop?: number; p_take?: number; contribution?: number | null;
+  market_id: string; symbol: string; feed: string | null; side: string; size: number; entry: number; price: number; unrealized: number;
+  stop: number | null; stop_status?: "working" | "crossed" | "none" | "unpriced"; take: number | null; loss_at_stop: number | null; p_stop?: number | null; p_take?: number | null; contribution?: number | null;
 }
 interface StreamEvent { type: string; event: string | null; time: number | null; symbol: string | null; side: string | null; size: number | null; price: number | null; reason: string | null }
 interface View {
   environment: "sandbox" | "live";
   account: { number: string; equity: number; equity_snapshot: number; equity_status: "observed" | "estimated"; equity_snapshot_age_s: number; daily_floor: number | null; drawdown_floor: number | null; floor: number; binding: "daily_loss" | "drawdown"; room: number; minutes_to_reset: number; reset_at: number };
-  breach: { p: number; se: number; median_minutes_to_breach: number | null; end_equity: { q05: number; median: number; q95: number } | null; fan: number[][]; n_paths: number };
+  breach: { p: number; complete?: boolean; se: number; median_minutes_to_breach: number | null; end_equity: { q05: number; median: number; q95: number } | null; fan: number[][]; n_paths: number };
   stops: { unprotected: string[]; equity_if_all_stops_fill: number | null; stops_keep_you_above_floor: boolean | null };
   positions: Row[];
   what_if: WhatIf | null;
@@ -50,11 +50,12 @@ function beep() {
 export default function RiskCopilot() {
   const [key, setKey] = useState("");
   const [live, setLive] = useState(false);
+  const [run, setRun] = useState(0); // one query per start, so a new key never shows the last account's view
   const [alertAt, setAlertAt] = useState(10);
   const [notify, setNotify] = useState(false);
   const valid = /^fp_(test|live)_\S+$/.test(key.trim());
   const q = useQuery({
-    queryKey: ["copilot", live],
+    queryKey: ["copilot", run, live],
     enabled: live,
     queryFn: () => api.post<View>("/risk/mfp/copilot", { api_key: key.trim() }),
     refetchInterval: (query) => (query.state.error ? false : 5000),
@@ -85,7 +86,7 @@ export default function RiskCopilot() {
 
       {!live ? (
         <Panel className="mb-4" title="Connect the account" subtitle="Read-only: GET requests only. The key stays in this server's memory while you watch and is never stored or logged.">
-          <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) setLive(true); }}>
+          <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setRun((n) => n + 1); last.current = null; setLive(true); } }}>
             <Field label="API key" hint="Read Only is enough; fp_test_ keys reach sandbox accounts">
               <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" />
             </Field>
@@ -109,7 +110,7 @@ export default function RiskCopilot() {
           <Grid cols={2} className="mb-4">
             <Panel title={`Chance of touching the ${v.account.binding === "daily_loss" ? "daily-loss" : "drawdown"} floor before the reset`} subtitle={`Resets in ${hm(v.account.minutes_to_reset)} (midnight New York) · ${num(v.breach.n_paths, 0)} simulated paths`} actions={<StatusBadge status="simulated" />}>
               <div className="flex flex-col items-center">
-                <RiskGauge p={v.breach.p} se={v.breach.se} label="Breach probability before the reset" />
+                <RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" />
                 <p className="mt-1 text-center text-xs text-ink-2">
                   {v.breach.median_minutes_to_breach !== null ? `When it happens, it happens after a median of ${hm(Math.round(v.breach.median_minutes_to_breach))}.` : "No simulated path reached the floor."}
                 </p>
@@ -145,7 +146,7 @@ export default function RiskCopilot() {
             {v.positions.length === 0 ? <p className="text-xs text-ink-3">No open positions: nothing can move the equity before the reset.</p> : (
               <Table dense head={["Market", "Side", "Size", "Price", "Unrealized", "Stop", "Target", "Loss at stop", "Stop hit", "Target hit", "Contribution"]} rows={v.positions.map((r) => [
                 r.symbol, r.side, num(r.size, 4), num(r.price, 4), <span key="u" className={r.unrealized >= 0 ? "text-good" : "text-critical"}>{usd(r.unrealized)}</span>,
-                r.stop === null ? <span key="s" className="text-warning">none</span> : r.stop_status === "crossed" ? <span key="s" className="text-warning">{num(r.stop, 4)} (crossed: fills at the next mark)</span> : num(r.stop, 4), r.take === null ? "—" : num(r.take, 4),
+                r.stop_status === "unpriced" ? <span key="s" className="text-warning">{r.stop === null ? "none" : num(r.stop, 4)} (no price feed: not simulated)</span> : r.stop === null ? <span key="s" className="text-warning">none</span> : r.stop_status === "crossed" ? <span key="s" className="text-warning">{num(r.stop, 4)} (crossed: fills at the next mark)</span> : num(r.stop, 4), r.take === null ? "—" : num(r.take, 4),
                 r.loss_at_stop === null ? "—" : usd(r.loss_at_stop), pct(r.p_stop ?? null, 0), pct(r.p_take ?? null, 0), pp(r.contribution),
               ])} />
             )}

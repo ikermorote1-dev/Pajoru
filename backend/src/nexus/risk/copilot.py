@@ -87,7 +87,9 @@ _MAPPING_LOCK = threading.Lock()
 def minutes_to_reset(now_ms_: int | None = None) -> tuple[int, int]:
     now = datetime.fromtimestamp((now_ms_ if now_ms_ is not None else now_ms()) / 1000, tz=UTC).astimezone(NY)
     nxt = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return max(1, int((nxt - now).total_seconds() // 60)), int(nxt.timestamp() * 1000)
+    # timestamps, not aware-datetime subtraction: with the same tzinfo Python subtracts wall clocks, which is
+    # an hour off on the days New York changes between EST and EDT
+    return max(1, int((nxt.timestamp() - now.timestamp()) // 60)), int(nxt.timestamp() * 1000)
 
 
 def hl_candidates(market: dict[str, Any]) -> list[str]:
@@ -102,10 +104,21 @@ class HyperliquidFeed:
     """Public prices and 1-minute candles (no key)."""
 
     def __init__(self, api_url: str = "https://api.hyperliquid.xyz", http: Any = None) -> None:
-        from nexus.data.providers.base import HttpClient
-
         self.url = api_url.rstrip("/") + "/info"
-        self.http = http or HttpClient()
+        self._http = http
+
+    @property
+    def http(self) -> Any:
+        # created on first use: the route builds a feed per request, but only a new session ever uses it
+        if self._http is None:
+            from nexus.data.providers.base import HttpClient
+
+            self._http = HttpClient()
+        return self._http
+
+    def close(self) -> None:
+        if self._http is not None and hasattr(self._http, "close"):
+            self._http.close()
 
     def mids(self) -> dict[str, float]:
         out: dict[str, float] = {}
@@ -135,12 +148,18 @@ class CopilotSession:
         self.feed = feed
         self.lock = threading.Lock()
         self.touched = time.monotonic()
-        accounts = self.client.accounts()
-        active = [a for a in accounts if a.get("status") == "active"] or accounts
-        if account_id is None:
-            if not active:
-                raise ValidationFailed("this key reaches no account")
-            account_id = str(active[0]["id"])
+        try:
+            accounts = self.client.accounts()
+            active = [a for a in accounts if a.get("status") == "active"] or accounts
+            if account_id is None:
+                if not active:
+                    raise ValidationFailed("this key reaches no account")
+                account_id = str(active[0]["id"])
+            elif account_id not in {str(a.get("id")) for a in accounts}:
+                raise ValidationFailed("this key does not reach that account")
+        except BaseException:
+            self.client.close()
+            raise
         self.account_id = account_id
         self.account: dict[str, Any] = {}
         self.account_at = 0.0
@@ -155,18 +174,32 @@ class CopilotSession:
         self.markets: dict[str, dict[str, Any]] = {}
         self.contrib: tuple[float, tuple[Any, ...], list[float]] | None = None
         self.reread: dict[str, bool] = {"account": False, "book": False}
+        self.quotes: dict[str, tuple[float, float]] = {}
         self.stream = AccountStream(api_key, self.environment).start() if use_stream else None
 
     def close(self) -> None:
         if self.stream:
             self.stream.close()
         self.client.close()
+        if hasattr(self.feed, "close"):
+            self.feed.close()
 
     # ------------------------------------------------------------------ inputs
     def mids(self) -> dict[str, float]:
         if time.monotonic() - self.mids_at > MIDS_TTL_S:
             self.mids_cache, self.mids_at = self.feed.mids(), time.monotonic()
         return self.mids_cache
+
+    def quote_mid(self, market_id: str) -> float:
+        """MyFundedPerps' own mid for a market (GET), cached for 20 s."""
+        from urllib.parse import quote
+
+        cached = self.quotes.get(market_id)
+        if cached is None or time.monotonic() - cached[0] > ACCOUNT_TTL_S:
+            mid = float(self.client.get_page(f"/v1/markets/{quote(market_id, safe='')}/quote")["data"]["mid"])
+            cached = (time.monotonic(), mid)
+            self.quotes[market_id] = cached
+        return cached[1]
 
     def coin_for(self, market_id: str) -> str:
         with _MAPPING_LOCK:
@@ -177,9 +210,7 @@ class CopilotSession:
         market = self.markets.get(market_id)
         if market is None:
             raise ValidationFailed(f"unknown market {market_id}")
-        from urllib.parse import quote
-
-        mid = float(self.client.get_page(f"/v1/markets/{quote(market_id, safe='')}/quote")["data"]["mid"])
+        mid = self.quote_mid(market_id)
         mids = self.mids()
         for coin in hl_candidates(market):
             if coin in mids and 0.97 <= mids[coin] / mid <= 1.03:
@@ -194,12 +225,15 @@ class CopilotSession:
         version = self.stream.version if self.stream else 0
         live = bool(self.stream and self.stream.state == "live")
         self.reread = {"account": False, "book": False}
-        if now - self.account_at > ACCOUNT_TTL_S:
+        stream_changed = live and version != self.book_version
+        # a change on the stream (fill, new or closed position) re-reads the account too, so the equity
+        # snapshot and the positions it is moved from always come from the same moment
+        if now - self.account_at > ACCOUNT_TTL_S or (stream_changed and self.book_version >= 0):
             self.account = self.client.account(self.account_id)
             self.account_at = now
             self.account_mids = dict(self.mids())
             self.reread["account"] = True
-        stale_book = (live and version != self.book_version) or (not live and now - self.book_at > ACCOUNT_TTL_S)
+        stale_book = stream_changed or (not live and now - self.book_at > ACCOUNT_TTL_S)
         if stale_book or self.book_version < 0:
             self.positions = self.client.positions(self.account_id)
             self.orders = (
@@ -263,19 +297,42 @@ _SESSIONS: dict[str, CopilotSession] = {}
 _SESSIONS_LOCK = threading.Lock()
 
 
+_REAPER: list[threading.Thread] = []  # started once, with the first session
+
+
+def _evict_idle() -> None:
+    with _SESSIONS_LOCK:
+        idle = [k for k, s in _SESSIONS.items() if time.monotonic() - s.touched > SESSION_TTL_S]
+        stale = [_SESSIONS.pop(k) for k in idle]
+    for s in stale:
+        s.close()
+
+
+def _reap_forever() -> None:
+    while True:
+        time.sleep(SESSION_TTL_S / 4)
+        _evict_idle()
+
+
 def _session(api_key: str, account_id: str | None, feed: HyperliquidFeed, use_stream: bool) -> CopilotSession:
     sid = hashlib.sha256(f"{api_key}|{account_id}".encode()).hexdigest()
+    _evict_idle()
     with _SESSIONS_LOCK:
-        for k, s in list(_SESSIONS.items()):
-            if time.monotonic() - s.touched > SESSION_TTL_S:
-                s.close()
-                del _SESSIONS[k]
-        sess = _SESSIONS.get(sid)
-        if sess is None:
-            sess = CopilotSession(api_key, account_id, feed, use_stream)
-            _SESSIONS[sid] = sess
+        found = _SESSIONS.get(sid)
+        if found is not None:
+            found.touched = time.monotonic()
+            return found
+    # built outside the lock: it calls the MyFundedPerps API, which must not hold up every other session
+    fresh = CopilotSession(api_key, account_id, feed, use_stream)
+    with _SESSIONS_LOCK:
+        sess = _SESSIONS.setdefault(sid, fresh)
         sess.touched = time.monotonic()
-        return sess
+        if not _REAPER:  # idle sessions (key in memory, open stream) go away even with no later request
+            _REAPER.append(threading.Thread(target=_reap_forever, name="copilot-reaper", daemon=True))
+            _REAPER[0].start()
+    if sess is not fresh:  # another request built the same session meanwhile
+        fresh.close()
+    return sess
 
 
 def reset_sessions() -> None:
@@ -333,11 +390,19 @@ def view(
         mids = sess.mids()
         mark("prices", f"{len(mids)} public mids")
         held: list[tuple[dict[str, Any], str]] = []
+        unpriced: list[tuple[dict[str, Any], str]] = []
         for p in sess.positions:
-            held.append((p, sess.coin_for(p["market_id"])))
+            try:
+                held.append((p, sess.coin_for(p["market_id"])))
+            except ValidationFailed as exc:
+                unpriced.append((p, exc.message))
         cand_coin = sess.coin_for(order["market_id"]) if order else None
         coins = sorted({c for _, c in held} | ({cand_coin} if cand_coin else set()))
-        mark("map", f"{len(coins)} markets matched to a feed within 3 % of the quote")
+        mark(
+            "map",
+            f"{len(coins)} markets matched to a feed within 3 % of the quote"
+            + (f"; {len(unpriced)} without a feed" if unpriced else ""),
+        )
         positions: list[OpenPosition] = []
         rows: list[dict[str, Any]] = []
         drift = 0.0
@@ -372,6 +437,41 @@ def view(
                     else round(loss_at_stop(pos, model.stop_slippage_bps / 1e4, model.commission_rate), 2),
                 }
             )
+        # positions without a public price feed cannot be simulated: with a stop, assume it fills (conservative);
+        # without one, the loss is unbounded and the probability is only a lower bound
+        complete = True
+        for p, reason in unpriced:
+            side = 1 if p["side"] == "long" else -1
+            price = sess.quote_mid(p["market_id"])
+            stop, take = _levels(sess.orders, p["market_id"], side, price)
+            pos = OpenPosition(p["market_id"], side, float(p["size"]), price, stop, take)
+            if stop is not None:
+                pending_cost += loss_at_stop(pos, model.stop_slippage_bps / 1e4, model.commission_rate)
+                notes.append(f"{p.get('symbol')}: {reason}; its stop is assumed to fill (conservative)")
+            else:
+                complete = False
+                notes.append(f"{p.get('symbol')}: {reason} and no stop; the probability is a lower bound")
+            rows.append(
+                {
+                    "market_id": p["market_id"],
+                    "symbol": p.get("symbol"),
+                    "feed": None,
+                    "side": p["side"],
+                    "size": float(p["size"]),
+                    "entry": float(p["entry_price"]),
+                    "price": price,
+                    "unrealized": round(side * float(p["size"]) * (price - float(p["entry_price"])), 2),
+                    "stop": stop,
+                    "stop_status": "unpriced",
+                    "take": take,
+                    "loss_at_stop": None
+                    if stop is None
+                    else round(loss_at_stop(pos, model.stop_slippage_bps / 1e4, model.commission_rate), 2),
+                    "p_stop": None,
+                    "p_take": None,
+                    "contribution": None,
+                }
+            )
         equity_snapshot = float(risk["equity"])
         equity = equity_snapshot + drift - pending_cost
         for r in rows:
@@ -404,7 +504,7 @@ def view(
         elif positions:
             mark("contributions", "cached (same positions, under 60 s old)")
         contrib = sess.contrib[2] if sess.contrib and sess.contrib[1] == key else [None] * len(positions)
-        simulated_rows = [r for r in rows if r["stop_status"] != "crossed"]
+        simulated_rows = [r for r in rows if r["stop_status"] not in ("crossed", "unpriced")]
         for row, extra, c in zip(simulated_rows, result.get("positions", []), contrib, strict=False):
             row.update({"p_stop": extra["p_stop"], "p_take": extra["p_take"], "contribution": c})
         for row in rows:
@@ -412,7 +512,7 @@ def view(
                 row.update({"p_stop": 1.0, "p_take": 0.0, "contribution": None})
         floor, binding = acct.floor()
         slip = model.stop_slippage_bps / 1e4
-        unprotected = [r["symbol"] for r in rows if r["stop_status"] == "none"]
+        unprotected = [r["symbol"] for r in rows if r["stop"] is None and r["stop_status"] in ("none", "unpriced")]
         at_stops = None
         if positions and not unprotected:
             at_stops = equity - sum(
@@ -447,6 +547,7 @@ def view(
             },
             "breach": {
                 "p": result["p_breach"],
+                "complete": complete,
                 "se": result.get("se", 0.0),
                 "p_hard": result.get("p_hard"),
                 "median_minutes_to_breach": result.get("median_minutes_to_breach"),
@@ -484,7 +585,9 @@ def _correlation(hist: History | None, rows: list[dict[str, Any]]) -> dict[str, 
     """Correlation of the positions' 1-minute standardised returns (the dependence the simulation uses)."""
     if hist is None or not rows:
         return None
-    feeds = list(dict.fromkeys(r["feed"] for r in rows))
+    feeds = list(dict.fromkeys(r["feed"] for r in rows if r["feed"] is not None))
+    if not feeds:
+        return None
     idx = [hist.index(f) for f in feeds]
     sub = hist.corr[np.ix_(idx, idx)]
     labels = [next(r["symbol"] for r in rows if r["feed"] == f) for f in feeds]

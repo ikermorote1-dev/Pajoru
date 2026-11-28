@@ -10,7 +10,7 @@ const scale = d3.scaleLinear().domain(STOPS).range(STOPS.map((_, i) => i / (STOP
 export const riskTone = (p: number) => (p < 0.02 ? "good" : p < 0.1 ? "warning" : "critical") as "good" | "warning" | "critical";
 const TONE = { good: "#3ecf8e", warning: "#e5b13a", critical: "#eb6263" };
 
-export function RiskGauge({ p, se, label }: { p: number; se: number; label: string }) {
+export function RiskGauge({ p, se, label, lowerBound = false }: { p: number; se: number; label: string; lowerBound?: boolean }) {
   const w = 420, h = 214, cx = w / 2, cy = 182, r = 150;
   const ang = (v: number) => Math.PI * (1 - scale(v)); // left (0) → right (1)
   const pt = (v: number, rr: number) => [cx + rr * Math.cos(ang(v)), cy - rr * Math.sin(ang(v))];
@@ -20,7 +20,8 @@ export function RiskGauge({ p, se, label }: { p: number; se: number; label: stri
   };
   const tone = riskTone(p);
   const [nx, ny] = pt(p, r - 26);
-  const pct = p >= 0.995 ? "≈ 100 %" : p < 0.001 && p > 0 ? "< 0.1 %" : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)} %`;
+  const base = p >= 0.995 ? "≈ 100 %" : p < 0.001 && p > 0 ? "< 0.1 %" : `${(p * 100).toFixed(p < 0.1 ? 1 : 0)} %`;
+  const pct = lowerBound ? `≥ ${base}` : base;
   return (
     <svg viewBox={`0 0 ${w} ${h}`} width="100%" role="img" aria-label={`${label}: ${pct}`} className="max-w-md">
       {arc(0, 0.02, TONE.good)}

@@ -51,6 +51,7 @@ function Ticker({ items }: { items: string[] }) {
 export default function MissionControl() {
   const [key, setKey] = useState("");
   const [live, setLive] = useState(false);
+  const [run, setRun] = useState(0); // one query and one risk tape per launch
   const [now, setNow] = useState(() => Date.now());
   const tape = useRef<Tape>([]);
   const root = useRef<HTMLDivElement | null>(null);
@@ -60,7 +61,7 @@ export default function MissionControl() {
     return () => clearInterval(id);
   }, []);
   const q = useQuery({
-    queryKey: ["mission", live],
+    queryKey: ["mission", run, live],
     enabled: live,
     queryFn: async () => {
       const v = await api.post<CopilotView>("/risk/mfp/copilot", { api_key: key.trim() });
@@ -90,7 +91,7 @@ export default function MissionControl() {
         <p className={`${MONO} text-accent`}>Pajoru // Mission Control</p>
         <h1 className="mt-2 text-2xl font-semibold text-ink">Every live risk number of your account, on one screen</h1>
         <p className="mt-2 text-sm leading-relaxed text-ink-2">Breach probability before the reset, simulated equity paths, how your positions move together, the chance each stop is hit, every step of the computation with its timing, account events and the out-of-sample calibration. Read-only: GET requests only; the key stays in server memory while you watch.</p>
-        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) setLive(true); }}>
+        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; setRun((n) => n + 1); setLive(true); } }}>
           <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" /></Field>
           <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Launch"}</Button>
         </form>
@@ -114,7 +115,7 @@ export default function MissionControl() {
         <div className="flex flex-wrap items-center divide-x divide-[#1c2a40]">
           <Counter label="Equity" value={usd(v.account.equity)} />
           <Counter label="Room" value={usd(v.account.room)} />
-          <Counter label="Breach risk" value={pctS(v.breach.p)} tone={toneOf(v.breach.p)} />
+          <Counter label="Breach risk" value={`${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`} tone={toneOf(v.breach.p)} />
           <Counter label="Reset in" value={hm(v.account.minutes_to_reset)} />
           <Counter label="Positions" value={v.positions.length} />
           <Counter label="Stream" value={v.stream.state === "live" ? "LIVE" : "REST"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
@@ -129,7 +130,7 @@ export default function MissionControl() {
 
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
         <Box title="Breach risk · before the reset" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
-          <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} label="Breach probability before the reset" /></div>
+          <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>
           <p className={`${MONO} mt-1 text-ink-3`}>Risk tape · this session</p>
           {q.data && q.data.tape.length > 1 ? (
             <LineChart height={90} yFormat={(x) => pctS(x, 0)} yDomain={[0, Math.max(0.05, ...q.data.tape.map((t) => t[1] * 1.2))]} xFormat={(t) => new Date(t).toISOString().slice(11, 16)}
@@ -166,7 +167,7 @@ export default function MissionControl() {
                   <td className="py-1 font-semibold text-ink">{p.symbol}</td>
                   <td className={p.side === "long" ? "text-[#338ced]" : "text-[#e76624]"}>{p.side}</td>
                   <td className="text-right">{p.price}</td>
-                  <td className="text-right">{p.stop === null ? <span className="text-warning">none</span> : p.stop_status === "crossed" ? <span className="text-warning" title="the price is through this stop; it fills at the next mark">{p.stop.toPrecision(6)} ✕</span> : p.stop.toPrecision(6)}</td>
+                  <td className="text-right">{p.stop_status === "unpriced" ? <span className="text-warning" title="no public price feed: not simulated">no feed</span> : p.stop === null ? <span className="text-warning">none</span> : p.stop_status === "crossed" ? <span className="text-warning" title="the price is through this stop; it fills at the next mark">{p.stop.toPrecision(6)} ✕</span> : p.stop.toPrecision(6)}</td>
                   <td className="text-right">{p.take === null ? "—" : p.take.toPrecision(6)}</td>
                   <td className={`text-right ${p.unrealized >= 0 ? "text-good" : "text-critical"}`}>{usd(p.unrealized)}</td>
                   <td className="text-right">{p.contribution === null || p.contribution === undefined ? "—" : `${(p.contribution * 100).toFixed(1)}pt`}</td>
@@ -181,7 +182,7 @@ export default function MissionControl() {
           <div className="space-y-2">
             {v.positions.map((p) => (
               <div key={p.market_id}>
-                <div className="flex justify-between font-mono text-[10.5px]"><span className="text-ink">{p.symbol}</span><span className="text-ink-3">stop {pctS(p.p_stop ?? 0, 0)} · target {pctS(p.p_take ?? 0, 0)}</span></div>
+                <div className="flex justify-between font-mono text-[10.5px]"><span className="text-ink">{p.symbol}</span><span className="text-ink-3">{p.stop_status === "unpriced" ? "no price feed: not simulated" : `stop ${pctS(p.p_stop ?? 0, 0)} · target ${pctS(p.p_take ?? 0, 0)}`}</span></div>
                 <div className="mt-0.5 flex h-2 overflow-hidden rounded-sm bg-[#0f1b30]">
                   <div style={{ width: `${(p.p_stop ?? 0) * 100}%` }} className="bg-critical/80" title={`stop hit before the reset in ${pctS(p.p_stop ?? 0)} of paths`} />
                   <div style={{ width: `${(p.p_take ?? 0) * 100}%` }} className="bg-good/80" title={`target hit in ${pctS(p.p_take ?? 0)} of paths`} />

@@ -107,7 +107,7 @@ export function Orb({ v }: { v: CopilotView }) {
             </circle>
             <text x={lx} y={ly - 2} textAnchor={anchor} fontSize={12} fontWeight={600} fill={INK}>{n.p.symbol}</text>
             <text x={lx} y={ly + 11} textAnchor={anchor} fontSize={9.5} fill={INK2} fontFamily="'IBM Plex Mono', monospace">
-              {n.p.stop_status === "crossed" ? "STOP CROSSED" : n.p.stop === null ? "NO STOP" : `stop ${Math.round((n.p.p_stop ?? 0) * 100)}%`}
+              {n.p.stop_status === "unpriced" ? "NO FEED" : n.p.stop_status === "crossed" ? "STOP CROSSED" : n.p.stop === null ? "NO STOP" : `stop ${Math.round((n.p.p_stop ?? 0) * 100)}%`}
             </text>
           </g>
         );

@@ -51,6 +51,7 @@ CARD = register(
 )
 
 MIN_TRADES_FOR_VERDICT = 20
+MIN_RISK, MAX_RISK = 0.0005, 0.1  # average loss per trade as a share of the account that the Pass Map covers
 CARD_WIN_RATES: tuple[float, ...] = tuple(round(0.2 + 0.05 * i, 2) for i in range(13))  # 20 % … 80 %
 CARD_PAYOFFS: tuple[float, ...] = tuple(round(0.5 + 0.5 * i, 2) for i in range(8))  # 0.5 … 4.0
 CLOUD_POINTS = 120
@@ -60,7 +61,8 @@ def mask_account_number(number: str | None) -> str | None:
     if not number:
         return number
     head, _, tail = number.rpartition("-")
-    keep = tail[-4:] if len(tail) > 4 else tail
+    # never show the whole number: a short last segment keeps at most half of its characters
+    keep = tail[-4:] if len(tail) > 4 else tail[len(tail) - len(tail) // 2 :] if len(tail) > 1 else ""
     return f"{head + '-' if head else ''}••••{keep}"
 
 
@@ -105,7 +107,17 @@ def _odds(data: AccountData, nets: np.ndarray, *, seed: int) -> Odds:
         return None, None, f"needs at least {MIN_TRADES_FOR_POSITION} closed trades with both wins and losses"
     start = float(data.account["starting_balance"])
     avg_loss = float(-losses.mean())
-    risk = min(0.1, max(0.0005, avg_loss / start))
+    risk = avg_loss / start
+    if not MIN_RISK <= risk <= MAX_RISK:
+        # simulating another risk than the trader really takes would print odds that are not theirs
+        return (
+            None,
+            None,
+            (
+                f"your average losing trade is {risk:.2%} of the account; the simulation covers "
+                f"{MIN_RISK:.2%}–{MAX_RISK:.0%}"
+            ),
+        )
     tpd = trades_per_day(data.trades) or 1.0
     res = pass_map(
         data.params,

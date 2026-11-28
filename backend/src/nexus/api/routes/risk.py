@@ -158,12 +158,24 @@ class MfpIn(BaseModel):
     )
 
 
+def _mfp_key(given: SecretStr | None, principal: Any, services: Any) -> str:
+    """The caller's own key, or the server's configured key for administrators only.
+
+    The server key (``NEXUS_MFP_API_KEY``) belongs to whoever runs the deployment; on a shared or public
+    instance other visitors must not read that account, so only administrators may fall back to it.
+    """
+    from nexus.core.security import Scope
+
+    if given is not None:
+        return given.get_secret_value()
+    if services.settings.mfp_api_key is not None and Scope.ADMIN in principal.scopes:
+        return str(services.settings.mfp_api_key.get_secret_value())
+    raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+
+
 @router.post("/mfp/snapshot", summary="Live MyFundedPerps account snapshot and rules (read-only API)")
-def mfp_snapshot(body: MfpIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
-    key = body.api_key or services.settings.mfp_api_key
-    if key is None:
-        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
-    out = mfp_api.snapshot(key.get_secret_value())
+def mfp_snapshot(body: MfpIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    out = mfp_api.snapshot(_mfp_key(body.api_key, principal, services))
     out.update(
         status="observed",
         retrieved_at=now_ms(),
@@ -178,11 +190,8 @@ class MfpHistoryIn(MfpIn):
 
 
 @router.post("/mfp/history", summary="Your trading history from the MyFundedPerps API: trades, costs, rules, odds")
-def mfp_history_route(body: MfpHistoryIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
-    key = body.api_key or services.settings.mfp_api_key
-    if key is None:
-        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
-    client = mfp_api.MfpClient(key.get_secret_value())
+def mfp_history_route(body: MfpHistoryIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    client = mfp_api.MfpClient(_mfp_key(body.api_key, principal, services))
     try:
         out = mfp_history.history(client, body.account_id, risk_amount=body.risk_amount)
     finally:
@@ -245,10 +254,7 @@ def pass_map_route(body: PassMapIn, principal: ReadPrincipal, s: SessionDep, ser
     tpd = body.trades_per_day
     account: dict[str, Any] | None = None
     if body.mfp is not None:
-        key = body.mfp.api_key or services.settings.mfp_api_key
-        if key is None:
-            raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
-        client = mfp_api.MfpClient(key.get_secret_value())
+        client = mfp_api.MfpClient(_mfp_key(body.mfp.api_key, principal, services))
         try:
             sample = mfp_history.trade_sample(client, body.mfp.account_id, risk_amount=body.mfp.risk_amount)
         finally:
@@ -305,13 +311,10 @@ class CardIn(MfpHistoryIn):
     show_account_number: bool = Field(default=False, description="show the full account number on the card")
 
 
-def _card(body: CardIn, services: Any) -> dict[str, Any]:
+def _card(body: CardIn, principal: Any, services: Any) -> dict[str, Any]:
     from nexus.risk import trader_card
 
-    key = body.api_key or services.settings.mfp_api_key
-    if key is None:
-        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
-    client = mfp_api.MfpClient(key.get_secret_value())
+    client = mfp_api.MfpClient(_mfp_key(body.api_key, principal, services))
     try:
         return trader_card.build_card(
             client,
@@ -324,8 +327,8 @@ def _card(body: CardIn, services: Any) -> dict[str, Any]:
 
 
 @router.post("/mfp/card", summary="Trader Card: a shareable summary of your MyFundedPerps account (read-only API)")
-def mfp_card(body: CardIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
-    return _card(body, services)
+def mfp_card(body: CardIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _card(body, principal, services)
 
 
 @router.post("/mfp/card/publish", summary="Publish your Trader Card at a public link (computed by this server)")
@@ -335,7 +338,10 @@ def mfp_card_publish(
     from nexus.db.models import TraderCard
 
     assert principal.user_id is not None
-    card = _card(body, services)
+    if body.api_key is None:
+        # the server's own key is the operator's account: never let a caller publish it at a public link
+        raise ValidationFailed("publishing needs your own MyFundedPerps API key (fp_test_ or fp_live_)")
+    card = _card(body, principal, services)
     row = TraderCard(
         owner_id=principal.user_id,
         environment=card["environment"],
@@ -365,14 +371,13 @@ class WhatIfIn(CopilotIn):
     target: float = Field(default=0.05, gt=0, lt=1, description="breach probability the size solver must not exceed")
 
 
-def _copilot(body: CopilotIn, services: Any, order: CopilotOrderIn | None, target: float) -> dict[str, Any]:
+def _copilot(
+    body: CopilotIn, principal: Any, services: Any, order: CopilotOrderIn | None, target: float
+) -> dict[str, Any]:
     from nexus.risk import copilot
 
-    key = body.api_key or services.settings.mfp_api_key
-    if key is None:
-        raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
     return copilot.view(
-        key.get_secret_value(),
+        _mfp_key(body.api_key, principal, services),
         body.account_id,
         order=order.model_dump() if order else None,
         target=target,
@@ -381,13 +386,13 @@ def _copilot(body: CopilotIn, services: Any, order: CopilotOrderIn | None, targe
 
 
 @router.post("/mfp/copilot", summary="Risk Copilot: live probability of touching the loss floor before the reset")
-def mfp_copilot(body: CopilotIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
-    return _copilot(body, services, None, 0.05)
+def mfp_copilot(body: CopilotIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _copilot(body, principal, services, None, 0.05)
 
 
 @router.post("/mfp/copilot/what-if", summary="Risk Copilot: test an order and find the largest size under a target")
-def mfp_copilot_what_if(body: WhatIfIn, _: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
-    return _copilot(body, services, body.order, body.target)
+def mfp_copilot_what_if(body: WhatIfIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    return _copilot(body, principal, services, body.order, body.target)
 
 
 @router.get("/copilot/calibration", summary="Out-of-sample calibration report of the Risk Copilot")

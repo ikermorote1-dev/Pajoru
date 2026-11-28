@@ -57,7 +57,7 @@ class Situation:
 def minutes_to_ny_midnight(ts_ms: int) -> int:
     now = datetime.fromtimestamp(ts_ms / 1000, tz=UTC).astimezone(NY)
     nxt = (now + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return max(1, int((nxt - now).total_seconds() // 60))
+    return max(1, int((nxt.timestamp() - now.timestamp()) // 60))  # real minutes, also on DST days
 
 
 def draw_situations(ts: np.ndarray, markets: list[str], n: int, seed: int) -> list[Situation]:
@@ -263,9 +263,16 @@ def load_minutes(
     for sym in symbols:
         npz = Path(cache_dir) / f"{sym}.npz" if cache_dir else None
         src = Path(cache_dir) / f"{sym}.sources.json" if cache_dir else None
+        cached: dict[str, Any] | None = None
         if npz and src and npz.exists() and src.exists():
             d = np.load(npz)
-            arrays = {k: d[k] for k in ("ts", "open", "high", "low", "close")}
+            cached = {k: d[k] for k in ("ts", "open", "high", "low", "close")}
+            # a cache made for a narrower range would silently shrink the study: fetch again instead
+            day = 86_400_000
+            if not len(cached["ts"]) or cached["ts"][0] > start_ms + day or cached["ts"][-1] < end_ms - day:
+                cached = None
+        if cached is not None and src is not None:
+            arrays = cached
             sources += json.loads(src.read_text())
         else:
             res = provider.fetch_bars(sym, "1m", start_ms, end_ms)

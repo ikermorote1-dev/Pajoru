@@ -61,7 +61,9 @@ class Trade:
     entry_bar: int
 
 
-def market_trades(name: str, ts: np.ndarray, o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray) -> list[Trade]:
+def market_trades(
+    name: str, ts: np.ndarray, o: np.ndarray, h: np.ndarray, lo: np.ndarray, c: np.ndarray
+) -> list[Trade]:
     fast, slow = ema(c, 20), ema(c, 50)
     prev_c = np.r_[c[0], c[:-1]]
     tr = np.maximum.reduce([h - lo, np.abs(h - prev_c), np.abs(lo - prev_c)])
@@ -106,7 +108,7 @@ def summarise(rs: np.ndarray) -> dict:
     rng = np.random.default_rng(0)
     boots = rng.choice(rs, size=(2000, len(rs)), replace=True).mean(axis=1)
     return {
-        "trades": int(len(rs)),
+        "trades": len(rs),
         "win_rate": round(float((rs > 0).mean()), 3),
         "mean_R": round(float(rs.mean()), 4),
         "ci95_mean_R": [round(float(np.quantile(boots, 0.025)), 4), round(float(np.quantile(boots, 0.975)), 4)],
@@ -167,7 +169,9 @@ def challenge(trades: list[Trade], start_ms: int, end_ms: int) -> dict:
 
 
 def main() -> None:
-    svc = Services.create(Settings(database_url="sqlite:///./var/bt/bt.db", embedded_worker=False, log_json=False), migrate=False)
+    svc = Services.create(
+        Settings(database_url="sqlite:///./var/bt/bt.db", embedded_worker=False, log_json=False), migrate=False
+    )
     all_trades: list[Trade] = []
     per_market = {}
     with svc.db.session() as s:
@@ -182,7 +186,9 @@ def main() -> None:
     rs = np.array([t.r for t in all_trades])
     by_year = {}
     for y in sorted({datetime.fromtimestamp(t.entry_ts / 1000, tz=UTC).year for t in all_trades}):
-        by_year[y] = summarise(np.array([t.r for t in all_trades if datetime.fromtimestamp(t.entry_ts / 1000, tz=UTC).year == y]))
+        by_year[y] = summarise(
+            np.array([t.r for t in all_trades if datetime.fromtimestamp(t.entry_ts / 1000, tz=UTC).year == y])
+        )
     gross = np.array([t.side * (t.exit - t.entry) / (t.stop_dist + t.entry * SIZING_BUFFER) for t in all_trades])
     first = min(t.entry_ts for t in all_trades)
     last = max(t.exit_ts for t in all_trades)

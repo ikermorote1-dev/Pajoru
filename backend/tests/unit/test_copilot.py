@@ -130,12 +130,17 @@ def test_what_if_finds_a_size_under_the_target(mfp: list[str]) -> None:
     w = out["what_if"]
     assert w["feed"] == "SOL" and w["stop"] == pytest.approx(19.6)
     assert w["max_size"] > 0 and w["p_at_max_size"] <= 0.10 and 0 <= w["p_with_order"] <= 1
-    assert w["loss_at_stop"] == pytest.approx(50 * 0.4 * 1.0005 + 0.0003 * 50 * 19.6, abs=0.01)
+    fill = 19.6 * 0.9995
+    assert w["loss_at_stop"] == pytest.approx(50 * (20.0 - fill) + 0.0003 * 50 * fill, abs=0.01)
 
 
 def test_a_feed_far_from_the_quote_is_refused(mfp: list[str]) -> None:
+    far = FakeFeed({**FEED, "ETH": 60.0, "SOL": 30.0})
+    out = copilot.view("fp_test_k", feed=far, use_stream=False, model=Model(n_paths=100))
+    assert any("within 3 %" in n for n in out["notes"])  # the held position is not priced from a wrong feed
+    order = {"market_id": "binance|SOLUSDT", "side": "buy", "stop_pct": 1.0}
     with pytest.raises(ValidationFailed, match="within 3 %"):
-        copilot.view("fp_test_k", feed=FakeFeed({**FEED, "ETH": 60.0}), use_stream=False, model=Model(n_paths=100))
+        copilot.view("fp_test_k", order=order, feed=far, use_stream=False, model=Model(n_paths=100))
 
 
 def test_levels_and_candidates_and_reset() -> None:
@@ -148,6 +153,9 @@ def test_levels_and_candidates_and_reset() -> None:
     midnight_ny = 1_795_928_400_000  # 2026-11-29 00:00 New York (05:00 UTC)
     assert copilot.minutes_to_reset(midnight_ny - 60_000)[0] == 1
     assert copilot.minutes_to_reset(midnight_ny)[0] == 1440
+    # days when New York changes clocks are 23 and 25 hours long
+    spring, autumn = 1_772_946_000_000, 1_793_505_600_000  # 2026-03-08 and 2026-11-01, 00:00 New York
+    assert copilot.minutes_to_reset(spring)[0] == 23 * 60 and copilot.minutes_to_reset(autumn)[0] == 25 * 60
 
 
 def test_a_stop_the_price_already_crossed_is_treated_as_filled(mfp: list[str]) -> None:
@@ -162,3 +170,23 @@ def test_a_stop_the_price_already_crossed_is_treated_as_filled(mfp: list[str]) -
     assert out["stops"]["unprotected"] == [] and any("through its stop" in n for n in out["notes"])
     assert out["account"]["equity"] == pytest.approx(99_000 - 40 * 50 * (0.0005 + 0.0003))
     assert out["correlation"]["markets"] == ["BTC", "ETH"]
+
+
+def test_a_market_without_a_feed_degrades_conservatively(mfp: list[str]) -> None:
+    feed = {k: v for k, v in FEED.items() if k != "ETH"}  # ETH has no public price
+    out = copilot.view("fp_test_k", feed=FakeFeed(feed), use_stream=False, model=Model(n_paths=300, seed=1))
+    eth = next(r for r in out["positions"] if r["symbol"] == "ETH")
+    assert eth["stop_status"] == "unpriced" and eth["feed"] is None and eth["p_stop"] is None
+    assert out["breach"]["complete"] is False and "ETH" in out["stops"]["unprotected"]
+    assert any("lower bound" in n for n in out["notes"])
+    crossed = {"market_id": "binance|ETHUSDT", "reduce_only": True, "trigger_price": 51.0, "bracket_role": "stop_loss"}
+    ORDERS.append(crossed)
+    try:
+        copilot.reset_sessions()
+        out = copilot.view("fp_test_k", feed=FakeFeed(feed), use_stream=False, model=Model(n_paths=300, seed=1))
+    finally:
+        ORDERS.remove(crossed)
+    eth = next(r for r in out["positions"] if r["symbol"] == "ETH")
+    assert out["breach"]["complete"] is True and eth["stop"] == 51.0
+    # short 40 at 50 stopped at 51: 40 × 1 plus slippage and commission is deducted from equity up front
+    assert out["account"]["equity"] < 99_000 - 40 and any("assumed to fill" in n for n in out["notes"])

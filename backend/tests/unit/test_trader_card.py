@@ -67,6 +67,7 @@ def test_mask_keeps_only_the_last_four_digits() -> None:
     assert mask_account_number("FP-67784337") == "FP-••••4337"
     assert mask_account_number("12345678") == "••••5678"
     assert mask_account_number(None) is None
+    assert mask_account_number("FP-1234") == "FP-••••34"  # a short number is never shown whole
 
 
 def test_edge_verdict_needs_an_interval_that_excludes_zero() -> None:
@@ -121,3 +122,13 @@ def test_fingerprint_depends_on_the_fills_not_their_order() -> None:
     changed[0]["fill_price"] = 101.5
     d3 = mfp_history.AccountData(d1.account, d1.params, changed, d1.trades, d1.r_basis)
     assert card_from(d3, environment="sandbox")["fingerprint"]["sha256"] != a
+
+
+def test_no_odds_when_the_real_risk_is_outside_the_simulated_range() -> None:
+    data = _data([True, False, False] * 10)
+    tiny = mfp_history.AccountData(
+        {**data.account, "starting_balance": 1e9}, data.params, data.fills, data.trades, data.r_basis
+    )
+    card = card_from(tiny, environment="sandbox")
+    assert card["odds"] is None and card["map"] is None
+    assert "average losing trade is" in card["odds_needs"] and "0.05%" in card["odds_needs"]

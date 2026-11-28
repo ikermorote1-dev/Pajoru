@@ -2,6 +2,32 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.7.1] — 2026-11-28
+
+### Fixed
+Found in a full correctness review of 0.4–0.7:
+- **Daylight saving.** Minutes to the New York reset were off by an hour on the two days a year the clocks change, in the copilot and in the calibration study. They now use timestamp arithmetic, with a regression test for 2026-03-08 and 2026-11-01.
+- **Server key.** The server's MyFundedPerps key (`NEXUS_MFP_API_KEY`) is used only for administrators, in every MyFundedPerps endpoint. Publishing a Trader Card always needs the caller's own key.
+- **Account-number mask.** It no longer shows a short account number in full.
+- **Loss at the stop.** It now uses the same fill price as the simulation; before, slippage on the stop distance understated it.
+- **Copilot sessions.**
+  - They are built outside the global lock, so one slow request no longer blocks other users.
+  - An explicit `account_id` must belong to the key.
+  - Idle sessions are evicted by a background thread, which closes their stream and HTTP clients.
+  - The account is re-read whenever the stream reports a change, so equity is never mixed from two moments.
+- **Positions without a public price feed** no longer break the copilot:
+  - with a stop, the stop is assumed to fill (conservative);
+  - without one, the probability is shown as a lower bound (≥).
+- **Trader Card.** It shows no chance of passing when the trader's average loss is outside the risk range the simulation covers, instead of simulating another risk.
+- **Bot Lab hand-off.** Trades per day are capped at 100, so busy bots can be sent to the Pass Map.
+- **Calibration study.** It downloads again when the cached minutes do not cover the requested range. The report is regenerated with the corrected stop-loss formula.
+- **Copilot and Mission Control pages.** They no longer show the previous account's data after switching keys, and the risk tape resets.
+- **Sandbox bot.**
+  - `--until-closed-trades` and `--deadline-hours` also work on a day the bot halted itself.
+  - Only HTTPS URLs are opened.
+  - Lint is clean.
+- **Dependencies.** `websockets` is declared as a dependency.
+
 ## [0.7.0] — 2026-11-28
 
 ### Added

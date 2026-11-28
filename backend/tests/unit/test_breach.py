@@ -40,7 +40,8 @@ def test_a_stop_above_the_floor_removes_the_breach() -> None:
     h = _hist()
     res = simulate(h, [OpenPosition("M0", 1, 1000.0, 100.0, stop=99.0)], ACCT, Model(n_paths=4000, seed=1))
     assert res["p_breach"] == 0.0 and res["positions"][0]["p_stop"] > 0.3
-    assert res["positions"][0]["loss_at_stop"] == pytest.approx(1000 * 1.0 * 1.0005 + 0.0003 * 1000 * 99.0)
+    fill = 99.0 * 0.9995  # the stop less 5 bps of slippage, as in the simulation
+    assert res["positions"][0]["loss_at_stop"] == pytest.approx(1000 * (100.0 - fill) + 0.0003 * 1000 * fill)
 
 
 def test_a_perfect_hedge_cannot_breach_and_correlated_longs_add_up() -> None:

@@ -233,7 +233,7 @@ One click simulates the evaluation under those rules. **Analyse my trading histo
 - commissions and swap;
 - where you win and lose, by market, side, New York hour and weekday;
 - the closest you came to each loss floor;
-- with 20 trades or more, your evaluation odds simulated from your own results. Pajoru only sends `GET` requests, and it never stores or logs the key. A self-hosted instance can set `NEXUS_MFP_API_KEY` instead.
+- with 20 trades or more, your evaluation odds simulated from your own results. Pajoru only sends `GET` requests, and it never stores or logs the key. A self-hosted instance can set `NEXUS_MFP_API_KEY` instead; that server key is used only for administrators, and never for publishing a Trader Card.
 
 The plan profiles (Select, Prime, Signature, Elite with a 3% daily loss limit, Elite with none) follow the firm's [official rules documentation](https://docs.myfundedperpetuals.com/guides/challenges-and-rules.md), retrieved on 2026-11-28. An account's own rules, read through the API, take precedence.
 
