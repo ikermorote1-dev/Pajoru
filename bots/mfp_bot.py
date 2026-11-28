@@ -141,6 +141,7 @@ class Bot:
         self.errors = 0
         self.state: dict[str, dict] = json.loads(STATE.read_text()) if STATE.exists() else {}
         self.universe = self.build_universe()
+        self.universe_day = datetime.now(NY).date().isoformat()
         log("start", account=accts[0]["account_number"], host=api.base, dry_run=dry_run, markets=len(self.universe),
             reserve_frac=RESERVE_FRAC, risk_pct=RISK_PCT, max_positions=MAX_POSITIONS)
 
@@ -159,12 +160,18 @@ class Bot:
             if coin is None:
                 skipped.append(s)
                 continue
-            try:
-                quote = self.api.call("GET", f"/v1/markets/{q(m['market_id'])}/quote")["data"]
-                ratio = float(mids[coin]) / float(quote["mid"])
-            except Exception as exc:
-                skipped.append(f"{s}(quote: {str(exc)[:40]})")
+            quote = None
+            for attempt in range(2):  # transient errors happen; retry once
+                try:
+                    quote = self.api.call("GET", f"/v1/markets/{q(m['market_id'])}/quote")["data"]
+                    break
+                except Exception as exc:
+                    err = str(exc)[-80:]
+                    time.sleep(3)
+            if quote is None:
+                skipped.append(f"{s}(quote: {err})")
                 continue
+            ratio = float(mids[coin]) / float(quote["mid"])
             if not 0.97 <= ratio <= 1.03:
                 skipped.append(f"{s}(price mismatch {ratio:.3f})")
                 continue
@@ -217,6 +224,8 @@ class Bot:
             return
         if self.halted_day == day:
             return
+        if self.universe_day != day:  # refresh markets (listings, transient failures) once per trading day
+            self.universe, self.universe_day = self.build_universe(), day
         if self.halted_day and self.halted_day != day:
             log("new_day_resume", day=day, room=room)
             self.halted_day = None
