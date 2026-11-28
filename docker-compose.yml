@@ -1,17 +1,18 @@
 # NEXUS Ω — full stack: TimescaleDB, Redis, API, worker, web.
 #   docker compose up -d --build
 #   docker compose --profile demo run --rm seed     # synthetic universe + real Binance archives
-# Local development defaults. Before exposing the stack: set NEXUS_ENV=production, a random NEXUS_SECRET_KEY
-# (production refuses the placeholder), NEXUS_COOKIE_SECURE=true behind TLS, and decide on registration.
+# Local development defaults. For a server use the production override (HTTPS via Caddy) and a .env file:
+#   cp .env.example .env && docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 name: nexus-omega
 
 x-backend: &backend
   build: { context: ., dockerfile: infra/docker/backend.Dockerfile }
   environment:
     NEXUS_ENV: ${NEXUS_ENV:-development}
-    NEXUS_DATABASE_URL: postgresql://nexus:nexus@db:5432/nexus
+    NEXUS_DATABASE_URL: postgresql://nexus:${NEXUS_DB_PASSWORD:-nexus}@db:5432/nexus
     NEXUS_REDIS_URL: redis://redis:6379/0
     NEXUS_SECRET_KEY: ${NEXUS_SECRET_KEY:-change-me-to-a-long-random-string-of-32-chars}
+    NEXUS_COOKIE_SECURE: ${NEXUS_COOKIE_SECURE:-false}
     NEXUS_PUBLIC_READ: ${NEXUS_PUBLIC_READ:-true}
     NEXUS_ALLOW_REGISTRATION: ${NEXUS_ALLOW_REGISTRATION:-true}
     NEXUS_EMBEDDED_WORKER: "false"
@@ -26,7 +27,7 @@ x-backend: &backend
 services:
   db:
     image: timescale/timescaledb:latest-pg16
-    environment: { POSTGRES_USER: nexus, POSTGRES_PASSWORD: nexus, POSTGRES_DB: nexus }
+    environment: { POSTGRES_USER: nexus, POSTGRES_PASSWORD: "${NEXUS_DB_PASSWORD:-nexus}", POSTGRES_DB: nexus }
     volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U nexus"], interval: 5s, timeout: 3s, retries: 20 }
     restart: unless-stopped

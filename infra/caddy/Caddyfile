@@ -1,0 +1,6 @@
+# HTTPS front door. Caddy obtains and renews the certificate for NEXUS_DOMAIN automatically
+# (for "localhost" it uses its internal CA). The web app proxies /api to the API container.
+{$NEXUS_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+}

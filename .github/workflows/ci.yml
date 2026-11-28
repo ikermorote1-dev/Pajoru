@@ -118,3 +118,26 @@ jobs:
       - run: docker build -f infra/docker/backend.Dockerfile -t nexus-omega-api .
       - run: docker build -f infra/docker/frontend.Dockerfile -t nexus-omega-web .
       - run: docker compose config --quiet
+      - name: Production stack comes up behind HTTPS, seeds and accepts a login
+        env:
+          NEXUS_DOMAIN: localhost
+          NEXUS_ENV: production
+          NEXUS_COOKIE_SECURE: "true"
+          NEXUS_SECRET_KEY: ci-only-secret-0123456789abcdef0123456789abcdef
+          NEXUS_DB_PASSWORD: ci-db-password
+        run: |
+          C="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+          $C config --quiet
+          $C up -d --build
+          for i in $(seq 1 90); do curl -fsSk https://localhost/api/v1/health && break; sleep 2; done
+          curl -fsSk https://localhost/api/v1/health | grep -q '"database":true'
+          $C run --rm -e NEXUS_DEMO_PASSWORD=ci-researcher-pass api nexus demo
+          curl -fsSk https://localhost/ -o /dev/null
+          n=$(curl -fsSk https://localhost/api/v1/series | python3 -c 'import json,sys; print(len(json.load(sys.stdin)["items"]))')
+          test "$n" -gt 0
+          curl -fsSk -c jar -H 'Content-Type: application/json' \
+            -d '{"email":"researcher@nexus.local","password":"ci-researcher-pass"}' https://localhost/api/v1/auth/login
+          curl -fsSk -b jar https://localhost/api/v1/auth/me | grep -q '"kind":"user"'
+          curl -fsSk -b jar https://localhost/api/v1/control/status | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d["status"], d["database"]); assert d["database"]["timescaledb"] and d["workers"]'
+      - if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.prod.yml logs --tail 200
