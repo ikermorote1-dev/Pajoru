@@ -1,6 +1,6 @@
 """Read-only analytics tools for agents, with an enforced permission table (System 05).
 
-Each tool wraps a deterministic NEXUS service, records the result in the evidence ledger and
+Each tool wraps a deterministic Pajoru service, records the result in the evidence ledger and
 extracts the named values the report may cite. Agents can only call tools listed for them in
 ``PERMISSIONS``; a violation raises :class:`ToolPermissionError` and is recorded.
 """
@@ -331,7 +331,7 @@ def t_events_near(s: Session, L: Ledger, agent: str, *, times: list[int], window
         values={**values, "details": matches[:10]},
         limitations=[
             "Temporal proximity is not causation.",
-            "Only events present in the NEXUS Event database are considered.",
+            "Only events present in the Pajoru Event database are considered.",
         ],
     )
 

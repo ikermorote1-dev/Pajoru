@@ -23,7 +23,7 @@ export default function Overview() {
 
   return (
     <div>
-      <PageHeader system="NEXUS Ω · Command" title="A research instrument for perpetual-futures markets"
+      <PageHeader system="Pajoru · Command" title="A research instrument for perpetual-futures markets"
         lede="Understand how markets behave, replay history without look-ahead, stress alternative scenarios and test hypotheses honestly. Every number carries its epistemic status, method, input-data hash and limitations." />
 
       <Grid cols={4} className="mb-6">

@@ -6,7 +6,7 @@ Please report vulnerabilities privately through the repository's **GitHub privat
 
 ## Design principles
 
-- **Read-only towards trading accounts.** NEXUS never asks for exchange API keys, private keys or account passwords. Hyperliquid accounts are read by **public address** through the public `info` endpoints. Other accounts are analysed from uploaded CSV statements. No MyFundedPerps account integration exists, because no official read-only API was found.
+- **Read-only towards trading accounts.** Pajoru never asks for exchange API keys, private keys or account passwords. Hyperliquid accounts are read by **public address** through the public `info` endpoints. Other accounts are analysed from uploaded CSV statements. No MyFundedPerps account integration exists, because no official read-only API was found.
 - **No scraping of private systems.** Data comes from public archives (Binance data portal, with SHA-256 verification), public APIs (Hyperliquid `info`) and user uploads.
 - **Least privilege.** Roles `viewer` < `researcher` < `admin` map to scopes `read`, `research`, `admin`. An API key can never hold a scope its owner's role lacks.
 

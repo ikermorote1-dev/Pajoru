@@ -1,6 +1,6 @@
 # nexus-omega-sdk
 
-Typed Python client for the NEXUS Ω API.
+Typed Python client for the Pajoru API.
 
 ```python
 from nexus_sdk import NexusClient

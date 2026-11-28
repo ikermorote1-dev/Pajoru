@@ -1,4 +1,4 @@
-# NEXUS Ω — Architecture
+# Pajoru — Architecture
 
 Status of this document: **living specification**. Sections describe what is built, and say so explicitly when something is planned but not yet implemented. The authoritative per-module status lives in [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
@@ -6,7 +6,7 @@ Status of this document: **living specification**. Sections describe what is bui
 
 ## 1. Purpose
 
-NEXUS Ω is an open-source research platform for perpetual-futures and crypto markets. It helps a user:
+Pajoru is an open-source research platform for perpetual-futures and crypto markets. It helps a user:
 
 1. **Understand** how a market behaves (volatility, correlation, regimes, anomalies, seasonality).
 2. **Investigate** unusual periods with traceable evidence.
@@ -39,7 +39,7 @@ flowchart LR
     R[Researcher / Trader]
     D[Developer]
   end
-  subgraph NEXUS["NEXUS Ω (modular monolith)"]
+  subgraph Pajoru["Pajoru (modular monolith)"]
     W[Web app<br/>Next.js]
     A[API<br/>FastAPI REST + WS]
     K[Worker<br/>job queue]
@@ -247,7 +247,7 @@ Next.js (App Router, TypeScript, Tailwind v4 tokens). Client-side data fetching 
 
 `docker compose up` runs TimescaleDB, Redis, API, worker and web. Local mode without Docker: `nexus serve` on SQLite. CI (GitHub Actions) runs lint, type checks, tests against Postgres/TimescaleDB and Redis service containers, dependency audits, frontend build, unit and end-to-end tests.
 
-## 11. What NEXUS Ω deliberately does not do
+## 11. What Pajoru deliberately does not do
 
 - It does not place orders or hold trading keys.
 - It does not publish predictions, price targets or "signals".

@@ -5,11 +5,11 @@ build-backend = "hatchling.build"
 [project]
 name = "nexus-omega"
 version = "0.1.0"
-description = "NEXUS Ω — open-source financial research and simulation platform for perpetual-futures markets"
+description = "Pajoru — open-source financial research and simulation platform for perpetual-futures markets"
 readme = "README.md"
 requires-python = ">=3.12"
 license = "Apache-2.0"
-authors = [{ name = "NEXUS Ω contributors" }]
+authors = [{ name = "Pajoru contributors" }]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Office/Business :: Financial :: Investment",

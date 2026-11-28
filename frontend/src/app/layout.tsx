@@ -10,7 +10,7 @@ import { Shell } from "@/components/shell/Shell";
 import { Providers } from "./providers";
 
 export const metadata: Metadata = {
-  title: { default: "NEXUS Ω — Financial Intelligence Engine", template: "%s · NEXUS Ω" },
+  title: { default: "Pajoru", template: "%s · Pajoru" },
   description: "Open-source research platform for perpetual-futures markets: market DNA, point-in-time replay, scenario simulation, evidence-locked AI investigation and prop-firm risk intelligence.",
 };
 

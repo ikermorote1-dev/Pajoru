@@ -1,4 +1,4 @@
-# NEXUS Ω API and worker image
+# Pajoru API and worker image
 FROM python:3.13-slim AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
 WORKDIR /app

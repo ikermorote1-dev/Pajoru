@@ -28,7 +28,7 @@ log = logging.getLogger(__name__)
 API_PREFIX = "/api/v1"
 
 DESCRIPTION = """
-**NEXUS Ω** — open-source research platform for perpetual-futures markets.
+**Pajoru** — open-source research platform for perpetual-futures markets.
 
 Every analytical response is an *epistemic result*: a value together with its status
 (`observed`, `calculated`, `estimated`, `hypothesis`, `simulated`, `unknown`), the method,
@@ -84,7 +84,7 @@ def create_app(settings: Settings | None = None, services: Services | None = Non
                 svc.stop_embedded_worker()
 
     app = FastAPI(
-        title="NEXUS Ω API",
+        title="Pajoru API",
         version=__version__,
         description=DESCRIPTION,
         lifespan=lifespan,

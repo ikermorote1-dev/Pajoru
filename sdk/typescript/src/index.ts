@@ -1,5 +1,5 @@
 /**
- * NEXUS Ω TypeScript SDK.
+ * Pajoru TypeScript SDK.
  *
  * Every analytical endpoint returns a {@link Result}: a value with its epistemic status
  * (observed, calculated, estimated, hypothesis, simulated, unknown) and its provenance.

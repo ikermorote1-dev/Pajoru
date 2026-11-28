@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "nexus-omega-sdk"
 version = "0.1.0"
-description = "Python client for the NEXUS Ω research API"
+description = "Python client for the Pajoru research API"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "Apache-2.0"

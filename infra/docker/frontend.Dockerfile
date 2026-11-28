@@ -1,4 +1,4 @@
-# NEXUS Ω web image (Next.js standalone output)
+# Pajoru web image (Next.js standalone output)
 FROM node:22-alpine AS deps
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./

@@ -1,4 +1,4 @@
-# NEXUS Ω — full stack: TimescaleDB, Redis, API, worker, web.
+# Pajoru — full stack: TimescaleDB, Redis, API, worker, web.
 #   docker compose up -d --build
 #   docker compose --profile demo run --rm seed     # synthetic universe + real Binance archives
 # Local development defaults. For a server use the production override (HTTPS via Caddy) and a .env file:

@@ -1,4 +1,4 @@
-"""SDK integration test against a live NEXUS server (acceptance F-1, Python side)."""
+"""SDK integration test against a live Pajoru server (acceptance F-1, Python side)."""
 
 from __future__ import annotations
 

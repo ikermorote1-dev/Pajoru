@@ -1,6 +1,6 @@
 # Contributing
 
-Thank you for helping. NEXUS Ω is research software, and contributions are judged first on whether their numbers can be trusted.
+Thank you for helping. Pajoru is research software, and contributions are judged first on whether their numbers can be trusted.
 
 ## Ground rules
 

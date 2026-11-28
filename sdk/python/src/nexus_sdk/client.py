@@ -1,4 +1,4 @@
-"""HTTP client for the NEXUS Ω API (REST + optional WebSocket replay)."""
+"""HTTP client for the Pajoru API (REST + optional WebSocket replay)."""
 
 from __future__ import annotations
 

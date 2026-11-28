@@ -1,3 +1,3 @@
 # nexus-omega (backend)
 
-Python engine and API of NEXUS Ω. See the repository README for documentation.
+Python engine and API of Pajoru. See the repository README for documentation.

@@ -4,7 +4,7 @@ MyFundedPerps (operated by Funding Perpetuals Holdings, Inc.)
 values below come from **third-party listings and the firm's press release**, retrieved on
 2026-11-27. Sources disagree on some figures. Every profile is therefore marked
 ``verified = False`` and lists its assumptions: confirm the current rules with the firm
-before relying on any result. NEXUS is not affiliated with MyFundedPerps.
+before relying on any result. Pajoru is not affiliated with MyFundedPerps.
 """
 
 from __future__ import annotations
@@ -75,6 +75,6 @@ BUILTIN_PROFILES: tuple[dict[str, Any], ...] = (
             daily_loss_pct=0.02,
             min_trading_days=5,
         ).model_dump(),
-        "source": {"notes": "Illustrative template defined by NEXUS, not any firm's rules."},
+        "source": {"notes": "Illustrative template defined by Pajoru, not any firm's rules."},
     },
 )

@@ -224,7 +224,7 @@ async def upload_csv(
     class _Upload(Provider):
         name = "upload"
         display_name = "User upload (CSV)"
-        license = "Provided by the uploading user; terms unknown to NEXUS"
+        license = "Provided by the uploading user; terms unknown to Pajoru"
         update_frequency = "manual"
         supported_resolutions = (resolution,)
 

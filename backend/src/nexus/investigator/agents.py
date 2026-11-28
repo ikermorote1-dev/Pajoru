@@ -33,7 +33,7 @@ INTENT_KEYWORDS: dict[str, tuple[str, ...]] = {
     "event": ("event", "fomc", "halving", "news", "announcement", "fed", "etf", "merge"),
 }
 SYSTEM_PROMPT = (
-    "You are part of NEXUS Ω, a financial research platform. You never predict prices or give advice. "
+    "You are part of Pajoru, a financial research platform. You never predict prices or give advice. "
     "You only use facts present in the evidence provided, cite evidence ids for every claim, and say "
     "'cause unknown' when no documented event explains an observation."
 )

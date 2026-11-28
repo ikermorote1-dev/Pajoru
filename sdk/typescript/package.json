@@ -1,7 +1,7 @@
 {
   "name": "@nexus-omega/sdk",
   "version": "0.1.0",
-  "description": "TypeScript client for the NEXUS Ω research API",
+  "description": "TypeScript client for the Pajoru research API",
   "license": "Apache-2.0",
   "type": "module",
   "main": "dist/index.js",

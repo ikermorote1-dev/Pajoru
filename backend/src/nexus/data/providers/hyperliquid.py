@@ -80,7 +80,7 @@ def coin_from_symbol(symbol: str) -> str:
 class HyperliquidProvider(Provider):
     name = "hyperliquid"
     display_name = "Hyperliquid perpetuals — public info API"
-    license = "Hyperliquid public API market data; subject to Hyperliquid terms. Not redistributed by NEXUS."
+    license = "Hyperliquid public API market data; subject to Hyperliquid terms. Not redistributed by Pajoru."
     update_frequency = "real-time API; candles available for recent history only (max 5000 per request)"
     supported_resolutions = ("1m", "5m", "15m", "30m", "1h", "4h", "1d")
     supports_funding = True

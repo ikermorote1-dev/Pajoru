@@ -1,4 +1,4 @@
-"""NEXUS Ω Python SDK."""
+"""Pajoru Python SDK."""
 
 from nexus_sdk.client import Job, NexusClient, NexusError, Result
 

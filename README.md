@@ -1,4 +1,4 @@
-# NEXUS Ω — Financial Intelligence Engine
+# Pajoru
 
 An open-source research and simulation platform for perpetual-futures markets. Twelve integrated systems take you from data to a defensible conclusion. You measure how a market behaves, replay history without look-ahead, simulate alternative histories, test strategy hypotheses against data mining, check an account against prop-firm rules, and publish research that others can re-run.
 
@@ -73,7 +73,7 @@ NEXUS_PUBLIC_READ=true nexus serve --port 8000
 cd frontend && npm ci && npm run dev              # http://localhost:3000 (proxies /api to :8000)
 ```
 
-PostgreSQL/TimescaleDB and Redis are optional (`NEXUS_DATABASE_URL`, `NEXUS_REDIS_URL`). Without them, NEXUS runs on SQLite with in-process rate limits.
+PostgreSQL/TimescaleDB and Redis are optional (`NEXUS_DATABASE_URL`, `NEXUS_REDIS_URL`). Without them, Pajoru runs on SQLite with in-process rate limits.
 
 ## Data
 

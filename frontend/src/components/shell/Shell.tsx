@@ -11,16 +11,13 @@ import { NAV } from "./nav";
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="NEXUS Ω home">
+    <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="Pajoru home">
       <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden>
         <defs><linearGradient id="lg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stopColor="#67e8f9" /><stop offset="1" stopColor="#338ced" /></linearGradient></defs>
         <circle cx="16" cy="16" r="14" fill="none" stroke="url(#lg)" strokeWidth="1.5" />
-        <path d="M9 22.5h4.2v-1.6a6.2 6.2 0 1 1 5.6 0v1.6H23" fill="none" stroke="url(#lg)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M12.5 23.5V8.5h5a4.75 4.75 0 0 1 0 9.5h-5" fill="none" stroke="url(#lg)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
-      <span className="leading-none">
-        <span className="block text-[13px] font-semibold tracking-[0.2em] text-ink">NEXUS Ω</span>
-        <span className="block text-[10px] tracking-wide text-ink-3">Financial Intelligence Engine</span>
-      </span>
+      <span className="text-[15px] font-semibold tracking-[0.18em] text-ink">PAJORU</span>
     </Link>
   );
 }

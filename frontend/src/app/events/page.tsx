@@ -34,7 +34,7 @@ export default function EventIntelligence() {
     <div>
       <PageHeader system="System 07 · Event Intelligence" title="What did markets do around documented events?"
         lede="A database of documented events — each with a named source, occurrence time, the time it became knowable and its verification status — plus event studies: abnormal returns and volatility against a pre-event baseline, with t-tests and a placebo test on random non-event dates." />
-      <Notice>Seed events are curated from public primary sources and marked <strong>curated</strong>; NEXUS never generates real-world events. Statistically detected shocks are stored separately with their cause recorded as unknown.</Notice>
+      <Notice>Seed events are curated from public primary sources and marked <strong>curated</strong>; Pajoru never generates real-world events. Statistically detected shocks are stored separately with their cause recorded as unknown.</Notice>
 
       <Grid cols={3} className="mt-4">
         <Panel title="Event database" subtitle={`${events.data?.items.length ?? 0} events`} className="lg:col-span-1 lg:self-start">

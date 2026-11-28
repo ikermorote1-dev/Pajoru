@@ -174,7 +174,7 @@ def cmd_users(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="nexus", description="NEXUS Ω research platform")
+    p = argparse.ArgumentParser(prog="nexus", description="Pajoru research platform")
     sub = p.add_subparsers(dest="command", required=True)
 
     s = sub.add_parser("serve", help="run the API server")

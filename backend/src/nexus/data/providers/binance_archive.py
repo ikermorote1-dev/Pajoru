@@ -109,7 +109,7 @@ class BinanceArchiveProvider(Provider):
     display_name = "Binance USD-M Futures — public data archive"
     license = (
         "Binance public market data (data.binance.vision); subject to Binance Terms of Use. "
-        "Not redistributed by NEXUS; downloaded by the user."
+        "Not redistributed by Pajoru; downloaded by the user."
     )
     update_frequency = "daily archives (T+1), monthly archives after month end"
     supported_resolutions = ("1m", "5m", "15m", "30m", "1h", "4h", "1d")

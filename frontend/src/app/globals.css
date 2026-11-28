@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * NEXUS Ω design tokens. Dark, navy surfaces with a restrained cyan accent.
+ * Pajoru design tokens. Dark, navy surfaces with a restrained cyan accent.
  * Series colours are the validated categorical palette (dataviz validator: all checks pass
  * on #0b1424 — worst adjacent CVD ΔE 10.1, all ≥ 3:1 contrast). Status colours are reserved
  * for good/warning/serious/critical and always ship with an icon and a label.

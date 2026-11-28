@@ -1,8 +1,8 @@
-# NEXUS Ω 0.1.0 — release notes
+# Pajoru 0.1.0 — release notes
 
 *2026-11-27*
 
-NEXUS Ω is an open-source research and simulation platform for perpetual-futures markets. Version 0.1.0 is the first complete release: twelve systems in a single modular backend, a web app, a versioned API with Python and TypeScript SDKs, Docker images and a CI pipeline.
+Pajoru is an open-source research and simulation platform for perpetual-futures markets. Version 0.1.0 is the first complete release: twelve systems in a single modular backend, a web app, a versioned API with Python and TypeScript SDKs, Docker images and a CI pipeline.
 
 ## Highlights
 
