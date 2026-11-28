@@ -152,9 +152,11 @@ class Bot:
             sys.exit("no active account for this key")
         self.acct = accts[0]["id"]
         self.halted_day: str | None = None
+        self.last_margin = 0.0
         self.blocked: dict[str, str] = {}  # market_id -> NY day it was rejected
         self.last_scan_bucket = -1
         self.errors = 0
+        self.errors_day: str | None = None
         self.state: dict[str, dict] = json.loads(STATE.read_text()) if STATE.exists() else {}
         self.universe = self.build_universe()
         self.universe_day = datetime.now(NY).date().isoformat()
@@ -202,7 +204,11 @@ class Bot:
             if quote is None:
                 skipped.append(f"{s}(quote: {err})")
                 continue
-            ratio = float(mids[coin]) / float(quote["mid"])
+            try:
+                ratio = float(mids[coin]) / float(quote["mid"])
+            except (KeyError, TypeError, ValueError, ZeroDivisionError):  # one bad quote must not stop the build
+                skipped.append(f"{s}(no usable quote mid)")
+                continue
             if not 0.97 <= ratio <= 1.03:
                 skipped.append(f"{s}(price mismatch {ratio:.3f})")
                 continue
@@ -215,7 +221,10 @@ class Bot:
     def snapshot(self) -> tuple[dict, float, float]:
         a = self.api.call("GET", f"/v1/accounts/{self.acct}")["data"]
         risk = a["risk"]
-        limit = (risk["requirements"]["daily_loss_pct"] or 0) / 100 * a["starting_balance"]
+        req = risk["requirements"]
+        limit = (req["daily_loss_pct"] or 0) / 100 * a["starting_balance"]
+        if not limit:  # no daily limit: keep the reserve on the drawdown allowance instead (as in Bot Lab)
+            return risk, limit, RESERVE_FRAC * (req.get("max_drawdown_pct") or 0) / 100 * a["starting_balance"]
         return risk, limit, RESERVE_FRAC * limit
 
     def positions(self) -> list[dict]:
@@ -226,7 +235,7 @@ class Bot:
         n, cursor = 0, None
         while True:
             page = self.api.call(
-                "GET", f"/v1/fills?account_id={self.acct}&limit=100" + (f"&cursor={cursor}" if cursor else "")
+                "GET", f"/v1/fills?account_id={q(self.acct)}&limit=100" + (f"&cursor={q(cursor)}" if cursor else "")
             )
             n += sum(
                 1
@@ -290,6 +299,11 @@ class Bot:
             self.flatten(f"daily_loss_room {room:.2f} near reserve {reserve:.2f}")
             self.halted_day = day
             return
+        dd_room = risk.get("max_drawdown_room")
+        if not limit and open_pos and reserve and dd_room is not None and dd_room <= reserve * (1 + SAFETY_FRAC):
+            self.flatten(f"max_drawdown_room {dd_room:.2f} near reserve {reserve:.2f}")
+            self.halted_day = day
+            return
         if self.finish(open_pos):  # before the halt check: the deadline also holds on a halted day
             return
         if self.halted_day == day:
@@ -299,6 +313,9 @@ class Bot:
         if self.halted_day and self.halted_day != day:
             log("new_day_resume", day=day, room=room)
             self.halted_day = None
+        if self.errors >= 5 and self.errors_day != day:  # repeated failures pause opening until the next day
+            log("errors_reset", day=day, count=self.errors)
+            self.errors = 0
         bucket = int(time.time() * 1000 // CANDLE_MS)
         if bucket == self.last_scan_bucket or self.errors >= 5:
             return
@@ -332,13 +349,15 @@ class Bot:
             time.sleep(1.0)  # Hyperliquid public rate limit (weight per minute)
         signals.sort(reverse=True)
         log("scan", signals=len(signals), free_risk=round(free, 2), slots=slots, open=len(open_pos))
+        available = float(risk["available_balance"])
         for _, mid, side, atr in signals:
-            if slots <= 0 or free <= 0:
+            if slots <= 0 or free <= 0 or available <= 0:
                 break
-            spent = self.enter(day, mid, side, atr, equity, free, risk["available_balance"])
+            spent = self.enter(day, mid, side, atr, equity, free, available)
             if spent:
                 free -= spent
                 slots -= 1
+                available -= self.last_margin  # the next entry of this scan sees the margin already used
 
     def enter(self, day: str, mid: str, side: int, atr: float, equity: float, free: float, available: float) -> float:
         m = self.universe[mid]
@@ -385,6 +404,7 @@ class Bot:
             worst_case_loss=round(worst, 2),
             free_before=round(free, 2),
         )
+        self.last_margin = size * px / lev  # set before the dry-run return, so both paths account for it
         if self.dry:
             return worst
         try:
@@ -405,9 +425,11 @@ class Bot:
         while True:
             try:
                 self.step()
-                self.errors = 0
+                if self.errors < 5:  # a run of 5 consecutive failures stops opening for the rest of the day
+                    self.errors = 0
             except Exception as exc:  # keep guarding; stop opening after repeated failures
                 self.errors += 1
+                self.errors_day = datetime.now(NY).date().isoformat()
                 log("error", count=self.errors, error=str(exc)[:500])
             time.sleep(POLL_S)
 

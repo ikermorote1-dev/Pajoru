@@ -52,3 +52,10 @@ def test_only_admins_fall_back_to_the_server_key(api: Ctx, server_key: None, pat
 def test_publishing_never_uses_the_server_key(api: Ctx, server_key: None) -> None:
     r = api.post("/api/v1/risk/mfp/card/publish", who="admin", json={})
     assert r.status_code == 422 and "your own" in r.text
+
+
+def test_an_admin_cannot_deactivate_their_own_account(api: Ctx) -> None:
+    me = api.get("/api/v1/auth/me", who="admin").json()
+    r = api.client.patch(f"/api/v1/control/users/{me['user_id']}", headers=api.h("admin"), json={"is_active": False})
+    assert r.status_code == 422 and "own account" in r.text
+    assert api.get("/api/v1/auth/me", who="admin").json()["user_id"] == me["user_id"]  # still works

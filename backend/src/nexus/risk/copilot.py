@@ -20,6 +20,7 @@ import time
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -237,7 +238,10 @@ class CopilotSession:
         if stale_book or self.book_version < 0:
             self.positions = self.client.positions(self.account_id)
             self.orders = (
-                self.client.get_page(f"/v1/orders?account_id={self.account_id}&status=working").get("data") or []
+                self.client.get_page(
+                    f"/v1/orders?{urlencode({'account_id': self.account_id, 'status': 'working'})}"
+                ).get("data")
+                or []
             )
             self.book_at, self.book_version = now, version
             self.reread["book"] = True

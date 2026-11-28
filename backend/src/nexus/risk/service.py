@@ -151,9 +151,33 @@ def ensure_builtin_profiles(s: Session) -> None:
     s.flush()
 
 
+BUILTIN_IDS = frozenset(p["id"] for p in BUILTIN_PROFILES)
+
+
+def seed_builtin_profiles(db: Any) -> None:
+    """Write the built-in profiles once, at start-up. Several processes may start together: a duplicate insert
+    from a concurrent seeder is harmless (its rows are identical), so it is rolled back and ignored."""
+    from sqlalchemy.exc import IntegrityError
+
+    try:
+        with db.session() as s:
+            ensure_builtin_profiles(s)
+    except IntegrityError:
+        pass
+
+
+def builtins_present(s: Session) -> bool:
+    rows = s.scalars(select(RuleProfile.id).where(RuleProfile.builtin.is_(True))).all()
+    return set(rows) >= BUILTIN_IDS
+
+
 def get_profile(s: Session, profile_id: str, user_id: str | None) -> RuleProfile:
-    ensure_builtin_profiles(s)
-    row = s.get(RuleProfile, LEGACY_PROFILE_IDS.get(profile_id, profile_id))
+    """Read-only lookup; the built-ins are written at start-up (and here only if a database was never seeded)."""
+    pid = LEGACY_PROFILE_IDS.get(profile_id, profile_id)
+    row = s.get(RuleProfile, pid)
+    if row is None and pid in BUILTIN_IDS:
+        ensure_builtin_profiles(s)
+        row = s.get(RuleProfile, pid)
     if row is None or (not row.builtin and row.owner_id != user_id):
         raise NotFound("rule profile not found")
     return row

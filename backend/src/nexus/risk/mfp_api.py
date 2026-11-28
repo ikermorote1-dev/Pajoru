@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 from typing import Any
+from urllib.parse import quote
 
 from nexus.core.errors import ProviderError, ValidationFailed
 from nexus.data.providers.base import HttpClient
@@ -69,13 +70,13 @@ class MfpClient:
         return list(self._get("/v1/accounts") or [])
 
     def account(self, account_id: str) -> dict[str, Any]:
-        return dict(self._get(f"/v1/accounts/{account_id}"))
+        return dict(self._get(f"/v1/accounts/{quote(str(account_id), safe='')}"))
 
     def policy(self, account_id: str) -> dict[str, Any]:
-        return dict(self._get(f"/v1/accounts/{account_id}/trading-policy"))
+        return dict(self._get(f"/v1/accounts/{quote(str(account_id), safe='')}/trading-policy"))
 
     def positions(self, account_id: str) -> list[dict[str, Any]]:
-        return list(self._get(f"/v1/positions?account_id={account_id}") or [])
+        return list(self._get(f"/v1/positions?account_id={quote(str(account_id), safe='')}") or [])
 
     def close(self) -> None:
         self.http.close()

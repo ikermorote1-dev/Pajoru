@@ -21,6 +21,7 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from typing import Any
+from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 import numpy as np
@@ -97,7 +98,8 @@ def fetch_fills(client: MfpClient, account_id: str, max_fills: int = MAX_FILLS) 
     fills: list[dict[str, Any]] = []
     cursor: str | None = None
     while len(fills) < max_fills:
-        page = client.get_page(f"/v1/fills?account_id={account_id}&limit=100" + (f"&cursor={cursor}" if cursor else ""))
+        query = {"account_id": account_id, "limit": 100, **({"cursor": cursor} if cursor else {})}
+        page = client.get_page(f"/v1/fills?{urlencode(query)}")  # cursors are opaque: encode them
         fills.extend(page.get("data") or [])
         cursor = page.get("next_cursor")
         if not page.get("has_more") or not cursor:
@@ -288,7 +290,8 @@ def summarise_account(data: AccountData, *, seed: int = 1) -> dict[str, Any]:
         dtype=np.int64,
     )
     eq = start + np.r_[0.0, np.cumsum([t.net for t in closes])]
-    other = float(account.get("balance", start)) - float(eq[-1])  # swap and other charges not in fills
+    balance = account.get("balance")
+    other = float(balance if balance is not None else start) - float(eq[-1])  # swap and other charges not in fills
     compliance = None
     if len(ts) >= 2:
         ev = evaluate(params, ts, eq)

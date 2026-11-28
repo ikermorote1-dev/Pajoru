@@ -185,7 +185,7 @@ The Risk Copilot answers the question a prop trader asks all day: *what is the c
 | **Risk Copilot** | **0.119** | **0.40** | 0.012 | **0.891** | **0.99** |
 | Gaussian, constant volatility | 0.124 | 0.37 | 0.026 | 0.881 | 1.01 |
 | Without the in-minute correction | 0.120 | 0.40 | **0.009** | 0.889 | 0.99 |
-| Rule: loss at stops vs room | 0.539 | −1.72 | 0.539 | 0.626 | 0.20 |
+| Rule: loss at stops vs room | 0.542 | −1.73 | 0.542 | 0.628 | 1.60 |
 
 When the copilot says 25 %, the floor was touched in 26 % of the cases; at 45 %, in 48 %. Every bin of the reliability diagram contains its forecast within the 95 % interval. Removing the in-minute correction gives a slightly lower calibration error but worse Brier score, log loss and AUC. The study covers crypto perpetuals only; reproduce it with `nexus calibrate-breach --workers 4 --out report.json`.
 

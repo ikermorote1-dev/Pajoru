@@ -2,6 +2,32 @@
 
 All notable changes are recorded here. Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning: [SemVer](https://semver.org/). The HTTP API is versioned separately under `/api/v1`, and breaking changes are guarded by the OpenAPI contract test.
 
+## [0.7.2] — 2026-11-28
+
+### Fixed
+Found in a full correctness review of 0.1–0.3. Each fix has a regression test in `tests/unit/test_review_fixes.py` or `tests/api/test_api_mfp_keys.py`:
+- **Database commits.** Writes are committed before the response is sent (`Depends(get_session, scope="function")`, FastAPI ≥ 0.121). A 2xx can no longer hide a failed commit, and a job id returned by a 202 is readable at once.
+- **Rule evaluation.**
+  - A breach after the profit target no longer turns a passed evaluation into a failed one.
+  - The pass waits for the minimum number of trading days.
+- **Bot Lab evaluation runs.**
+  - Trades still open after the last entry are settled.
+  - A run that was only briefly out of room is no longer reported as stalled.
+  - Grids are size-checked before they are built.
+  - Parameters that cannot work (period 0, fast 0) are refused instead of crashing.
+- **MyFundedPerps client.** Cursors, account ids and order queries are URL-encoded, and a null balance falls back to the starting balance.
+- **LLM budget.** Calls that fail after being billed now count against the monthly budget. A model missing from the price list is priced as the configured model.
+- **Control Center.**
+  - The usage view flushes the real telemetry recorder.
+  - An admin cannot deactivate their own account.
+- **Rule profiles.** Built-in profiles are written once at start-up, and lookups are read-only. Concurrent first requests no longer race on inserts.
+- **Sandbox bot.**
+  - Accounts without a daily loss limit keep a drawdown reserve and can be flattened.
+  - After five consecutive failures the bot pauses until the next New York day.
+  - A market with a bad quote is skipped instead of stopping the market list.
+  - Several entries in one scan account for the margin already used.
+- **Bot backtest.** It settles trades still open at the end. Its description now states that the live bot's emergency close-all is not modelled.
+
 ## [0.7.1] — 2026-11-28
 
 ### Fixed

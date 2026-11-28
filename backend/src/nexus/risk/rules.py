@@ -83,6 +83,32 @@ def trading_day_index(ts: IntArray, tz: str, reset_hour: int) -> IntArray:
     return out
 
 
+def _pass_index(
+    params: RuleParams, ts: IntArray, equity: FloatArray, days: IntArray, fill_ts: IntArray | None, size: float
+) -> int | None:
+    """First observation at or above the target once the minimum number of trading days is reached."""
+    if not params.profit_target_pct:
+        return None
+    target_eq = round(size * (1 + params.profit_target_pct), 2)
+    hit = np.flatnonzero(equity >= target_eq)
+    if not len(hit):
+        return None
+    if params.min_trading_days <= 0:
+        return int(hit[0])
+    if fill_ts is not None and len(fill_ts):
+        fts = np.sort(np.asarray(fill_ts))
+        fill_days = trading_day_index(fts, params.daily_reset_timezone, params.daily_reset_hour)
+        for i in hit:
+            if len(set(fill_days[fts <= ts[i]].tolist())) >= params.min_trading_days:
+                return int(i)
+        return None
+    changed = np.r_[0.0, np.diff(equity)] != 0
+    for i in hit:
+        if len(set(days[: i + 1][changed[: i + 1]].tolist())) >= params.min_trading_days:
+            return int(i)
+    return None
+
+
 def evaluate(
     params: RuleParams,
     ts: IntArray,
@@ -130,7 +156,10 @@ def evaluate(
 
     breaches: list[Breach] = []
     failed_at: int | None = None
-    for i in range(len(equity)):
+    # A rule breach after the evaluation was already passed does not undo the pass.
+    pass_idx = _pass_index(params, ts, equity, days, fill_ts, size)
+    scan_end = len(equity) if pass_idx is None else pass_idx + 1
+    for i in range(scan_end):
         if equity[i] <= floor[i]:
             breaches.append(
                 Breach(
@@ -190,16 +219,14 @@ def evaluate(
 
     target_eq = round(size * (1 + params.profit_target_pct), 2) if params.profit_target_pct else None
     passed_at: int | None = None
-    if failed_at is None and target_eq is not None:
-        hit = np.flatnonzero(equity >= target_eq)
-        if len(hit):
-            consistent = (
-                params.consistency_max_day_share is None
-                or consistency["best_day_share"] is None
-                or consistency["best_day_share"] <= params.consistency_max_day_share
-            )
-            if trading_days >= params.min_trading_days and consistent:
-                passed_at = int(ts[hit[0]])
+    if failed_at is None and pass_idx is not None:
+        consistent = (
+            params.consistency_max_day_share is None
+            or consistency["best_day_share"] is None
+            or consistency["best_day_share"] <= params.consistency_max_day_share
+        )
+        if consistent:
+            passed_at = int(ts[pass_idx])
     if failed_at is None and params.time_limit_days is not None:
         elapsed_days = (int(ts[-1]) - int(ts[0])) / 86_400_000
         if elapsed_days > params.time_limit_days and passed_at is None:

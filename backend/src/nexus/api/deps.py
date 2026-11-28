@@ -128,7 +128,9 @@ def require(scope: Scope) -> Callable[..., Principal]:
 
 
 ServicesDep = Annotated[Services, Depends(get_services)]
-SessionDep = Annotated[Session, Depends(get_session)]
+# scope="function": commit before the response is sent, so a 2xx means the writes are durable and a job id
+# returned to the client can be polled at once (the default "request" scope commits after the response).
+SessionDep = Annotated[Session, Depends(get_session, scope="function")]
 ReadPrincipal = Annotated[Principal, Depends(require(Scope.READ))]
 ResearchPrincipal = Annotated[Principal, Depends(require(Scope.RESEARCH))]
 AdminPrincipal = Annotated[Principal, Depends(require(Scope.ADMIN))]

@@ -72,7 +72,12 @@ class LLMResponse:
 
 
 class ProviderFailure(Exception):
-    pass
+    """A provider call that produced no usable output. ``cost_usd`` is what the call was billed anyway."""
+
+    def __init__(self, message: str, *, cost_usd: float = 0.0, model: str | None = None) -> None:
+        super().__init__(message)
+        self.cost_usd = cost_usd
+        self.model = model
 
 
 class LLMProvider(Protocol):
@@ -148,24 +153,28 @@ class AnthropicProvider:
         cache_read = int(getattr(usage, "cache_read_input_tokens", 0) or 0)
         cache_write = int(getattr(usage, "cache_creation_input_tokens", 0) or 0)
         served_model = str(getattr(resp, "model", self.model))
+        # A server-side fallback can answer with a model missing from PRICES: price it as the configured model
+        # rather than as free, so the monthly budget still counts it.
+        priced_as = served_model if served_model in PRICES else self.model
+        cost = cost_usd(priced_as, in_tok, out_tok, cache_read, cache_write)
         if resp.stop_reason == "refusal":
-            raise ProviderFailure("model declined the request (refusal)")
+            raise ProviderFailure("model declined the request (refusal)", cost_usd=cost, model=served_model)
         if resp.stop_reason == "max_tokens":
-            raise ProviderFailure("output truncated at max_tokens")
+            raise ProviderFailure("output truncated at max_tokens", cost_usd=cost, model=served_model)
         text = next((str(getattr(b, "text", "")) for b in resp.content if getattr(b, "type", None) == "text"), None)
         if text is None:
-            raise ProviderFailure("no text block in response")
+            raise ProviderFailure("no text block in response", cost_usd=cost, model=served_model)
         try:
             data = json.loads(text)
         except json.JSONDecodeError as exc:
-            raise ProviderFailure("response is not valid JSON") from exc
+            raise ProviderFailure("response is not valid JSON", cost_usd=cost, model=served_model) from exc
         return LLMResponse(
             data=data,
             provider=self.name,
             model=served_model,
             input_tokens=in_tok,
             output_tokens=out_tok,
-            cost_usd=cost_usd(served_model, in_tok, out_tok, cache_read, cache_write),
+            cost_usd=cost,
             latency_ms=latency,
         )
 
@@ -215,6 +224,8 @@ class ProviderChain:
         resp: LLMResponse | None = None,
         error: str | None = None,
         latency_ms: int = 0,
+        billed_usd: float = 0.0,
+        billed_model: str | None = None,
     ) -> None:
         if self.db is None:
             return
@@ -224,10 +235,10 @@ class ProviderChain:
                     investigation_id=investigation_id,
                     agent=agent,
                     provider=provider.name,
-                    model=resp.model if resp else provider.model,
+                    model=resp.model if resp else (billed_model or provider.model),
                     input_tokens=resp.input_tokens if resp else 0,
                     output_tokens=resp.output_tokens if resp else 0,
-                    cost_usd=resp.cost_usd if resp else 0.0,
+                    cost_usd=resp.cost_usd if resp else billed_usd,
                     latency_ms=resp.latency_ms if resp else latency_ms,
                     status=status,
                     error=(error or "")[:2000] or None,
@@ -241,15 +252,29 @@ class ProviderChain:
                 attempts.append({"provider": provider.name, "status": "skipped", "reason": "monthly budget reached"})
                 continue
             t0 = time.perf_counter()
+            resp_: LLMResponse | None = None
             try:
-                resp = provider.complete(req)
+                resp_ = provider.complete(req)
                 if req.validate is not None:
-                    req.validate(resp.data)
+                    req.validate(resp_.data)
+                resp = resp_
             except Exception as exc:  # any provider failure → next provider
                 latency = int((time.perf_counter() - t0) * 1000)
                 reason = f"{type(exc).__name__}: {exc}"
                 attempts.append({"provider": provider.name, "status": "failed", "reason": reason})
-                self._record(investigation_id, req.agent, provider, "failed", error=reason, latency_ms=latency)
+                # the tokens of a failed call are billed too: count them against the monthly budget
+                billed = resp_.cost_usd if resp_ is not None else float(getattr(exc, "cost_usd", 0.0) or 0.0)
+                billed_model = resp_.model if resp_ is not None else getattr(exc, "model", None)
+                self._record(
+                    investigation_id,
+                    req.agent,
+                    provider,
+                    "failed",
+                    error=reason,
+                    latency_ms=latency,
+                    billed_usd=billed,
+                    billed_model=billed_model,
+                )
                 if provider.name == "offline":
                     raise
                 continue

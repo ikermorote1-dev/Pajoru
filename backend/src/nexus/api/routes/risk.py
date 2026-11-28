@@ -28,7 +28,8 @@ def _out(res: Any) -> dict[str, Any]:
 
 @router.get("/profiles", summary="Built-in and personal rule profiles")
 def list_profiles(principal: ReadPrincipal, s: SessionDep) -> dict[str, Any]:
-    service.ensure_builtin_profiles(s)
+    if not service.builtins_present(s):  # a database that was never seeded (start-up seeds it)
+        service.ensure_builtin_profiles(s)
     return {"items": service.profiles(s, principal.user_id)}
 
 

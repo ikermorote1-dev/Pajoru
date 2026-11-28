@@ -222,10 +222,10 @@ def summarise(rs: FloatArray, seed: int = 0) -> dict[str, Any]:
 
 def _valid(kind: str, p: dict[str, float]) -> bool:
     if kind == "ema_cross":
-        return p["fast"] < p["slow"]
+        return 1 <= p["fast"] < p["slow"]
     if kind == "rsi_reversion":
-        return 0 < p["lower"] < p["upper"] < 100
-    return p.get("lookback", 2) >= 2
+        return int(p["period"]) >= 1 and 0 < p["lower"] < p["upper"] < 100
+    return int(p.get("lookback", 2)) >= 2
 
 
 def expand_grid(kind: str, grid: dict[str, list[float]] | None) -> list[dict[str, float]]:
@@ -235,6 +235,9 @@ def expand_grid(kind: str, grid: dict[str, list[float]] | None) -> list[dict[str
     if unknown:
         raise ValidationFailed(f"unknown parameters for {kind}: {sorted(unknown)}")
     keys = sorted(merged)
+    total = math.prod(len(merged[k]) for k in keys)
+    if total > 50 * MAX_COMBOS:  # refuse before materialising a huge Cartesian product
+        raise ValidationFailed(f"the grid must have 1–{MAX_COMBOS} combinations", details={"combinations": total})
     combos = [dict(zip(keys, vals, strict=True)) for vals in itertools.product(*(merged[k] for k in keys))]
     combos = [p for p in combos if _valid(kind, p)]  # combinations that cannot work are dropped
     if not combos or len(combos) > MAX_COMBOS:
@@ -282,8 +285,11 @@ def challenge_runs(
         eq, day, day_start = size, s0 // day_ms, size
         open_: list[tuple[Trade, float]] = []
         result, last_ts, stalled = "unresolved", s0, False
-        for t in (x for x in ordered if x.entry_ts >= s0):
-            for tr, risk in sorted([o for o in open_ if o[0].exit_ts <= t.entry_ts], key=lambda o: o[0].exit_ts):
+
+        def settle(open_: list[tuple[Trade, float]], until_ts: float) -> None:
+            """Apply the exits of open trades up to ``until_ts`` (in exit order), checking the rules."""
+            nonlocal eq, day, day_start, last_ts, result
+            for tr, risk in sorted([o for o in open_ if o[0].exit_ts <= until_ts], key=lambda o: o[0].exit_ts):
                 open_.remove((tr, risk))
                 if tr.exit_ts // day_ms != day:
                     day, day_start = tr.exit_ts // day_ms, eq
@@ -296,7 +302,10 @@ def challenge_runs(
                 elif eq >= target:
                     result = "pass"
                 if result != "unresolved":
-                    break
+                    return
+
+        for t in (x for x in ordered if x.entry_ts >= s0):
+            settle(open_, t.entry_ts)
             if result != "unresolved":
                 break
             if t.entry_ts // day_ms != day:
@@ -312,6 +321,9 @@ def challenge_runs(
                     break  # no room left above the drawdown reserve: the bot cannot trade again
                 continue
             open_.append((t, risk))
+            stalled = False  # a trade opened again: an earlier lack of room was temporary
+        if result == "unresolved":
+            settle(open_, math.inf)  # trades still open after the last entry close at their recorded exits
         if result == "unresolved" and stalled:
             result = "stalled"
         outcomes.append(

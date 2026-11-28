@@ -7,9 +7,13 @@ fills at the open. Costs: 0.03 % commission per fill, 1 bp entry slippage, 2 bp 
 of notional per day charged hourly (MyFundedPerps crypto rates).
 
 Portfolio: the bot's sizing and risk guard (0.25 % of equity per trade, at most 8 positions, worst-case
-losses of open trades within the daily budget above the 40 % reserve, emergency flatten) under the sandbox
+losses of open trades within the daily budget above the 40 % reserve) under the sandbox
 account's rules: profit target 8 %, daily loss 4 % of starting balance from start-of-day equity (reset at
 midnight New York), static drawdown 6 %. A new evaluation starts on the first day of every month.
+
+Not modelled: the live bot's emergency close-all when equity nears the reserve. Here the bot only stops
+opening for the rest of the day and open trades run to their stop or target, so the results are more
+pessimistic than the live bot (a run can end as fail_daily where the live bot would have flattened first).
 
 Usage: python backtest_mfp_bot.py  (reads the Pajoru database at var/bt/bt.db)
 """
@@ -132,6 +136,8 @@ def challenge(trades: list[Trade], start_ms: int, end_ms: int) -> dict:
     events.sort(key=lambda x: (x[0], x[1]))
     pending_exits: list[tuple[int, Trade, float]] = []
     taken = 0
+    # a final sentinel settles the trades still open after the last entry (they exit at their recorded bar)
+    events.append((max((p.exit_ts for p in cand), default=end_ms) + 1, 2, None))
     for ts, _, t in events:
         # settle exits up to now
         for ex in sorted([p for p in pending_exits if p[0] <= ts], key=lambda p: p[0]):
@@ -150,7 +156,9 @@ def challenge(trades: list[Trade], start_ms: int, end_ms: int) -> dict:
             if equity >= target:
                 return {"result": "pass", "days": (ex[0] - start_ms) / 86_400_000, "trades": taken}
             if equity - (day_start - daily_limit) <= reserve + safety and open_:
-                halted = day  # emergency: the bot stops opening for the rest of the day
+                halted = day  # stop opening for the rest of the day (the live bot would also close all)
+        if t is None:
+            break
         d = ny_day(ts)
         if d != day:
             day, day_start, halted = d, equity, None

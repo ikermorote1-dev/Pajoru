@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "nexus-omega"
-version = "0.7.1"
+version = "0.7.2"
 description = "Pajoru — open-source financial research and simulation platform for perpetual-futures markets"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -16,7 +16,7 @@ classifiers = [
   "Topic :: Scientific/Engineering :: Information Analysis",
 ]
 dependencies = [
-  "fastapi>=0.115",
+  "fastapi>=0.121",
   "uvicorn[standard]>=0.30",
   "pydantic>=2.7",
   "pydantic-settings>=2.3",

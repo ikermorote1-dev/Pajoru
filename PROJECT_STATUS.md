@@ -1,6 +1,6 @@
 # Project status
 
-**Version 0.7.0 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
+**Version 0.7.2 · 2026-11-28.** Stages A–H of the [roadmap](ROADMAP.md) are complete. This page records what works, how it was verified, and what is still open. Every claim below points to an automated test or to a check that was actually run. Nothing here is a plan written as if it were done.
 
 ## The twelve systems
 
@@ -23,7 +23,7 @@
 
 | Check | This container | CI (GitHub Actions) |
 |-------|----------------|---------------------|
-| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 339 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
+| Backend + Python SDK tests (SQLite + PostgreSQL + Redis) | ✔ 356 passed (PostgreSQL 16, Redis 7) | ✔ 267 passed on **TimescaleDB** + Redis at `4b90fb5`; line coverage 86 % |
 | Concurrent migrations (3 processes, empty DB) | ✔ PostgreSQL, 5 repeated runs | ✔ TimescaleDB |
 | ruff, ruff format, mypy --strict (134 files) | ✔ | ✔ |
 | Frontend: ESLint, `tsc`, Vitest, `next build` | ✔ 15 unit tests | ✔ |

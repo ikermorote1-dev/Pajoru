@@ -4,13 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel
 
 from nexus.api.deps import AdminPrincipal, ReadPrincipal, ServicesDep, SessionDep
 from nexus.api.schemas import ERROR_RESPONSES
 from nexus.control import service, users
-from nexus.core.errors import NotFound
+from nexus.core.errors import NotFound, ValidationFailed
 from nexus.core.security import Role
 from nexus.db.models import ErrorEvent, User
 
@@ -67,9 +67,9 @@ def resolve(fingerprint: str, _: AdminPrincipal, s: SessionDep) -> dict[str, boo
 
 @router.get("/usage", summary="API usage analytics (admin)")
 def usage(
-    _: AdminPrincipal, s: SessionDep, services: ServicesDep, hours: int = Query(24, ge=1, le=24 * 90)
+    request: Request, _: AdminPrincipal, s: SessionDep, hours: int = Query(24, ge=1, le=24 * 90)
 ) -> dict[str, Any]:
-    telemetry = getattr(services, "_telemetry", None)
+    telemetry = getattr(request.app.state, "telemetry", None)  # created in the app lifespan
     if telemetry is not None:
         telemetry.flush()
     return service.usage(s, hours=hours)
@@ -94,5 +94,7 @@ def patch_user(user_id: str, body: UserPatch, principal: AdminPrincipal, s: Sess
     if user is None:
         raise NotFound("user not found")
     if body.is_active is not None:
+        if user_id == principal.user_id and not body.is_active:
+            raise ValidationFailed("admins cannot deactivate their own account")
         user.is_active = body.is_active
     return {"id": user.id, "role": user.role, "is_active": user.is_active}

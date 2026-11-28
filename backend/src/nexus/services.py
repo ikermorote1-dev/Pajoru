@@ -38,6 +38,9 @@ class Services:
         db = Database(settings.database_url)
         if migrate:
             init_schema(db)
+            from nexus.risk.service import seed_builtin_profiles
+
+            seed_builtin_profiles(db)
         store: ObjectStore = MemoryObjectStore() if memory_store else LocalObjectStore(settings.object_store_path)
         services = cls(
             settings=settings,
