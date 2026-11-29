@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 const PAGES: Array<[string, RegExp]> = [
-  ["/", /^Pajoru$/],
+  ["/", /Risk tools for prop-firm evaluations/],
   ["/dna", /Volatility & regimes/],
   ["/twin", /Correlations/],
   ["/time-machine", /Replay/],
