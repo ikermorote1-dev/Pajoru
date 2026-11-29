@@ -41,7 +41,10 @@ ENV NEXUS_DATABASE_URL=sqlite:////home/user/app/data/pajoru.db \
     NEXUS_ENV=production \
     NEXUS_COOKIE_SECURE=true \
     NEXUS_API_URL=http://127.0.0.1:8000 \
+    FORWARDED_ALLOW_IPS="*" \
     NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+# Visitors reach the app through Hugging Face's proxy; trusting its X-Forwarded-For gives each visitor their
+# own rate-limit budget instead of one budget shared by everyone. Only that proxy can reach this port.
 # Demo data is loaded while the image is built, so the Space starts in seconds. The key used here is
 # thrown away: seeding stores no accounts and nothing signed with it.
 RUN mkdir -p data && NEXUS_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") \

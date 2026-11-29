@@ -93,6 +93,10 @@ jobs:
           NEXUS_PUBLIC_READ: "true"
           NEXUS_DEMO_PASSWORD: e2e-researcher-pass
           NEXUS_DEMO_ADMIN_PASSWORD: e2e-admin-password
+          # every test comes from 127.0.0.1: one shared bucket would throttle the later flows. Rate limits
+          # themselves are covered by the API tests.
+          NEXUS_RATE_LIMIT_CAPACITY: "5000"
+          NEXUS_RATE_LIMIT_REFILL_PER_S: "100"
         run: |
           pip install -e .
           nexus demo

@@ -43,7 +43,7 @@ cd sdk/typescript && npm ci && npm test
 cd frontend && npm ci && npm run lint && npm run typecheck && npm test && npm run build
 
 # end to end
-export NEXUS_PUBLIC_READ=true NEXUS_DEMO_PASSWORD=e2e-researcher-pass
+export NEXUS_PUBLIC_READ=true NEXUS_DEMO_PASSWORD=e2e-researcher-pass NEXUS_RATE_LIMIT_CAPACITY=5000 NEXUS_RATE_LIMIT_REFILL_PER_S=100
 (cd backend && nexus demo && nexus serve --port 8000 &)
 (cd frontend && npm run build && npm start &)
 cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
