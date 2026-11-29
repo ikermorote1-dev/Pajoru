@@ -36,6 +36,8 @@ RUN pip install ./backend
 COPY --from=web --chown=user /src/frontend/.next/standalone ./web
 COPY --from=web --chown=user /src/frontend/.next/static ./web/.next/static
 COPY --from=web --chown=user /src/frontend/public ./web/public
+# WORKDIR is created as root: give the app folder (database, object store) to the user that runs it
+RUN mkdir -p /home/user/app/data && chown -R user:user /home/user/app
 USER user
 ENV NEXUS_DATABASE_URL=sqlite:////home/user/app/data/pajoru.db \
     NEXUS_OBJECT_STORE_PATH=/home/user/app/data/objects \
@@ -49,7 +51,7 @@ ENV NEXUS_DATABASE_URL=sqlite:////home/user/app/data/pajoru.db \
 # own rate-limit budget instead of one budget shared by everyone. Only that proxy can reach this port.
 # Demo data is loaded while the image is built, so the Space starts in seconds. The key used here is
 # thrown away: seeding stores no accounts and nothing signed with it.
-RUN mkdir -p data && NEXUS_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") \
+RUN NEXUS_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") \
     nexus demo --real --real-start 2025-01-01 \
       --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT LINKUSDT AVAXUSDT --no-users
 EXPOSE 7860
