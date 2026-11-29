@@ -234,7 +234,7 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
             xFormat={(x) => `${(x * 100).toFixed(2)} %`} yFormat={(y) => `${Math.round(y * 100)} %`}
             series={[
               { id: "fixed", label: "Fixed risk", points: v.fixed_curve.map((c) => [c.risk, c.p_pass]) },
-              { id: "policy", label: "Policy", dashed: true, color: "#d4ad62", points: [[v.fixed_curve[0]?.risk ?? 0, v.optimal.p_pass], [v.fixed_curve[v.fixed_curve.length - 1]?.risk ?? 0.03, v.optimal.p_pass]] },
+              { id: "policy", label: "Policy", dashed: true, color: "#f2b544", points: [[v.fixed_curve[0]?.risk ?? 0, v.optimal.p_pass], [v.fixed_curve[v.fixed_curve.length - 1]?.risk ?? 0.03, v.optimal.p_pass]] },
             ]}
             bands={[{ id: "ci", label: "95 % interval", lo: v.fixed_curve.map((c) => [c.risk, Math.max(0, c.p_pass - 1.96 * c.se)]), hi: v.fixed_curve.map((c) => [c.risk, Math.min(1, c.p_pass + 1.96 * c.se)]) }]} />
         </Panel>

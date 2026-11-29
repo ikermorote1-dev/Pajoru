@@ -83,7 +83,7 @@ export default function MarketTwin() {
             {frames.length > 1 ? (
               <div className="mt-3 flex items-center gap-3">
                 <span className="font-mono text-[11px] text-ink-3">{date(frames[0].end)}</span>
-                <input aria-label="Timeline" type="range" min={0} max={frames.length - 1} value={idx} onChange={(e) => { setPlaying(false); setFrameIdx(Number(e.target.value)); }} className="flex-1 accent-[#d4ad62]" />
+                <input aria-label="Timeline" type="range" min={0} max={frames.length - 1} value={idx} onChange={(e) => { setPlaying(false); setFrameIdx(Number(e.target.value)); }} className="flex-1 accent-[#f2b544]" />
                 <span className="font-mono text-[11px] text-ink-3">{date(frames[frames.length - 1].end)}</span>
               </div>
             ) : null}

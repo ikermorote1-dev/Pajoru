@@ -53,13 +53,13 @@ cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
 
 | Check | Result |
 |---|---|
-| Backend tests | 0.14.0: 390 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
+| Backend tests | 0.15.0: 390 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
 | ruff, ruff format, mypy --strict | clean |
 | Frontend lint, types, unit tests, build | clean, 15 unit tests |
-| Playwright | 31 of 31 (0.14.0) |
+| Playwright | 31 of 31 (0.15.0) |
 | `pip-audit`, `npm audit` | no known vulnerabilities (CI) |
 | Docker images and the production stack (Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | built and started in CI, including an HTTPS login |
-| Accessibility (axe-core 4.10.3, WCAG 2.1 A/AA, contrast included) | 0 violations on all 19 pages with the 0.8.0 colours, signed out. Signed-in result states were last scanned before 0.8.0 |
+| Accessibility (axe-core 4.10.3, WCAG 2.1 A/AA, contrast included) | 0 violations on 20 pages with the 0.15.0 colours, signed out |
 
 The Actions tab has the result for every commit.
 
@@ -76,4 +76,4 @@ The Actions tab has the result for every commit.
 - A live call to the Anthropic API. Only a mocked client ran.
 - A deployment on a real server and domain. CI starts the same stack with a local certificate.
 - Frame rate of the 3-D correlation view at 200 nodes.
-- A manual screen-reader pass, and an accessibility scan of signed-in result states with the 0.8.0 colours.
+- A manual screen-reader pass, and an accessibility scan of signed-in result states with the 0.15.0 colours.

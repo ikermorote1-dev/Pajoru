@@ -35,8 +35,8 @@ const px = (v: number) => (v >= 1000 ? v.toFixed(1) : v >= 1 ? v.toFixed(3) : v.
 
 function Box({ title, tag, tagTone = "text-ink-3", className = "", children }: { title: string; tag?: ReactNode; tagTone?: string; className?: string; children: ReactNode }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-md border border-[#2a2c31] bg-[#131416]/90 ${className}`}>
-      <header className="flex items-center justify-between gap-2 border-b border-[#2a2c31] px-3 py-1.5">
+    <section className={`flex min-w-0 flex-col rounded-md border border-line frame ${className}`}>
+      <header className="flex items-center justify-between gap-2 border-b border-line px-3 py-1.5">
         <h2 className="text-xs font-semibold text-ink">{title}</h2>
         {tag ? <span className={`${LABEL} ${tagTone}`}>{tag}</span> : null}
       </header>
@@ -69,14 +69,14 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
           <div><p className={LABEL}>Avg hold</p><p className="font-mono text-sm text-ink">{s.avg_hold_hours === null ? "—" : `${s.avg_hold_hours.toFixed(1)}h`}</p></div>
         </div>
         <div className="mt-3 flex items-center justify-between text-[11px] text-ink-3"><span>Margin in use {pctS(s.margin_in_use, 0)}</span><span>{s.wins}W / {s.losses}L</span></div>
-        <div className="mt-1 h-1.5 rounded bg-[#24262b]"><div className="h-1.5 rounded bg-accent" style={{ width: `${Math.min(100, (s.margin_in_use ?? 0) * 100)}%` }} /></div>
+        <div className="mt-1 h-1.5 rounded bg-surface-3"><div className="h-1.5 rounded bg-accent" style={{ width: `${Math.min(100, (s.margin_in_use ?? 0) * 100)}%` }} /></div>
       </Box>
 
       <Box title="Chance of passing, trade by trade" tag={d.pass_path.available ? `risk policy · ${d.pass_path.days} days left` : "needs more trades"} tagTone={d.pass_path.available ? "text-st-simulated" : "text-ink-3"} className="xl:col-span-5">
         {d.pass_path.available && d.pass_path.points?.length ? (
           <>
             <LineChart height={170} zero yFormat={(y) => `${Math.round(y * 100)}%`}
-              series={[{ id: "p", label: "Chance of passing", color: "#d4ad62", points: d.pass_path.points.map((p) => [p.time, p.p_pass]) }]} />
+              series={[{ id: "p", label: "Chance of passing", color: "#f2b544", points: d.pass_path.points.map((p) => [p.time, p.p_pass]) }]} />
             <p className="mt-1 text-[10.5px] text-ink-3">After each closed trade: the risk policy&apos;s chance of passing from that equity with {d.pass_path.days} days left, using the edge of all your trades. It shows where you stood, not what was knowable then.</p>
           </>
         ) : <p className="text-[11px] leading-relaxed text-ink-3">{d.pass_path.reason}. The line appears once the risk policy can be solved from your own trades.</p>}
@@ -93,7 +93,7 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
                   <div className="grid gap-[2px]" style={{ gridTemplateColumns: `repeat(${d.fill_grid.hours}, minmax(0, 1fr))` }}>
                     {r.counts.map((c, i) => (
                       <span key={i} title={`${r.market} ${r.side}: ${c} fill${c === 1 ? "" : "s"} at ${hhmm(d.fill_grid.start_ms + i * 3_600_000)} UTC`}
-                        className="h-3 rounded-[2px]" style={{ background: c ? `rgba(212,173,98,${0.25 + 0.75 * (c / max)})` : "#1c1e22" }} />
+                        className="h-3 rounded-[2px]" style={{ background: c ? `rgba(242,181,68,${0.25 + 0.75 * (c / max)})` : "#12161c" }} />
                     ))}
                   </div>
                 </div>
@@ -113,7 +113,7 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
           <thead><tr className={`${LABEL} text-left`}><th className="pb-1 font-normal">Market</th><th className="text-right font-normal">Trades</th><th className="text-right font-normal">Win</th><th className="text-right font-normal">Mean R</th><th className="text-right font-normal">t</th><th className="text-right font-normal">Net</th></tr></thead>
           <tbody>
             {d.market_rank.slice(0, 8).map((m) => (
-              <tr key={m.market} className="border-t border-[#2a2c31]">
+              <tr key={m.market} className="border-t border-line">
                 <td className="py-1 text-ink">{m.market}</td><td className="text-right text-ink-2">{m.trades}</td><td className="text-right text-ink-2">{pctS(m.win_rate, 0)}</td>
                 <td className={`text-right ${m.mean_r !== null && m.mean_r >= 0 ? "text-good" : "text-critical"}`}>{m.mean_r === null ? "—" : m.mean_r.toFixed(2)}</td>
                 <td className="text-right text-ink-2">{m.t === null ? "<5" : m.t.toFixed(2)}</td>
@@ -144,8 +144,8 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
         {d.edge_filter ? (
           <>
             <LineChart height={150} xType="linear" xFormat={(x) => `#${Math.round(x)}`} yFormat={(y) => `${y.toFixed(1)}R`}
-              bands={[{ id: "b", label: "±2 sd", lo: d.edge_filter.rows.map((r) => [r.k, r.level - 2 * r.sd]), hi: d.edge_filter.rows.map((r) => [r.k, r.level + 2 * r.sd]), color: "#d4ad62", opacity: 0.15 }]}
-              series={[{ id: "lvl", label: "Filtered edge", color: "#d4ad62", points: d.edge_filter.rows.map((r) => [r.k, r.level]) }, { id: "zero", label: "Zero", color: "#6b6f77", dashed: true, points: [[1, 0], [d.edge_filter.rows.length, 0]] }]} />
+              bands={[{ id: "b", label: "±2 sd", lo: d.edge_filter.rows.map((r) => [r.k, r.level - 2 * r.sd]), hi: d.edge_filter.rows.map((r) => [r.k, r.level + 2 * r.sd]), color: "#f2b544", opacity: 0.15 }]}
+              series={[{ id: "lvl", label: "Filtered edge", color: "#f2b544", points: d.edge_filter.rows.map((r) => [r.k, r.level]) }, { id: "zero", label: "Zero", color: "#6b6f77", dashed: true, points: [[1, 0], [d.edge_filter.rows.length, 0]] }]} />
             <p className="mt-1 text-[10.5px] text-ink-3">Your average result per trade (in units of the risk taken), weighted toward recent trades: now {d.edge_filter.level >= 0 ? "+" : ""}{d.edge_filter.level.toFixed(2)} R ± {(2 * d.edge_filter.sd).toFixed(2)}. The band is how unsure that number still is (Kalman filter).</p>
           </>
         ) : <p className="text-[11px] text-ink-3">Not enough trades yet.</p>}
@@ -157,7 +157,7 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
             series={[
               { id: "long", label: "Long", color: "#338ced", points: d.exposure.map((e) => [e.time, e.long]) },
               { id: "short", label: "Short", color: "#e76624", points: d.exposure.map((e) => [e.time, -e.short]) },
-              { id: "net", label: "Net", color: "#d4ad62", points: d.exposure.map((e) => [e.time, e.net]) },
+              { id: "net", label: "Net", color: "#f2b544", points: d.exposure.map((e) => [e.time, e.net]) },
             ]} />
         ) : <p className="text-[11px] text-ink-3">No positions in the fills read.</p>}
       </Box>

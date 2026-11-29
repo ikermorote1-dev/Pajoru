@@ -121,7 +121,7 @@ export default function TimeMachine() {
               <Button size="sm" onClick={() => step(24)} aria-label="Forward one day">+24h</Button>
               <Select aria-label="Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>{SPEEDS.map((s) => <option key={s} value={s}>{s} bars / tick</option>)}</Select>
               <input aria-label="Cursor" type="range" min={session.start} max={session.end} step={HOUR} value={cursor ?? session.start}
-                onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }} className="min-w-48 flex-1 accent-[#d4ad62]" />
+                onChange={(e) => { setPlaying(false); setCursor(Number(e.target.value)); }} className="min-w-48 flex-1 accent-[#f2b544]" />
               <span className="num text-xs text-ink">{date(cursor ?? session.start, true)}</span>
             </div>
             <p className="mt-2 font-mono text-[10px] text-ink-3">{session.id ? `session ${session.id} · data ${session.snapshots[0]?.sha256.slice(0, 16)}…` : "ephemeral replay · not saved (no notes, no stored data snapshot)"}</p>

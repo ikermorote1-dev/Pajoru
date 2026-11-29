@@ -21,8 +21,8 @@ const toneOf = (p: number) => (p < 0.02 ? "text-good" : p < 0.1 ? "text-warning"
 
 function Box({ title, tag, tagTone = "text-accent", className = "", children }: { title: string; tag?: string; tagTone?: string; className?: string; children: ReactNode }) {
   return (
-    <section className={`flex min-w-0 flex-col rounded-md border border-[#2a2c31] bg-[#131416]/90 ${className}`}>
-      <header className="flex items-center justify-between border-b border-[#2a2c31] px-3 py-1.5">
+    <section className={`flex min-w-0 flex-col rounded-md border border-line frame ${className}`}>
+      <header className="flex items-center justify-between border-b border-line px-3 py-1.5">
         <h2 className="text-xs font-semibold text-ink">{title}</h2>
         {tag ? <span className={`${LABEL} ${tagTone}`}>{tag}</span> : null}
       </header>
@@ -35,7 +35,7 @@ function Counter({ label, value, tone = "text-ink" }: { label: string; value: Re
   return (
     <div className="px-3">
       <p className={`${LABEL} text-ink-3`}>{label}</p>
-      <p className={`font-mono text-base font-semibold ${tone}`}>{value}</p>
+      <p className={`num text-base font-medium ${tone}`}>{value}</p>
     </div>
   );
 }
@@ -101,15 +101,15 @@ export default function MissionControl() {
 
   const fanX = (m: number) => v.computed_at + m * 60_000;
   return (
-    <div ref={root} className="-m-2 bg-[#111214] p-2 text-ink">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-[#2a2c31] bg-[#131416] px-3 py-2">
+    <div ref={root} className="-m-2 bg-bg p-2 text-ink">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border border-line bg-surface px-3 py-2">
         <div className="flex items-center gap-3">
           <div>
             <h1 className="text-base font-semibold text-ink">Desk</h1>
             <p className={LABEL}>{v.environment === "sandbox" ? "Sandbox" : "Live"} account {v.account.number}, read-only</p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center divide-x divide-[#2a2c31]">
+        <div className="flex flex-wrap items-center divide-x divide-line">
           <Counter label="Equity" value={usd(v.account.equity)} />
           <Counter label="Room" value={usd(v.account.room)} />
           <Counter label="Breach risk" value={`${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`} tone={toneOf(v.breach.p)} />
@@ -162,7 +162,7 @@ export default function MissionControl() {
             <thead><tr className={`${LABEL} text-left text-ink-3`}><th className="pb-1">Mkt</th><th>Side</th><th className="text-right">Price</th><th className="text-right">Stop</th><th className="text-right">Target</th><th className="text-right">Unrl.</th><th className="text-right">Risk Δ</th></tr></thead>
             <tbody>
               {v.positions.map((p) => (
-                <tr key={p.market_id} className="border-t border-[#2a2c31]">
+                <tr key={p.market_id} className="border-t border-line">
                   <td className="py-1 font-semibold text-ink">{p.symbol}</td>
                   <td className={p.side === "long" ? "text-[#338ced]" : "text-[#e76624]"}>{p.side}</td>
                   <td className="text-right">{p.price}</td>
@@ -182,7 +182,7 @@ export default function MissionControl() {
             {v.positions.map((p) => (
               <div key={p.market_id}>
                 <div className="flex justify-between font-mono text-[10.5px]"><span className="text-ink">{p.symbol}</span><span className="text-ink-3">{p.stop_status === "unpriced" ? "no price feed: not simulated" : `stop ${pctS(p.p_stop ?? 0, 0)} · target ${pctS(p.p_take ?? 0, 0)}`}</span></div>
-                <div className="mt-0.5 flex h-2 overflow-hidden rounded-sm bg-[#1c1e22]">
+                <div className="mt-0.5 flex h-2 overflow-hidden rounded-sm bg-surface-2">
                   <div style={{ width: `${(p.p_stop ?? 0) * 100}%` }} className="bg-critical/80" title={`stop hit before the reset in ${pctS(p.p_stop ?? 0)} of paths`} />
                   <div style={{ width: `${(p.p_take ?? 0) * 100}%` }} className="bg-good/80" title={`target hit in ${pctS(p.p_take ?? 0)} of paths`} />
                 </div>
@@ -203,7 +203,7 @@ export default function MissionControl() {
               </li>
             ))}
           </ol>
-          <div className="mt-2 border-t border-[#2a2c31] pt-2 font-mono text-[10.5px] text-ink-3">
+          <div className="mt-2 border-t border-line pt-2 font-mono text-[10.5px] text-ink-3">
             {Object.entries(v.data.minute_volatility).map(([m, s]) => <span key={m} className="mr-3">σ1m {m} {(s * 100).toFixed(3)}%</span>)}
             <p>{v.data.history_minutes ?? 0} aligned minutes · prices: {v.data.prices}</p>
           </div>
@@ -218,7 +218,7 @@ export default function MissionControl() {
               <thead><tr className={`${LABEL} text-left text-ink-3`}><th className="pb-1">Model</th><th className="text-right">Brier</th><th className="text-right">ECE</th><th className="text-right">AUC</th><th className="text-right">Slope</th></tr></thead>
               <tbody>
                 {Object.entries(calib.data.scores).map(([k, s]) => (
-                  <tr key={k} className="border-t border-[#2a2c31]">
+                  <tr key={k} className="border-t border-line">
                     <td className={`py-1 ${k === "copilot" ? "font-semibold text-accent" : "text-ink-2"}`}>{k === "copilot" ? "this model" : k.replace(/_/g, " ")}</td>
                     <td className="text-right">{s.brier.toFixed(3)}</td><td className="text-right">{s.ece.toFixed(3)}</td>
                     <td className="text-right">{s.auc?.toFixed(3) ?? "—"}</td><td className="text-right">{s.calibration_slope.toFixed(2)}</td>
@@ -284,19 +284,20 @@ function TodayStrip({ v, sized, sizing }: {
     : losing ? `${edgeFrom} lose ${Math.abs(sized.expectancy_after_costs_r).toFixed(2)} R a trade after costs; only ${active ? pctS(sized.now!.risk!, 1) : "maximum"} bets could still pass. Fix the edge first.`
     : `risk policy from ${edgeFrom} and today's result`;
   const pass = sized?.now?.p_pass_mc !== undefined ? pctS(sized.now.p_pass_mc) : "—";
-  const cells: Array<{ label: string; value: string; hint: string; tone: string }> = [
-    { label: "You can still lose today", value: usd(v.account.room), hint: `before the ${v.account.binding === "daily_loss" ? "daily loss limit" : "drawdown floor"} at ${usd(v.account.floor)}`, tone: v.account.room > 0 ? "text-ink" : "text-critical" },
-    { label: "Chance of hitting it before the reset", value: `${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`, hint: `reset in ${hm(v.account.minutes_to_reset)}, simulated from your positions and stops`, tone: toneOf(v.breach.p) },
-    { label: "Risk on your next trade", value: nextTrade, hint: riskHint, tone: losing ? "text-critical" : "text-accent" },
-    { label: "Chance of passing from here", value: pass, hint: losing ? "even with those bets, simulated over 30 days" : "following that policy, simulated over 30 days, up to 3 trades a day", tone: losing ? "text-critical" : "text-ink" },
+  const cells: Array<{ label: string; value: string; hint: string; tone: string; meter?: number }> = [
+    { label: "Room left today", value: usd(v.account.room), hint: `you can still lose this before the ${v.account.binding === "daily_loss" ? "daily loss limit" : "drawdown floor"} at ${usd(v.account.floor)}`, tone: v.account.room > 0 ? "text-ink" : "text-critical" },
+    { label: "Breach before reset", value: `${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`, hint: `chance of touching that limit in the ${hm(v.account.minutes_to_reset)} to the reset, simulated from your positions and stops`, tone: toneOf(v.breach.p), meter: v.breach.p },
+    { label: "Next trade risk", value: nextTrade, hint: riskHint, tone: losing ? "text-critical" : "text-accent" },
+    { label: "Chance of passing", value: pass, hint: losing ? "even with those bets, simulated over 30 days" : "from here, following that policy, simulated over 30 days, up to 3 trades a day", tone: losing ? "text-critical" : "text-good", meter: sized?.now?.p_pass_mc },
   ];
   return (
     <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">
-      {cells.map((c) => (
-        <div key={c.label} className="rounded-md border border-[#2a2c31] bg-[#131416]/90 px-3 py-2.5">
-          <p className="text-xs text-ink-3">{c.label}</p>
-          <p className={`mt-0.5 text-2xl font-semibold tabular-nums ${c.tone} ${c.value.length > 16 ? "text-base leading-8" : ""}`}>{c.value}</p>
-          <p className="text-[11px] text-ink-3">{c.hint}</p>
+      {cells.map((c, i) => (
+        <div key={c.label} className={`frame flex flex-col rounded-[var(--radius-panel)] border px-4 pb-3 pt-3 ${i === 2 ? "frame-accent border-accent/30" : "border-line"}`}>
+          <p className="label">{c.label}</p>
+          <p className={`num mt-2 text-[30px] font-medium leading-none ${c.tone} ${c.value.length > 16 ? "!text-lg !leading-[30px]" : ""}`}>{c.value}</p>
+          <div className={`meter mt-3 ${c.tone}`} aria-hidden style={{ visibility: c.meter === undefined ? "hidden" : "visible" }}><i style={{ ["--v" as string]: Math.min(1, Math.max(0.01, c.meter ?? 0)) }} /></div>
+          <p className="mt-2 text-[11.5px] leading-snug text-ink-3">{c.hint}</p>
         </div>
       ))}
     </div>

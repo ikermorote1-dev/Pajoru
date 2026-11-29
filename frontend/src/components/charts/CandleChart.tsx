@@ -29,17 +29,17 @@ export function CandleChart({ rows, markers = [], height = 360, fit = true }: { 
     if (!el.current) return;
     const chart = createChart(el.current, {
       height,
-      layout: { background: { type: ColorType.Solid, color: "#17181b" }, textColor: "#a3a7ae", fontFamily: "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", fontSize: 11, attributionLogo: true },
-      grid: { vertLines: { color: "#202226" }, horzLines: { color: "#202226" } },
-      rightPriceScale: { borderColor: "#3a3d44" },
-      timeScale: { borderColor: "#3a3d44", timeVisible: true, secondsVisible: false },
-      crosshair: { vertLine: { color: "#6b6f77", labelBackgroundColor: "#24262b" }, horzLine: { color: "#6b6f77", labelBackgroundColor: "#24262b" } },
+      layout: { background: { type: ColorType.Solid, color: "#0d1015" }, textColor: "#9aa4b0", fontFamily: "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", fontSize: 11, attributionLogo: true },
+      grid: { vertLines: { color: "#161b22" }, horzLines: { color: "#161b22" } },
+      rightPriceScale: { borderColor: "#2c3440" },
+      timeScale: { borderColor: "#2c3440", timeVisible: true, secondsVisible: false },
+      crosshair: { vertLine: { color: "#6b6f77", labelBackgroundColor: "#1a1f27" }, horzLine: { color: "#6b6f77", labelBackgroundColor: "#1a1f27" } },
       autoSize: true,
     });
     const candles = chart.addSeries(CandlestickSeries, {
       upColor: "#00a888", downColor: "#eb6263", borderVisible: false, wickUpColor: "#00a888", wickDownColor: "#eb6263",
     });
-    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", color: "#3a3d44" });
+    const volume = chart.addSeries(HistogramSeries, { priceFormat: { type: "volume" }, priceScaleId: "", color: "#2c3440" });
     chart.priceScale("").applyOptions({ scaleMargins: { top: 0.82, bottom: 0 } });
     chartRef.current = chart;
     candleRef.current = candles;

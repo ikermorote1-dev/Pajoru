@@ -8,11 +8,11 @@
 import type { Ref } from "react";
 import { type Card, day, EDGE_LABEL, EDGE_TONE, money, pctText, ramp } from "@/lib/card";
 
-const INK = "#ececec";
-const INK2 = "#a3a7ae";
+const INK = "#e9edf2";
+const INK2 = "#9aa4b0";
 const INK3 = "#7a7e86";
-const LINE = "#2a2c31";
-const ACCENT = "#d4ad62";
+const LINE = "#1c222b";
+const ACCENT = "#f2b544";
 const POINT = "#e24d8b";
 const BREAKEVEN = "#e76624";
 const SANS = "system-ui, -apple-system, 'Segoe UI', Arial, sans-serif";
@@ -37,7 +37,7 @@ function MiniMap({ card, x0, y0, w, h }: { card: Card; x0: number; y0: number; w
   if (!m) {
     return (
       <g>
-        <rect x={x0} y={y0} width={w} height={h} rx={10} fill="#1c1e22" />
+        <rect x={x0} y={y0} width={w} height={h} rx={10} fill="#12161c" />
         <text x={x0 + w / 2} y={y0 + h / 2 - 8} textAnchor="middle" fontFamily={SANS} fontSize={16} fill={INK2}>No position yet</text>
         <text x={x0 + w / 2} y={y0 + h / 2 + 16} textAnchor="middle" fontFamily={SANS} fontSize={13} fill={INK3}>{card.odds_needs ?? ""}</text>
       </g>
@@ -60,11 +60,11 @@ function MiniMap({ card, x0, y0, w, h }: { card: Card; x0: number; y0: number; w
         <rect key={`${r}-${c}`} x={x0 + c * cw + 1} y={y0 + h - (r + 1) * ch + 1} width={cw - 2} height={ch - 2} rx={2} fill={ramp(v)} />
       )))}
       <path d={path(m.breakeven_win_rate)} fill="none" stroke={BREAKEVEN} strokeWidth={2} strokeDasharray="5 4" />
-      <path d={path(m.required_win_rate)} fill="none" stroke="#131416" strokeWidth={4.5} />
+      <path d={path(m.required_win_rate)} fill="none" stroke="#0d1015" strokeWidth={4.5} />
       <path d={path(m.required_win_rate)} fill="none" stroke={INK} strokeWidth={2.2} />
       {m.cloud.map(([b, wr], i) => <circle key={i} cx={X(b)} cy={Y(wr)} r={1.9} fill={INK} fillOpacity={0.5} />)}
-      <circle cx={px} cy={py} r={8.5} fill={POINT} stroke="#131416" strokeWidth={2.5} />
-      <text x={px + (px > x0 + w - 60 ? -14 : 14)} y={py + 5} textAnchor={px > x0 + w - 60 ? "end" : "start"} fontFamily={SANS} fontSize={14} fontWeight={600} fill={INK} stroke="#131416" strokeWidth={3.5} paintOrder="stroke">You</text>
+      <circle cx={px} cy={py} r={8.5} fill={POINT} stroke="#0d1015" strokeWidth={2.5} />
+      <text x={px + (px > x0 + w - 60 ? -14 : 14)} y={py + 5} textAnchor={px > x0 + w - 60 ? "end" : "start"} fontFamily={SANS} fontSize={14} fontWeight={600} fill={INK} stroke="#0d1015" strokeWidth={3.5} paintOrder="stroke">You</text>
       {[w0, (w0 + w1) / 2, w1].map((p) => <text key={p} x={x0 - 8} y={Y(p) + 4} textAnchor="end" fontFamily={MONO} fontSize={11} fill={INK3}>{Math.round(p * 100)}%</text>)}
       {[b0, (b0 + b1) / 2, b1].map((b) => <text key={b} x={X(b)} y={y0 + h + 16} textAnchor="middle" fontFamily={MONO} fontSize={11} fill={INK3}>{Number(b.toFixed(2))}</text>)}
       <text x={x0 + w / 2} y={y0 + h + 32} textAnchor="middle" fontFamily={SANS} fontSize={11.5} fill={INK3}>↑ win rate · → payoff (average win ÷ average loss)</text>
@@ -95,8 +95,8 @@ export function TraderCard({ card, svgRef, className }: { card: Card; svgRef?: R
       aria-label={`Trader Card: ${o ? `${pctText(o.p_pass)} simulated chance of passing, ` : ""}${t.count} trades, ${EDGE_LABEL[card.edge.code]}`}>
       <defs>
         <linearGradient id="tc-bg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#1a1b1e" />
-          <stop offset="1" stopColor="#111214" />
+          <stop offset="0" stopColor="#0f1318" />
+          <stop offset="1" stopColor="#07090c" />
         </linearGradient>
       </defs>
       <rect x={0} y={0} width={1200} height={630} rx={28} fill="url(#tc-bg)" />
@@ -127,7 +127,7 @@ export function TraderCard({ card, svgRef, className }: { card: Card; svgRef?: R
       <Figure x={48} y={486} label="Daily floor, worst day" value={daily} hint={rd.closest_to_daily_floor === null ? undefined : `${money(rd.closest_to_daily_floor)} of ${money(rd.daily_allowance)}`} />
       <Figure x={330} y={486} label="Drawdown floor, worst" value={dd} hint={rd.closest_to_drawdown_floor === null ? undefined : `${money(rd.closest_to_drawdown_floor)} of ${money(rd.drawdown_allowance)} · ${rd.breaches} breaches`} />
 
-      <rect x={652} y={150} width={500} height={344} rx={18} fill="#17181b" stroke={LINE} />
+      <rect x={652} y={150} width={500} height={344} rx={18} fill="#0d1015" stroke={LINE} />
       <Label x={676} y={178}>Where you stand on the pass map</Label>
       <MiniMap card={card} x0={712} y0={194} w={420} h={248} />
 

@@ -10,12 +10,13 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
 }
 
 /* ------------------------------------------------------------------ layout */
-export function PageHeader({ title, lede, actions }: { system?: string; title: string; lede: string; actions?: ReactNode }) {
+export function PageHeader({ system, title, lede, actions }: { system?: string; title: string; lede: string; actions?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-col gap-3 border-b border-line pb-4 md:flex-row md:items-end md:justify-between">
+    <header className="mb-6 flex flex-col gap-3 border-b border-line pb-5 md:flex-row md:items-end md:justify-between">
       <div className="max-w-3xl">
-        <h1 className="text-xl font-semibold text-ink">{title}</h1>
-        <p className="mt-1 text-sm text-ink-2">{lede}</p>
+        {system ? <p className="label mb-2 flex items-center gap-2"><span className="h-px w-5 bg-accent" aria-hidden />{system}</p> : null}
+        <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.025em] text-ink">{title}</h1>
+        <p className="mt-1.5 text-sm leading-relaxed text-ink-2">{lede}</p>
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </header>
@@ -31,11 +32,11 @@ export function Panel({ title, subtitle, actions, children, className, dense }: 
   dense?: boolean;
 }) {
   return (
-    <section className={cx("rounded-[var(--radius-panel)] border border-line bg-surface", className)}>
+    <section className={cx("frame rounded-[var(--radius-panel)] border border-line", className)}>
       {title || actions ? (
         <div className="flex items-start justify-between gap-3 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            {title ? <h2 className="text-sm font-semibold text-ink">{title}</h2> : null}
+            {title ? <h2 className="text-[13.5px] font-semibold tracking-[-0.01em] text-ink">{title}</h2> : null}
             {subtitle ? <p className="mt-0.5 text-xs text-ink-3">{subtitle}</p> : null}
           </div>
           {actions ? <div className="flex shrink-0 items-center gap-2">{actions}</div> : null}
@@ -61,12 +62,12 @@ export function Stat({ label, value, hint, status, tone }: {
 }) {
   const toneCls = tone === "good" ? "text-good" : tone === "warning" ? "text-warning" : tone === "critical" ? "text-critical" : "text-ink";
   return (
-    <div className="rounded-[var(--radius-panel)] border border-line bg-surface-2 px-4 py-3">
+    <div className="frame rounded-[var(--radius-panel)] border border-line px-4 py-3">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-ink-3">{label}</p>
+        <p className="label">{label}</p>
         {status ? <StatusBadge status={status} compact /> : null}
       </div>
-      <p className={cx("num mt-1 text-[22px] font-semibold", toneCls)}>{value}</p>
+      <p className={cx("num mt-1.5 text-[24px] font-medium", toneCls)}>{value}</p>
       {hint ? <p className="mt-0.5 text-xs text-ink-3">{hint}</p> : null}
     </div>
   );
@@ -151,26 +152,26 @@ function List({ title, items }: { title: string; items: string[] }) {
 /* ------------------------------------------------------------------ controls */
 export function Button({ variant = "secondary", size = "md", className, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost" | "danger"; size?: "sm" | "md" }) {
   const v = {
-    primary: "bg-accent text-[#1a1408] hover:bg-accent-strong font-medium",
+    primary: "bg-accent text-[#1a1206] hover:bg-accent-strong font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_0_0_1px_rgb(242_181_68/0.4)]",
     secondary: "border border-line-strong bg-surface-2 text-ink hover:border-accent/60 hover:text-accent-strong",
     ghost: "text-ink-2 hover:bg-surface-3 hover:text-ink",
     danger: "border border-critical/50 text-critical hover:bg-critical/10",
   }[variant];
   const s = size === "sm" ? "h-7 px-2.5 text-xs" : "h-9 px-3.5 text-sm";
-  return <button type="button" className={cx("inline-flex items-center justify-center gap-1.5 rounded-md transition disabled:cursor-not-allowed disabled:opacity-50", v, s, className)} {...rest} />;
+  return <button type="button" className={cx("inline-flex items-center justify-center gap-1.5 rounded-[3px] transition disabled:cursor-not-allowed disabled:opacity-50", v, s, className)} {...rest} />;
 }
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
     <label className="flex min-w-0 flex-col gap-1 text-xs text-ink-3">
-      <span className="font-medium text-ink-2">{label}</span>
+      <span className="label !text-ink-2">{label}</span>
       {children}
       {hint ? <span className="text-[11px] text-ink-3">{hint}</span> : null}
     </label>
   );
 }
 
-const control = "h-9 rounded-md border border-line-strong bg-surface-2 px-2.5 text-sm text-ink outline-none transition hover:border-accent/40 focus:border-accent";
+const control = "h-9 rounded-[3px] border border-line-strong bg-bg/60 px-2.5 text-sm text-ink outline-none transition placeholder:text-ink-3 hover:border-accent/40 focus:border-accent focus:shadow-[0_0_0_3px_rgb(242_181_68/0.12)]";
 
 export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectElement>) {
   return <select className={cx(control, "pr-7", className)} {...rest} />;
@@ -187,10 +188,10 @@ export function TextArea({ className, ...rest }: React.TextareaHTMLAttributes<HT
 export function Tabs<T extends string>({ tabs, value, onChange }: { tabs: Array<{ id: T; label: string }>; value: T; onChange: (v: T) => void }) {
   const id = useId();
   return (
-    <div role="tablist" aria-label="Views" className="inline-flex rounded-md border border-line bg-surface-2 p-0.5">
+    <div role="tablist" aria-label="Views" className="inline-flex rounded-[3px] border border-line bg-bg/60 p-0.5">
       {tabs.map((t) => (
         <button key={t.id} id={`${id}-${t.id}`} role="tab" type="button" aria-selected={value === t.id} onClick={() => onChange(t.id)}
-          className={cx("rounded px-3 py-1.5 text-xs font-medium transition", value === t.id ? "bg-surface-3 text-accent-strong" : "text-ink-3 hover:text-ink")}>
+          className={cx("rounded-[2px] px-3 py-1.5 text-xs font-medium transition", value === t.id ? "bg-surface-3 text-accent-strong shadow-[inset_0_-1px_0_var(--color-accent)]" : "text-ink-3 hover:text-ink")}>
           {t.label}
         </button>
       ))}
@@ -205,8 +206,8 @@ export function Table({ head, rows, empty = "No rows", dense }: { head: ReactNod
     <div className="overflow-x-auto">
       <table className="w-full text-left text-sm">
         <thead>
-          <tr className="border-b border-line text-xs text-ink-3">
-            {head.map((h, i) => <th key={i} className={cx("font-medium", dense ? "px-2 py-1.5" : "px-3 py-2")}>{h}</th>)}
+          <tr className="border-b border-line">
+            {head.map((h, i) => <th key={i} className={cx("label font-normal", dense ? "px-2 py-1.5" : "px-3 py-2")}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -268,7 +269,7 @@ export function Progress({ value, label }: { value: number; label?: string }) {
   return (
     <div className="w-full">
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-3" role="progressbar" aria-valuenow={Math.round(value * 100)} aria-valuemin={0} aria-valuemax={100}>
-        <div className="h-full rounded-full bg-accent transition-all" style={{ width: `${Math.max(2, value * 100)}%` }} />
+        <div className="h-full rounded-full bg-gradient-to-r from-accent-dim to-accent transition-all" style={{ width: `${Math.max(2, value * 100)}%` }} />
       </div>
       {label ? <p className="mt-1 text-[11px] text-ink-3">{label}</p> : null}
     </div>

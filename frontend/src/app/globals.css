@@ -1,39 +1,40 @@
 @import "tailwindcss";
 
 /*
- * Graphite surfaces, one brass accent for actions, system fonts. Series colours are the validated
+ * Instrument panel: blue-black surfaces, hairlines, one amber signal colour for actions and the
+ * live reading, Geist for text and Geist Mono for figures. Series colours are the validated
  * categorical palette; status colours are reserved for good / warning / serious / critical.
  */
 @theme {
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  --font-sans: var(--font-geist-sans), system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  --color-bg: #111214;
-  --color-surface: #17181b;
-  --color-surface-2: #1c1e22;
-  --color-surface-3: #24262b;
-  --color-line: #2a2c31;
-  --color-line-strong: #3a3d44;
+  --color-bg: #07090c;
+  --color-surface: #0d1015;
+  --color-surface-2: #12161c;
+  --color-surface-3: #1a1f27;
+  --color-line: #1c222b;
+  --color-line-strong: #2c3440;
 
-  --color-ink: #ececec;
-  --color-ink-2: #b1b4ba;
-  --color-ink-3: #868a92;
+  --color-ink: #e9edf2;
+  --color-ink-2: #aab3bf;
+  --color-ink-3: #7c8794;
 
-  --color-accent: #d4ad62;
-  --color-accent-strong: #e6c37f;
-  --color-accent-dim: #8a6d33;
+  --color-accent: #f2b544;
+  --color-accent-strong: #ffcb6b;
+  --color-accent-dim: #8f6a24;
 
-  --color-good: #0aac23;
+  --color-good: #2fbf71;
   --color-warning: #fbb315;
   --color-serious: #f18a59;
-  --color-critical: #ea5f5f;
+  --color-critical: #f26464;
 
-  --color-s1: #338ced;
+  --color-s1: #4c9bf5;
   --color-s2: #e76624;
   --color-s3: #00a888;
   --color-s4: #d28e05;
   --color-s5: #e24d8b;
-  --color-s6: #0aac23;
+  --color-s6: #2fbf71;
   --color-s7: #9887ef;
   --color-s8: #eb6263;
 
@@ -42,19 +43,19 @@
   --color-st-estimated: #9887ef;
   --color-st-hypothesis: #d28e05;
   --color-st-simulated: #e24d8b;
-  --color-st-unknown: #868a92;
+  --color-st-unknown: #7c8794;
 
-  --radius-panel: 6px;
+  --radius-panel: 4px;
   --shadow-panel: none;
 }
 
 :root {
   color-scheme: dark;
-  --chart-grid: #26282d;
-  --chart-axis: #3a3d44;
-  --chart-ink: #a3a7ae;
-  --chart-ink-strong: #ececec;
-  --chart-surface: #17181b;
+  --chart-grid: #161b22;
+  --chart-axis: #2c3440;
+  --chart-ink: #9aa4b0;
+  --chart-ink-strong: #e9edf2;
+  --chart-surface: #0d1015;
 }
 
 html,
@@ -63,21 +64,105 @@ body {
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+  font-feature-settings: "ss01" 1, "cv11" 1;
 }
 
 body {
   min-height: 100dvh;
 }
 
+/* A fixed backdrop: a 32 px reticle fading out from the top, and a faint warm light above the fold. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 420px at 62% -120px, rgb(242 181 68 / 0.055), transparent 70%),
+    linear-gradient(to right, rgb(150 170 200 / 0.035) 1px, transparent 1px) 0 0 / 32px 32px,
+    linear-gradient(to bottom, rgb(150 170 200 / 0.035) 1px, transparent 1px) 0 0 / 32px 32px;
+  mask-image: linear-gradient(to bottom, #000 0%, rgb(0 0 0 / 0.35) 55%, transparent 100%);
+}
+
+/* Panel frame: hairline, a lit top edge and four corner ticks, like an instrument bezel. */
+.frame {
+  position: relative;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.018), transparent 120px), var(--color-surface);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
+}
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border-radius: inherit;
+  --t: rgb(170 185 205 / 0.45);
+  background:
+    linear-gradient(var(--t), var(--t)) top left / 9px 1px,
+    linear-gradient(var(--t), var(--t)) top left / 1px 9px,
+    linear-gradient(var(--t), var(--t)) top right / 9px 1px,
+    linear-gradient(var(--t), var(--t)) top right / 1px 9px,
+    linear-gradient(var(--t), var(--t)) bottom left / 9px 1px,
+    linear-gradient(var(--t), var(--t)) bottom left / 1px 9px,
+    linear-gradient(var(--t), var(--t)) bottom right / 9px 1px,
+    linear-gradient(var(--t), var(--t)) bottom right / 1px 9px;
+  background-repeat: no-repeat;
+}
+.frame-accent::after { --t: rgb(242 181 68 / 0.75); }
+
+/* Small mono label used above readings and as section captions. */
+.label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-ink-3);
+}
+
+/* A live dot that breathes; still under reduced motion. */
+.pulse {
+  position: relative;
+}
+.pulse::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  background: currentColor;
+  opacity: 0;
+  animation: pulse 2.4s ease-out infinite;
+}
+@keyframes pulse {
+  0% { transform: scale(0.6); opacity: 0.45; }
+  100% { transform: scale(1.9); opacity: 0; }
+}
+
+/* Thin meter under a reading: --v is 0..1. */
+.meter {
+  height: 2px;
+  background: var(--color-line);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.meter > i {
+  display: block;
+  height: 100%;
+  width: calc(var(--v, 0) * 100%);
+  background: currentColor;
+  border-radius: 2px;
+  transition: width 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
 .num {
-  font-family: var(--font-sans);
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   font-feature-settings: "tnum" 1;
-  letter-spacing: -0.005em;
+  letter-spacing: -0.02em;
 }
 
 ::selection {
-  background: rgb(212 173 98 / 0.3);
+  background: rgb(242 181 68 / 0.3);
 }
 
 :focus-visible {
@@ -88,7 +173,7 @@ body {
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #3a3d44 transparent;
+  scrollbar-color: #2c3440 transparent;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -101,7 +186,7 @@ body {
 }
 
 .skeleton {
-  background: linear-gradient(90deg, #1c1e22 0%, #24262b 50%, #1c1e22 100%);
+  background: linear-gradient(90deg, #12161c 0%, #1a1f27 50%, #12161c 100%);
   background-size: 200% 100%;
   animation: shimmer 1.4s ease-in-out infinite;
 }

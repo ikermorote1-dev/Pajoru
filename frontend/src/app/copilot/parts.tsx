@@ -31,8 +31,8 @@ export function RiskGauge({ p, se, label, lowerBound = false }: { p: number; se:
         const [x, y] = pt(v, r + 20);
         return <text key={v} x={x} y={y} textAnchor="middle" dy="0.32em" fontSize={11} fill="var(--chart-ink)">{v === 0 ? "0" : `${v * 100}%`}</text>;
       })}
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#ececec" strokeWidth={4} strokeLinecap="round" />
-      <circle cx={cx} cy={cy} r={9} fill="#ececec" />
+      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#e9edf2" strokeWidth={4} strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={9} fill="#e9edf2" />
       <text x={cx} y={cy - 46} textAnchor="middle" fontSize={44} fontWeight={600} fill={TONE[tone]}>{pct}</text>
       <text x={cx} y={cy - 22} textAnchor="middle" fontSize={11} fill="var(--chart-ink)">{`± ${(se * 196).toFixed(1)} pts (95 % Monte Carlo)`}</text>
     </svg>
@@ -67,7 +67,7 @@ export function Reliability({ bins }: { bins: ReliabilityBin[] }) {
             {bins.map((b, i) => (
               <g key={i} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
                 <line x1={x(b.mean_forecast)} x2={x(b.mean_forecast)} y1={y(b.observed_ci95[0])} y2={y(b.observed_ci95[1])} stroke="#9dc8f7" strokeWidth={2} />
-                <circle cx={x(b.mean_forecast)} cy={y(b.observed)} r={Math.max(4, Math.min(11, Math.sqrt(b.n)))} fill="#338ced" stroke="#141518" strokeWidth={2} />
+                <circle cx={x(b.mean_forecast)} cy={y(b.observed)} r={Math.max(4, Math.min(11, Math.sqrt(b.n)))} fill="#338ced" stroke="#0d1015" strokeWidth={2} />
                 <rect x={x(b.mean_forecast) - 12} y={0} width={24} height={ih} fill="transparent" />
               </g>
             ))}

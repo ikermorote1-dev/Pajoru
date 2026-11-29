@@ -9,10 +9,10 @@ import { Tooltip, useSize } from "./index";
  * exactly the levels that appear. Empty cells (null) are states that are lost, passed or out of reach.
  */
 
-const STOPS = ["#1f2a30", "#24414a", "#2c5a5f", "#3f7468", "#6b8f5e", "#a7a456", "#d4ad62", "#df8a4c", "#e46a45", "#e5534b"];
+const STOPS = ["#1f2a30", "#24414a", "#2c5a5f", "#3f7468", "#6b8f5e", "#a7a456", "#f2b544", "#df8a4c", "#e46a45", "#e5534b"];
 
 export function riskColour(risk: number, levels: number[]): string {
-  if (risk <= 0) return "#16171a";
+  if (risk <= 0) return "#10141a";
   const positive = levels.filter((l) => l > 0);
   const i = positive.indexOf(risk);
   const t = positive.length > 1 ? Math.max(0, i) / (positive.length - 1) : 1;
@@ -76,26 +76,26 @@ export function PolicyMap({ values, xs, ys, levels, xLabel, yLabel, xFormat, yFo
             setHover(c >= 0 && c < nx && r >= 0 && r < ny ? { r, c, px: px + m.l, py: py + m.t } : null);
           }}>
           <g transform={`translate(${m.l},${m.t})`}>
-            <rect width={w} height={h} fill="#141518" />
+            <rect width={w} height={h} fill="#0d1015" />
             {values.map((row, r) => row.map((v, c) => (v === null ? null : (
               <rect key={`${r}-${c}`} x={c * cw} y={h - (r + 1) * ch} width={Math.ceil(cw) + 0.5} height={Math.ceil(ch) + 0.5} fill={riskColour(v, levels)} />
             ))))}
             {diagonal && nx > 1 && ny > 1 ? (
               <line x1={xPos(Math.max(xs[0], ys[0]))} y1={yPos(Math.max(xs[0], ys[0]))} x2={xPos(Math.min(xs[nx - 1], ys[ny - 1]))} y2={yPos(Math.min(xs[nx - 1], ys[ny - 1]))}
-                stroke="#ececec" strokeOpacity={0.55} strokeDasharray="4 4" />
+                stroke="#e9edf2" strokeOpacity={0.55} strokeDasharray="4 4" />
             ) : null}
             {hLines.map((l) => (
               <g key={l.label}>
                 <line x1={0} x2={w} y1={yPos(l.y)} y2={yPos(l.y)} stroke={TONE[l.tone]} strokeWidth={1.2} strokeDasharray={l.tone === "muted" ? "3 4" : undefined} />
-                <rect x={4} y={yPos(l.y) - 17} width={l.label.length * 5.9 + 10} height={14} rx={2} fill="#141518" fillOpacity={0.85} />
+                <rect x={4} y={yPos(l.y) - 17} width={l.label.length * 5.9 + 10} height={14} rx={2} fill="#0d1015" fillOpacity={0.85} />
                 <text x={9} y={yPos(l.y) - 6.5} textAnchor="start" fontSize={10.5} fill={l.tone === "muted" ? "#b1b4ba" : TONE[l.tone]}>{l.label}</text>
               </g>
             ))}
             {marker ? (
               <g transform={`translate(${xPos(marker.x)},${yPos(marker.y)})`}>
-                <circle r={7} fill="none" stroke="#ececec" strokeWidth={2} />
-                <circle r={2.5} fill="#ececec" />
-                <text x={11} y={4} fontSize={11} fontWeight={600} fill="#ececec">{marker.label}</text>
+                <circle r={7} fill="none" stroke="#e9edf2" strokeWidth={2} />
+                <circle r={2.5} fill="#e9edf2" />
+                <text x={11} y={4} fontSize={11} fontWeight={600} fill="#e9edf2">{marker.label}</text>
               </g>
             ) : null}
             {xTicks.map((v) => (
@@ -106,7 +106,7 @@ export function PolicyMap({ values, xs, ys, levels, xLabel, yLabel, xFormat, yFo
             ))}
             <text x={w / 2} y={h + 34} textAnchor="middle" fontSize={11} fill="#b1b4ba">{xLabel}</text>
             <text transform={`translate(${-46},${h / 2}) rotate(-90)`} textAnchor="middle" fontSize={11} fill="#b1b4ba">{yLabel}</text>
-            {hover ? <rect x={hover.c * cw} y={h - (hover.r + 1) * ch} width={cw} height={ch} fill="none" stroke="#ececec" strokeWidth={1.2} /> : null}
+            {hover ? <rect x={hover.c * cw} y={h - (hover.r + 1) * ch} width={cw} height={ch} fill="none" stroke="#e9edf2" strokeWidth={1.2} /> : null}
           </g>
         </svg>
       ) : <div style={{ height }} />}

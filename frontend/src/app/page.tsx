@@ -39,30 +39,31 @@ export default function Home() {
 
   return (
     <div>
-      <section className="mb-8 grid gap-6 border-b border-line pb-8 lg:grid-cols-[1.1fr_1fr] lg:items-center">
+      <section className="mb-10 grid gap-8 border-b border-line pb-10 pt-2 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
-          <h1 className="max-w-xl text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[34px]">Risk tools for prop&#8209;firm evaluations</h1>
+          <p className="label mb-4 flex items-center gap-2"><span className="h-px w-6 bg-accent" aria-hidden />For MyFundedPerps evaluations</p>
+          <h1 className="max-w-xl text-[34px] font-semibold leading-[1.04] tracking-[-0.04em] text-ink sm:text-[46px]">Know what to risk <span className="text-accent">before</span> the next trade.</h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-2">
             Pajoru reads a MyFundedPerps account through the official API, read-only, and answers the questions that decide an evaluation:
             how likely you are to hit today&apos;s loss limit, how much to risk on the next trade, and what win rate the rules actually require.
           </p>
           <div className="mt-6 flex flex-wrap items-center gap-3">
             {mfp.held ? (
-              <Link href="/mission" className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#1a1408] hover:bg-accent-strong">Open the desk</Link>
+              <Link href="/mission" className="rounded-[3px] bg-accent px-4 py-2.5 text-sm font-semibold text-[#1a1206] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_0_24px_-6px_rgb(242_181_68/0.6)] hover:bg-accent-strong">Open the desk</Link>
             ) : (
               <button type="button" disabled={demoBusy} onClick={async () => { setDemoBusy(true); try { await mfp.connectDemo(); router.push("/mission"); } finally { setDemoBusy(false); } }}
-                className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#1a1408] hover:bg-accent-strong disabled:opacity-60">
+                className="rounded-[3px] bg-accent px-4 py-2.5 text-sm font-semibold text-[#1a1206] shadow-[inset_0_1px_0_rgb(255_255_255/0.35),0_0_24px_-6px_rgb(242_181_68/0.6)] hover:bg-accent-strong disabled:opacity-60">
                 {demoBusy ? "Loading the demo…" : "Try the demo, no key needed"}
               </button>
             )}
-            <Link href="/mission" className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:border-accent/60">{mfp.held ? "Size the next trade" : "Connect my account"}</Link>
+            <Link href="/mission" className="rounded-[3px] border border-line-strong bg-surface/60 px-4 py-2.5 text-sm font-medium text-ink hover:border-accent/60">{mfp.held ? "Size the next trade" : "Connect my account"}</Link>
           </div>
           {!mfp.held ? <p className="mt-2 text-xs text-ink-3">The demo replays a real MyFundedPerps sandbox account recorded on 29 November 2026; prices stay live.</p> : null}
           {model && c ? (
-            <dl className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-line pt-5">
-              <div><dt className="text-xs text-ink-3">Situations tested</dt><dd className="num mt-1 text-xl font-semibold text-ink">{c.situations.toLocaleString("en-US")}</dd></div>
-              <div><dt className="text-xs text-ink-3">Brier score</dt><dd className="num mt-1 text-xl font-semibold text-ink">{model.brier.toFixed(3)}</dd></div>
-              <div><dt className="text-xs text-ink-3">AUC</dt><dd className="num mt-1 text-xl font-semibold text-ink">{model.auc?.toFixed(3) ?? "—"}</dd></div>
+            <dl className="mt-9 grid max-w-xl grid-cols-3 gap-4 border-t border-line pt-5">
+              <div><dt className="label">Situations tested</dt><dd className="num mt-1.5 text-2xl font-medium text-ink">{c.situations.toLocaleString("en-US")}</dd></div>
+              <div><dt className="label">Brier score</dt><dd className="num mt-1.5 text-2xl font-medium text-ink">{model.brier.toFixed(3)}</dd></div>
+              <div><dt className="label">AUC</dt><dd className="num mt-1.5 text-2xl font-medium text-ink">{model.auc?.toFixed(3) ?? "—"}</dd></div>
             </dl>
           ) : null}
         </div>
@@ -73,11 +74,11 @@ export default function Home() {
       </section>
 
       <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold text-ink">Your account</h2>
+        <h2 className="label mb-3">Your account</h2>
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
           {ACCOUNT.map((s) => (
-            <Link key={s.href} href={s.href} className="group flex flex-col rounded-[var(--radius-panel)] border border-line bg-surface p-4 transition-colors hover:border-accent/60">
-              <span className="text-[15px] font-semibold text-ink group-hover:text-accent-strong">{s.title}</span>
+            <Link key={s.href} href={s.href} className="frame group flex flex-col rounded-[var(--radius-panel)] border border-line p-4 transition-colors hover:border-accent/50">
+              <span className="flex items-center justify-between text-[15px] font-semibold text-ink group-hover:text-accent-strong">{s.title}<span aria-hidden className="num text-xs font-normal text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span></span>
               <span className="mt-1.5 text-sm leading-relaxed text-ink-2">{s.text}</span>
             </Link>
           ))}

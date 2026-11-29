@@ -26,8 +26,8 @@ export interface MapPoint { win_rate: number; payoff: number; label: string; clo
 const RAMP = d3.interpolateRgb("#1e2a3a", "#9dc8f7");
 const POINT = SERIES[4];
 const BREAKEVEN = SERIES[1];
-const INK_STRONG = "#ececec";
-const SURFACE = "#141518";
+const INK_STRONG = "#e9edf2";
+const SURFACE = "#0d1015";
 
 export const LAYER_LABEL: Record<Layer, string> = {
   p_pass: "Chance of passing",
@@ -78,7 +78,7 @@ export function PassMap({ data, layer, point }: { data: PassMapData; layer: Laye
           <g transform={`translate(${m.left},${m.top})`}>
             {values.map((row, r) => row.map((v, c) => (
               <rect key={`${r}-${c}`} x={c * cw + 1} y={ih - (r + 1) * ch + 1} width={Math.max(1, cw - 2)} height={Math.max(1, ch - 2)} rx={2}
-                fill={v === null || !Number.isFinite(v) ? "#1c1e22" : color(v)} stroke={hover?.r === r && hover?.c === c ? INK_STRONG : "none"}
+                fill={v === null || !Number.isFinite(v) ? "#12161c" : color(v)} stroke={hover?.r === r && hover?.c === c ? INK_STRONG : "none"}
                 onMouseEnter={() => setHover({ r, c })} onMouseLeave={() => setHover(null)} />
             )))}
             <path d={line(data.breakeven_win_rate.filter((d) => inRange(d.win_rate, ws))) ?? ""} fill="none" stroke={BREAKEVEN} strokeWidth={2} strokeDasharray="4 3" className="pointer-events-none" />

@@ -2,6 +2,17 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.15.0 (2026-11-29)
+
+Instrument-panel look.
+
+- Blue-black surfaces with hairlines and corner ticks on every panel, a faint reticle behind the page, one amber signal colour for actions and the live reading.
+- Geist for text and Geist Mono for every figure (bundled with the `geist` package, no font requests at run time).
+- Desk readings in large mono figures with a thin meter for each probability; the next-trade reading is framed in amber.
+- Top bar: a live dot and the time left to the New York reset on every page. Sidebar: mono group labels and an amber marker on the current page.
+- Home page leads with "Know what to risk before the next trade."
+- Charts, the policy map and the Trader card use the new palette. axe-core: 0 WCAG 2.1 AA violations on 20 pages, contrast included.
+
 ## 0.14.0 (2026-11-29)
 
 - The risk policy uses an account's own trades from the first one: with n < 20 closed trades, each weighs 1/20 and the assumed win rate and payoff fill the rest, so the estimate moves to the trader's record one trade at a time and reaches it at 20 without a jump. The response reports `assumed_trades` and the average R of the account's own trades.

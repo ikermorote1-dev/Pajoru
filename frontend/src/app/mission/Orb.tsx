@@ -12,8 +12,8 @@ import type { CopilotView } from "@/lib/copilot";
 
 const LONG = "#338ced";
 const SHORT = "#e76624";
-const INK = "#ececec";
-const INK2 = "#a3a7ae";
+const INK = "#e9edf2";
+const INK2 = "#9aa4b0";
 const CRIT = "#eb6263";
 
 export function Orb({ v }: { v: CopilotView }) {
@@ -49,13 +49,13 @@ export function Orb({ v }: { v: CopilotView }) {
     <svg viewBox={`0 0 ${S} ${S}`} width="100%" role="img" aria-label="Risk orb: open positions, their correlations and where the simulated equity ends at the reset">
       <defs>
         <radialGradient id="orb-glow" cx="50%" cy="50%" r="50%">
-          <stop offset="0" stopColor="#2a2c31" stopOpacity="0.55" />
-          <stop offset="1" stopColor="#111214" stopOpacity="0" />
+          <stop offset="0" stopColor="#1c222b" stopOpacity="0.55" />
+          <stop offset="1" stopColor="#07090c" stopOpacity="0" />
         </radialGradient>
       </defs>
       <circle cx={c} cy={c} r={rRing + ringLen + 6} fill="url(#orb-glow)" />
-      <circle cx={c} cy={c} r={rNodes} fill="none" stroke="#2a2c31" strokeDasharray="2 5" />
-      <circle cx={c} cy={c} r={rRing} fill="none" stroke="#2a2c31" />
+      <circle cx={c} cy={c} r={rNodes} fill="none" stroke="#1c222b" strokeDasharray="2 5" />
+      <circle cx={c} cy={c} r={rRing} fill="none" stroke="#1c222b" />
       {h ? h.counts.map((n, i) => {
         const a0 = ringAngle(h.edges[i]), a1 = ringAngle(h.edges[i + 1]);
         const mid = (a0 + a1) / 2;
@@ -93,7 +93,7 @@ export function Orb({ v }: { v: CopilotView }) {
         <line key={`s-${n.p.market_id}`} x1={c} y1={c} x2={n.x} y2={n.y} stroke={n.p.side === "long" ? LONG : SHORT} strokeOpacity={0.55}
           strokeWidth={1 + 5 * n.share} strokeDasharray={n.p.stop_status === "none" || n.p.stop === null ? "3 4" : undefined} />
       ))}
-      <circle cx={c} cy={c} r={36} fill="#17181b" stroke="#3a3d44" />
+      <circle cx={c} cy={c} r={36} fill="#0d1015" stroke="#2c3440" />
       <text x={c} y={c - 6} textAnchor="middle" fontSize={10} fill={INK2}>equity</text>
       <text x={c} y={c + 11} textAnchor="middle" fontSize={13} fontWeight={600} fill={INK}>{`$${Math.round(v.account.equity).toLocaleString("en-US")}`}</text>
       {nodes.map((n) => {
@@ -102,7 +102,7 @@ export function Orb({ v }: { v: CopilotView }) {
         const anchor = Math.abs(Math.cos(outward)) < 0.3 ? "middle" : Math.cos(outward) > 0 ? "start" : "end";
         return (
           <g key={n.p.market_id}>
-            <circle cx={n.x} cy={n.y} r={n.r} fill={n.p.side === "long" ? LONG : SHORT} fillOpacity={0.85} stroke="#111214" strokeWidth={2}>
+            <circle cx={n.x} cy={n.y} r={n.r} fill={n.p.side === "long" ? LONG : SHORT} fillOpacity={0.85} stroke="#07090c" strokeWidth={2}>
               <title>{`${n.p.symbol} ${n.p.side} ${n.p.size} @ ${n.p.price} · notional $${Math.round(Math.abs(n.p.size * n.p.price)).toLocaleString("en-US")}${n.p.stop === null ? " · no stop" : ` · stop ${n.p.stop}`}`}</title>
             </circle>
             <text x={lx} y={ly - 2} textAnchor={anchor} fontSize={12} fontWeight={600} fill={INK}>{n.p.symbol}</text>
