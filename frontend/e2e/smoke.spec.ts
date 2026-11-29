@@ -12,6 +12,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/quant", /Backtests/],
   ["/bot-lab", /Bot tester/],
   ["/pass-map", /Pass map/],
+  ["/policy", /Risk policy/],
   ["/card", /Trader card/],
   ["/copilot", /Breach risk/],
   ["/mission", /Desk/],
@@ -130,4 +131,14 @@ test("the breach-risk page publishes its out-of-sample calibration", async ({ pa
   await expect(page.getByText("Calibration on past data")).toBeVisible();
   await expect(page.getByRole("img", { name: "Reliability diagram of the breach forecasts" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeDisabled();
+});
+
+test("the risk policy solves the rules and checks itself by simulation", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/policy");
+  await page.getByLabel("Days to pass").fill("10");
+  await page.getByRole("button", { name: "Solve" }).click();
+  await expect(page.getByText("What to risk at the start of each day")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByRole("img", { name: /Recommended risk per trade at the start of each day/ })).toBeVisible();
+  await expect(page.getByText("Gain from adapting")).toBeVisible();
 });

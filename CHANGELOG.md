@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.9.0 (2026-11-29)
+
+- Risk policy (`/policy`, `POST /api/v1/risk/policy`): the risk per trade that maximises the chance of passing, by dynamic programming over equity, start-of-day equity, trades left today and day. Works from a win rate and payoff, pasted R-multiples, or a MyFundedPerps account (its rules, its trades from 20 onwards, and today's position read from the daily floor).
+- The policy is checked by simulation with exact equity and rules, compared with every fixed risk on the same random draws, and stress-tested with a weaker and stronger win rate.
+- The sidebar shows the plain "Pajoru" wordmark; the "P" mark is gone.
+- Numbers use the system font with tabular figures instead of a monospace font.
+
 ## 0.8.0 (2026-11-28)
 
 New look and plainer wording across the app and the docs.

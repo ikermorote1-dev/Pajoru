@@ -102,10 +102,8 @@ export function TraderCard({ card, svgRef, className }: { card: Card; svgRef?: R
       <rect x={0} y={0} width={1200} height={630} rx={28} fill="url(#tc-bg)" />
       <rect x={1} y={1} width={1198} height={628} rx={27} fill="none" stroke={LINE} strokeWidth={2} />
 
-      <rect x={48} y={38} width={26} height={26} rx={6} fill={ACCENT} />
-      <path d="M57 58V44h5a4.5 4.5 0 0 1 0 9h-5" fill="none" stroke="#1a1408" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" />
-      <text x={84} y={58} fontFamily={SANS} fontSize={19} fontWeight={600} fill={INK}>Pajoru</text>
-      <text x={156} y={58} fontFamily={SANS} fontSize={15} fill={INK2}>trader card</text>
+      <text x={48} y={58} fontFamily={SANS} fontSize={20} fontWeight={600} letterSpacing={-0.3} fill={INK}>Pajoru</text>
+      <text x={122} y={58} fontFamily={SANS} fontSize={15} fill={INK2}>trader card</text>
       <rect x={1152 - (badge.length * 7.6 + 30)} y={36} width={badge.length * 7.6 + 30} height={30} rx={15} fill={badgeTone} fillOpacity={0.14} stroke={badgeTone} strokeOpacity={0.7} />
       <text x={1152 - (badge.length * 7.6 + 30) / 2} y={56} textAnchor="middle" fontFamily={SANS} fontSize={13.5} fill={badgeTone}>{badge}</text>
       <text x={48} y={96} fontFamily={SANS} fontSize={20} fontWeight={600} fill={INK}>{card.account.number ?? "MyFundedPerps account"}</text>

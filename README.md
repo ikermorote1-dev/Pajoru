@@ -14,6 +14,7 @@ For your account:
 
 - **Desk** (`/mission`): one screen with equity, room to each floor, open positions, and the chance of breaching before the reset, refreshed every 5 seconds.
 - **Breach risk** (`/copilot`): the same estimate step by step, with a "what if I add this order" check and the largest size that keeps the risk under your limit.
+- **Risk policy** (`/policy`): how much to risk on the next trade given your equity, today's result and the days left, solved exactly for the plan's rules.
 - **Account & rules** (`/risk`): the account's rules, today's room, trading history rebuilt from fills, and an evaluation simulator.
 - **Pass map** (`/pass-map`): a heatmap of the chance of passing for every win rate and payoff, with your own trades placed on it.
 - **Trader card** (`/card`): a 1200 × 630 image summarising an account, which you can download or publish as a link.
@@ -42,6 +43,28 @@ When it said 25 %, the floor was touched 26 % of the time; at 45 %, 48 %. The st
 The account stream (WebSocket) is used when available to re-read positions the moment they change. Otherwise positions are re-read every 20 seconds and the page says so.
 
 ![Breach risk](docs/screenshots/breach-risk.jpg)
+
+## Risk policy
+
+Most traders risk the same amount on every trade. The rules don't treat every trade the same: one loss near the daily floor ends the evaluation, and one win near the target finishes it. The risk policy works out what to risk in each situation.
+
+It treats the evaluation as a sequence of decisions. The state is your equity, your equity when the day started, the trades left today and the day. Starting from the last day you allow and working backwards (dynamic programming), it computes for every state the chance of passing under each risk level, from skipping the trade to 3 %, and keeps the best. The answer is a map: what to risk at any equity on any day, and within the day as losses or gains build up.
+
+The equity grid introduces some error, so the policy is then run in a simulation with exact equity and the exact rules. Both numbers are shown.
+
+Example on the Signature rules ($100,000, 10 % target, 6 % static drawdown, 3 % daily limit) with a 42 % win rate, payoff 1.8, up to 3 trades a day and 30 days:
+
+| | Chance of passing (20,000 simulated evaluations) |
+|---|---|
+| Best fixed risk (0.75 % on every trade) | 52.5 % |
+| Risk policy | 71.2 % (the dynamic programme says 71.7 %) |
+| Difference | +18.7 points, 95 % interval 17.7 to 19.6 |
+
+The policy was solved for that edge. If the real win rate is 5 points lower, it still passes 39.0 % of the time against 21.1 % for the best fixed risk. The page shows that table for every input.
+
+Two checks in the tests are worth mentioning. A fixed risk solved by the dynamic programme matches the evaluation simulator. And in a fair coin-flip game with a 5 % target and floor and bets of 0.5 % or 1 %, the best policy passes 52.4 %, not 50 %: losing past the floor costs nothing extra, so it pays to bet big near the floor and small near the target. That is the optional-stopping bound (5.5 / 10.5), and the solver finds it exactly.
+
+![Risk policy](docs/screenshots/policy.jpg)
 
 ## Pass map
 

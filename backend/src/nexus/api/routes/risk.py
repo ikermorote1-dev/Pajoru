@@ -308,6 +308,109 @@ def pass_map_route(body: PassMapIn, principal: ReadPrincipal, s: SessionDep, ser
     return out
 
 
+class PolicyNowIn(BaseModel):
+    equity_pct: float = Field(ge=-0.5, le=0.5, description="equity vs the starting balance, e.g. -0.012")
+    day_pnl_pct: float = Field(ge=-0.5, le=0.5, description="today's result vs the starting balance")
+    trades_left_today: int | None = Field(default=None, ge=1, le=10)
+
+
+class PolicyIn(BaseModel):
+    profile_id: str | None = "mfp-signature"
+    params: dict[str, Any] | None = None
+    account_size: float | None = Field(default=None, gt=0)
+    win_rate: float | None = Field(default=0.42, gt=0, lt=1)
+    payoff: float | None = Field(default=1.8, gt=0, le=20)
+    r_multiples: list[float] | None = Field(default=None, min_length=10, max_length=20_000)
+    costs_in_trades: bool = Field(default=True, description="R-multiples already include commission and swap")
+    trades_per_day: int = Field(default=3, ge=1, le=10, description="trade opportunities a day; any can be skipped")
+    days: int = Field(default=30, ge=1, le=120, description="days you give yourself to pass")
+    stop_distance_pct: float = Field(default=0.01, ge=0.0005, le=0.5)
+    hold_hours: float = Field(default=4.0, ge=0, le=720)
+    n_paths: int = Field(default=20_000, ge=1_000, le=50_000)
+    seed: int = Field(default=0, ge=0)
+    now: PolicyNowIn | None = Field(default=None, description="where the account stands now (manual)")
+    mfp: MfpHistoryIn | None = Field(default=None, description="read rules, trades and today's state from the API")
+
+
+@router.post(
+    "/policy",
+    response_model=ResultEnvelope,
+    summary="Risk policy: the risk per trade that maximises the chance of passing",
+)
+def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
+    from nexus.risk import sizing
+
+    account: dict[str, Any] | None = None
+    now: dict[str, float] | None = None
+    r_multiples, costs_in = body.r_multiples, body.costs_in_trades
+    source: str | None = "r_multiples" if r_multiples else "manual"
+    if body.mfp is not None:
+        if body.r_multiples is not None or body.now is not None:
+            raise ValidationFailed("with a MyFundedPerps account, trades and state come from the account")
+        client = mfp_api.MfpClient(_mfp_key(body.mfp.api_key, principal, services))
+        try:
+            data = mfp_history.load_account(client, body.mfp.account_id, risk_amount=body.mfp.risk_amount)
+        finally:
+            client.close()
+        params = data.params
+        start = float(data.account["starting_balance"])
+        risk = data.account.get("risk") or {}
+        own_r = [float(t.r) for t in data.trades if t.r is not None]
+        equity = risk.get("equity")
+        account = {
+            "environment": client.environment,
+            "account_number": data.account.get("account_number"),
+            "trades": len(own_r),
+            "uses_own_trades": len(own_r) >= sizing.MIN_OWN_TRADES,
+            "equity": equity,
+            "daily_loss_floor": risk.get("daily_loss_floor"),
+        }
+        if len(own_r) >= sizing.MIN_OWN_TRADES:
+            r_multiples, costs_in, source = own_r, True, "myfundedperps"
+        else:
+            r_multiples, source = None, "manual"
+        if equity is not None:
+            x = (float(equity) - start) / start
+            floor = risk.get("daily_loss_floor")
+            if params.daily_loss_pct and floor is not None:
+                day_start = (float(floor) + params.daily_loss_pct * start - start) / start
+            else:
+                day_start = x
+            now = {"equity_rel": x, "day_start_rel": day_start}
+    else:
+        params, _ = service.resolve_params(s, body.profile_id, body.params, principal.user_id, body.account_size)
+        if body.now is not None:
+            now = {
+                "equity_rel": body.now.equity_pct,
+                "day_start_rel": body.now.equity_pct - body.now.day_pnl_pct,
+                **({"trades_left_today": body.now.trades_left_today} if body.now.trades_left_today else {}),
+            }
+    if r_multiples is not None:
+        outcomes = sizing.outcomes_from_r(r_multiples)
+    elif body.win_rate is not None and body.payoff is not None:
+        outcomes = sizing.binary_outcomes(body.win_rate, body.payoff)
+        costs_in = False
+    else:
+        raise ValidationFailed("give a win rate and payoff, or R-multiples")
+    res = sizing.optimal_sizing(
+        params,
+        outcomes,
+        trades_per_day=body.trades_per_day,
+        days=body.days,
+        stop_distance_pct=body.stop_distance_pct,
+        hold_hours=body.hold_hours,
+        costs_in_outcomes=costs_in,
+        now=now,
+        n_paths=body.n_paths,
+        seed=body.seed,
+        source=source,
+    )
+    out = _out(res)
+    if account is not None:
+        out["value"]["account"] = account
+    return out
+
+
 class CardIn(MfpHistoryIn):
     show_account_number: bool = Field(default=False, description="show the full account number on the card")
 

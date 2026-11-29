@@ -11,12 +11,8 @@ import { NAV } from "./nav";
 
 function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-2" aria-label="Pajoru home">
-      <svg width="22" height="22" viewBox="0 0 32 32" aria-hidden>
-        <rect x="2" y="2" width="28" height="28" rx="6" fill="#d4ad62" />
-        <path d="M12 24V8h5.5a5 5 0 0 1 0 10H12" fill="none" stroke="#1a1408" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      <span className="text-[15px] font-semibold text-ink">Pajoru</span>
+    <Link href="/" className="block px-2 leading-none" aria-label="Pajoru home">
+      <span className="text-[17px] font-semibold tracking-[-0.015em] text-ink">Pajoru</span>
     </Link>
   );
 }
