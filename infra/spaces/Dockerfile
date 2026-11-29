@@ -45,7 +45,7 @@ ENV NEXUS_DATABASE_URL=sqlite:////home/user/app/data/pajoru.db \
 # Demo data is loaded while the image is built, so the Space starts in seconds. The key used here is
 # thrown away: seeding stores no accounts and nothing signed with it.
 RUN mkdir -p data && NEXUS_SECRET_KEY=$(python -c "import secrets; print(secrets.token_hex(32))") \
-    nexus demo --real --real-start 2024-01-01 \
+    nexus demo --real --real-start 2025-01-01 \
       --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT LINKUSDT AVAXUSDT --no-users
 EXPOSE 7860
 CMD ["sh", "-c", "export NEXUS_SECRET_KEY=${NEXUS_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_hex(32))')}; nexus serve --host 127.0.0.1 --port 8000 & PORT=7860 HOSTNAME=0.0.0.0 exec node web/server.js"]

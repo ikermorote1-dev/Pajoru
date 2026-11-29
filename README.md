@@ -134,6 +134,8 @@ docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile demo r
 
 Caddy gets the certificate. Only ports 80 and 443 are open.
 
+Free hosting on a Hugging Face Space: create a Space with the Docker SDK and the free CPU hardware, add [`infra/spaces/Dockerfile`](infra/spaces/Dockerfile) to it as `Dockerfile`, and wait for the build (about 15 minutes). It downloads the code, loads real Binance data and serves Pajoru at `https://<user>-<space>.hf.space`. No accounts are created on it; visitors use it signed out.
+
 Without Docker (Python 3.13, Node 22):
 
 ```bash
