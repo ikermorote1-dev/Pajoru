@@ -96,7 +96,7 @@ With 20 trades or more, the history page simulates the evaluation from your own 
 
 ![Account](docs/screenshots/account.jpg)
 
-The card below was built from the sandbox account traded by the demo bot in `bots/` (17 real fills-based trades, 2026-11-25 to 2026-11-29). The bot loses money after commissions, and the card says so: 24 % win rate, payoff 1.25, a simulated 0 % chance of passing, and an edge that is not yet proven either way.
+The card below was built from the sandbox account traded by the demo bot in `bots/` (17 trades rebuilt from its real fills, 2026-11-25 to 2026-11-29). The bot loses money after commissions, and the card says so: 24 % win rate, payoff 1.25, a simulated 0 % chance of passing, and an edge that is not yet proven either way.
 
 ![Trader card](docs/screenshots/trader-card.jpg)
 
