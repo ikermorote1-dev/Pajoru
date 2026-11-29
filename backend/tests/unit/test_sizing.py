@@ -147,3 +147,29 @@ def test_rejects_rules_it_cannot_solve() -> None:
         sizing.optimal_sizing(min_days, o)
     with pytest.raises(ValidationFailed):
         sizing.optimal_sizing(SIGNATURE, o, days=120, trades_per_day=10)
+
+
+def test_advice_just_above_the_daily_floor_is_sane() -> None:
+    """A hair above today's floor the advice must come from a live state, and the DP and simulation agree."""
+    o = sizing.binary_outcomes(0.42, 1.8)
+    for x in (-0.0285, -0.0295, -0.0299):
+        res = sizing.optimal_sizing(SIGNATURE, o, days=10, n_paths=4_000, now={"equity_rel": x, "day_start_rel": 0.0})
+        now = res.value["now"]
+        assert now["state"] == "active"
+        assert now["risk"] is not None and now["risk"] < 0.03 - 1e-12  # 3 % here would end the day for sure
+        assert abs(now["p_pass_dp"] - now["p_pass_mc"]) < 4 * now["se"] + 0.03
+
+
+def test_time_limit_caps_the_horizon_and_consistency_is_flagged() -> None:
+    rules = SIGNATURE.model_copy(update={"time_limit_days": 7, "consistency_max_day_share": 0.4})
+    res = sizing.optimal_sizing(rules, sizing.binary_outcomes(0.45, 1.6), days=30, n_paths=1_000)
+    assert res.value["inputs"]["days"] == 7 and len(res.value["start_of_day"]["risk"]) == 7
+    assert any("7 days" in w for w in res.warnings) and any("consistency" in w for w in res.warnings)
+
+
+def test_gain_interval_uses_paired_paths() -> None:
+    res = sizing.optimal_sizing(SIGNATURE, sizing.binary_outcomes(0.42, 1.8), days=20, n_paths=5_000)
+    v, u = res.value, res.uncertainty
+    assert u is not None and u.standard_error is not None
+    independent = (v["optimal"]["se"] ** 2 + v["best_fixed"]["se"] ** 2) ** 0.5
+    assert u.standard_error < independent

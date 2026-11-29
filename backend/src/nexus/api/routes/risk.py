@@ -330,6 +330,7 @@ class PolicyIn(BaseModel):
     seed: int = Field(default=0, ge=0)
     now: PolicyNowIn | None = Field(default=None, description="where the account stands now (manual)")
     mfp: MfpHistoryIn | None = Field(default=None, description="read rules, trades and today's state from the API")
+    show_account_number: bool = Field(default=False, description="show the full account number in the response")
 
 
 @router.post(
@@ -338,7 +339,11 @@ class PolicyIn(BaseModel):
     summary="Risk policy: the risk per trade that maximises the chance of passing",
 )
 def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
     from nexus.risk import sizing
+    from nexus.risk.trader_card import mask_account_number
 
     account: dict[str, Any] | None = None
     now: dict[str, float] | None = None
@@ -357,9 +362,18 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
         risk = data.account.get("risk") or {}
         own_r = [float(t.r) for t in data.trades if t.r is not None]
         equity = risk.get("equity")
+        number = data.account.get("account_number")
+        # trades opened since today's reset count against today's trade budget
+        tz = ZoneInfo(params.daily_reset_timezone)
+        local = datetime.fromtimestamp(now_ms() / 1000, tz)
+        day_start = local.replace(hour=params.daily_reset_hour, minute=0, second=0, microsecond=0)
+        if day_start > local:
+            day_start -= timedelta(days=1)
+        today = sum(1 for t in data.trades if t.opened_at >= day_start.timestamp() * 1000)
         account = {
             "environment": client.environment,
-            "account_number": data.account.get("account_number"),
+            "account_number": number if body.show_account_number else mask_account_number(number),
+            "trades_today": today,
             "trades": len(own_r),
             "uses_own_trades": len(own_r) >= sizing.MIN_OWN_TRADES,
             "equity": equity,
@@ -373,10 +387,14 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
             x = (float(equity) - start) / start
             floor = risk.get("daily_loss_floor")
             if params.daily_loss_pct and floor is not None:
-                day_start = (float(floor) + params.daily_loss_pct * start - start) / start
+                day_start_rel = (float(floor) + params.daily_loss_pct * start - start) / start
             else:
-                day_start = x
-            now = {"equity_rel": x, "day_start_rel": day_start}
+                day_start_rel = x
+            now = {
+                "equity_rel": x,
+                "day_start_rel": day_start_rel,
+                "trades_left_today": max(1, body.trades_per_day - today),
+            }
     else:
         params, _ = service.resolve_params(s, body.profile_id, body.params, principal.user_id, body.account_size)
         if body.now is not None:

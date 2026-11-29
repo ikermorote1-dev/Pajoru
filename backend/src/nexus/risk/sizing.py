@@ -83,7 +83,7 @@ DEFAULT_ACTIONS: tuple[float, ...] = (
 )
 GRID_STEPS: tuple[float, ...] = (0.0005, 0.001, 0.002, 0.0025, 0.005)
 MAX_CELLS = 240
-MAX_DAY_TRADE_STEPS = 300
+MAX_DAY_TRADE_STEPS = 600
 MAX_ATOMS = 10
 MIN_OWN_TRADES = 20
 TIE = 1e-6  # values are float32 probabilities; smaller differences are rounding
@@ -150,19 +150,24 @@ def pick_grid(params: RuleParams) -> tuple[float, int, int, int | None, bool]:
     raise ValidationFailed("the target and drawdown are too large for the equity grid")
 
 
-def _shift(v: FloatArray, delta: float, n: int) -> tuple[FloatArray, FloatArray]:
-    """Value at x + delta (in cells) for every grid x, by linear interpolation along axis 0.
+def _shift_into(out: np.ndarray, v: np.ndarray, delta: float, n: int) -> None:
+    """``out[x] = value at x + delta`` (in cells) for every grid row x, by linear interpolation.
 
-    Returns the interpolated values and the landing positions. Landing at or below cell 0 (the drawdown
-    floor) is worth 0; at or above cell n (the target) it is worth 1.
+    Every row moves by the same delta, so the interpolation weight is the same for all rows and the two
+    neighbours are plain slices of ``v``. Landing at or below cell 0 (the drawdown floor) is worth 0, at or
+    above cell n (the target) 1.
     """
-    pos = np.arange(n + 1, dtype=np.float64) + delta
-    lo = np.clip(np.floor(pos).astype(np.int64), 0, n - 1)
-    w = np.clip(pos - lo, 0.0, 1.0)
-    out = v[lo] * (1 - w)[:, None] + v[lo + 1] * w[:, None]
-    out[pos <= 0] = 0.0
-    out[pos >= n] = 1.0
-    return out, pos
+    f = math.floor(delta)
+    w = delta - f
+    first = max(0, math.floor(-delta) + 1)  # first row with x + delta > 0
+    last = min(n, math.ceil(n - delta) - 1)  # last row with x + delta < n
+    out[:first] = 0.0
+    out[last + 1 :] = 1.0
+    if last >= first:
+        lo, hi = first + f, last + f + 1
+        np.multiply(v[lo:hi], 1.0 - w, out=out[first : last + 1])
+        if w > 0:
+            out[first : last + 1] += w * v[lo + 1 : hi + 1]
 
 
 @dataclass
@@ -205,18 +210,31 @@ def solve(
     terminal = np.zeros(n + 1)
     terminal[n] = 1.0
 
+    n_out = len(net)
+    # what survives the daily floor after landing, for every (action, outcome): 1 where the trade does not
+    # end the day's evaluation, 0 where it does (a pass at the target is never a daily breach)
+    keep = np.ones((len(acts), n_out, n + 1, n + 1), dtype=np.float32) if daily_cells is not None else None
+    if keep is not None and daily_cells is not None:
+        for a in range(len(acts)):
+            for m in range(n_out):
+                pos = idx + float(deltas[a, m])
+                hit = (pos[:, None] <= (idx[None, :] - daily_cells)) & (pos < n)[:, None]
+                keep[a, m][hit] = 0.0
+    alive32 = alive.astype(np.float32)
+    probs = outcomes.p.astype(np.float32)
+
     def step(v: FloatArray, a_idx: list[int]) -> tuple[FloatArray, np.ndarray]:
+        v32 = v.astype(np.float32, copy=False)
         q = np.empty((len(a_idx), n + 1, n + 1), dtype=np.float32)
+        tmp = np.empty((n + 1, n + 1), dtype=np.float32)
         for qi, a in enumerate(a_idx):
-            acc = np.zeros((n + 1, n + 1), dtype=np.float32)
-            for m in range(len(net)):
-                val, pos = _shift(v, float(deltas[a, m]), n)
-                if daily_cells is not None:
-                    hit = pos[:, None] <= (idx[None, :] - daily_cells)
-                    hit &= (pos < n)[:, None]
-                    val = np.where(hit, 0.0, val)
-                acc += outcomes.p[m] * val
-            q[qi] = acc
+            acc = q[qi]
+            acc.fill(0.0)
+            for m in range(n_out):
+                _shift_into(tmp, v32, float(deltas[a, m]), n)
+                if keep is not None:
+                    tmp *= keep[a, m]
+                acc += probs[m] * tmp
         best = q.max(axis=0)
         near = q >= best[None] - TIE
         choice = np.argmax(near, axis=0)  # smallest risk among near-ties
@@ -224,7 +242,7 @@ def solve(
             # skipping is only recommended when it is strictly better than every trade
             pos_near = near[1:]
             choice = np.where(pos_near.any(axis=0), 1 + np.argmax(pos_near, axis=0), 0)
-        out: FloatArray = np.where(alive, best, 0.0).astype(np.float64)
+        out: FloatArray = (best * alive32).astype(np.float64)
         out[n, :] = 1.0
         return out, choice
 
@@ -275,6 +293,18 @@ def solve(
     )
 
 
+def alive_index(sol: Solution, x: FloatArray, s: FloatArray) -> tuple[np.ndarray, np.ndarray]:
+    """Grid cells for continuous (x, s), moved to the nearest cell that is still alive.
+
+    Rounding can put an account that is just above today's floor onto the floor cell, where the policy is
+    meaningless (every action is worth 0 there). Such states are read at the first cell above the floor.
+    """
+    j = np.clip(np.rint(np.asarray(s) / sol.h + sol.down).astype(np.int64), 1, sol.n - 1)
+    lowest = 1 if sol.daily_cells is None else np.maximum(1, j - sol.daily_cells + 1)
+    i = np.clip(np.rint(np.asarray(x) / sol.h + sol.down).astype(np.int64), lowest, sol.n - 1)
+    return i, j
+
+
 def simulate_policy(
     sol: Solution,
     params: RuleParams,
@@ -289,7 +319,8 @@ def simulate_policy(
     x0: float = 0.0,
     s0: float | None = None,
     k0: int | None = None,
-) -> dict[str, float]:
+    keep_paths: bool = False,
+) -> dict[str, Any]:
     """Monte Carlo of a policy with continuous equity and the exact rules (no grid).
 
     The policy is read at the nearest grid point. With ``fixed_action`` the same risk is used throughout.
@@ -310,9 +341,6 @@ def simulate_policy(
     cum = np.cumsum(outcomes.p)
     net = outcomes.r - fee_per_risk
 
-    def grid_index(v: FloatArray) -> np.ndarray:
-        return np.clip(np.rint(v / sol.h + sol.down).astype(np.int64), 0, sol.n)
-
     for d in range(days):
         if d > 0:
             s = x.copy()
@@ -323,10 +351,7 @@ def simulate_policy(
             if fixed_action is not None:
                 a = np.full(n_paths, fixed_action)
             else:
-                gi, gs = grid_index(x), grid_index(s)
-                gs = np.clip(gs, 1, sol.n - 1)
-                lowest = 1 if sol.daily_cells is None else np.maximum(1, gs - sol.daily_cells + 1)
-                gi = np.clip(gi, lowest, sol.n - 1)  # read the policy at the nearest state that is still alive
+                gi, gs = alive_index(sol, x, s)
                 a = sol.policy[d, k - 1, gi, gs]
             r = sol.actions[a]
             u = rng.random(n_paths)
@@ -345,7 +370,7 @@ def simulate_policy(
             passed |= ok
             alive &= ~ok
     p = float(passed.mean())
-    return {
+    out: dict[str, Any] = {
         "p_pass": p,
         "se": math.sqrt(max(p * (1 - p), 1e-12) / n_paths),
         "p_fail_daily": float(failed_daily.mean()),
@@ -354,16 +379,24 @@ def simulate_policy(
         "avg_trades": float(trades.mean()),
         "avg_risk": float(risk_sum.sum() / max(trades.sum(), 1)),
     }
+    if keep_paths:
+        out["_passed"] = passed
+    return out
 
 
 def _value_at(sol: Solution, k: int, x: float, s: float) -> float:
-    """Day-1 value with k trades left at continuous (x, s), interpolated in x at the nearest s."""
+    """Day-1 value with k trades left at continuous (x, s): linear in x at the nearest start-of-day cell.
+
+    Between today's floor and the first grid cell above it the value of that first cell is used (from there
+    the trader can always skip the rest of the day), never the dead floor cell.
+    """
+    j = int(np.clip(round(s / sol.h + sol.down), 1, sol.n - 1))
+    lowest = 1 if sol.daily_cells is None else max(1, j - sol.daily_cells + 1)
     pos = x / sol.h + sol.down
-    j = int(np.clip(round(s / sol.h + sol.down), 0, sol.n))
-    if pos <= 0:
-        return 0.0
     if pos >= sol.n:
         return 1.0
+    if pos <= lowest:
+        return float(sol.day1[k, lowest, j])
     lo = math.floor(pos)
     w = pos - lo
     return float(sol.day1[k, lo, j] * (1 - w) + sol.day1[k, min(lo + 1, sol.n), j] * w)
@@ -409,6 +442,14 @@ def optimal_sizing(
     )
     h, down, _up, _daily_cells, exact = pick_grid(params)
     warnings: list[str] = []
+    if params.time_limit_days is not None and days > params.time_limit_days:
+        warnings.append(f"The rules end the evaluation after {params.time_limit_days} days; the horizon was cut.")
+        days = params.time_limit_days
+    if params.consistency_max_day_share is not None:
+        warnings.append(
+            "The consistency rule (no single day above a share of the profit) is not modelled: the odds shown "
+            "are for passing the other rules."
+        )
     if not exact:
         warnings.append(f"Thresholds were rounded to the {h * 100:.2f} % equity grid.")
     if outcomes.expectancy - fee <= 0:
@@ -419,7 +460,8 @@ def optimal_sizing(
     sol = solve(params, outcomes, fee_per_risk=fee, trades_per_day=trades_per_day, days=days, with_fixed=False)
     dp_value = float(sol.start_value[0, down])
     common: dict[str, Any] = {"fee_per_risk": fee, "trades_per_day": trades_per_day, "days": days, "n_paths": n_paths}
-    mc_opt = simulate_policy(sol, params, outcomes, seed=seed, **common)
+    mc_opt = simulate_policy(sol, params, outcomes, seed=seed, keep_paths=True, **common)
+    passed_opt = mc_opt.pop("_passed")
     # every fixed risk is simulated on a quarter of the paths to find the best one, which is then simulated
     # again on all paths with the same draws as the policy (common random numbers)
     scan = {**common, "n_paths": max(1_000, n_paths // 4)}
@@ -429,7 +471,9 @@ def optimal_sizing(
         if sol.actions[a] > 0
     }
     best_fixed = max(fixed_mc, key=lambda a: fixed_mc[a]["p_pass"])
-    mc_fixed = simulate_policy(sol, params, outcomes, seed=seed, fixed_action=best_fixed, **common)
+    mc_fixed = simulate_policy(sol, params, outcomes, seed=seed, fixed_action=best_fixed, keep_paths=True, **common)
+    # both runs use the same draws, so the gain's error comes from the per-path differences (paired)
+    diff = passed_opt.astype(np.float64) - mc_fixed.pop("_passed").astype(np.float64)
 
     # sensitivity: the same policy if the true edge is weaker (win rate scaled down) or stronger
     sens = []
@@ -472,9 +516,8 @@ def optimal_sizing(
         elif x0 >= params.profit_target_pct:
             now_out = {"state": "passed", "risk": None}
         else:
-            i = int(np.clip(round(x0 / h + down), 1, sol.n - 1))
-            j = int(np.clip(round(s0 / h + down), 1, sol.n - 1))
-            a = int(sol.policy[0, k0 - 1, i, j])
+            ii, jj = alive_index(sol, np.array([x0]), np.array([s0]))
+            a = int(sol.policy[0, k0 - 1, int(ii[0]), int(jj[0])])
             sim_now = simulate_policy(sol, params, outcomes, seed=seed + 2, x0=x0, s0=s0, k0=k0, **common)
             now_out = {
                 "state": "active",
@@ -532,8 +575,8 @@ def optimal_sizing(
         },
         "sensitivity": sens,
     }
-    gain = mc_opt["p_pass"] - mc_fixed["p_pass"]
-    se = math.sqrt(mc_opt["se"] ** 2 + mc_fixed["se"] ** 2)
+    gain = float(diff.mean())
+    se = float(diff.std(ddof=1) / math.sqrt(len(diff)))
     return SIZING.result(
         value,
         parameters={

@@ -64,7 +64,7 @@ export default function MissionControl() {
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
   // the risk policy for the next trade, solved on demand from the account's own trades and today's position
   const sizing = useMutation({
-    mutationFn: () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean } } }>(
+    mutationFn: () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
       "/risk/policy", { mfp: { api_key: key.trim() }, days: 30, trades_per_day: 3, n_paths: 10_000 }),
   });
   const sized = sizing.data?.value;
@@ -107,7 +107,7 @@ export default function MissionControl() {
           <Counter label="Updates" value={v.stream.state === "live" ? "stream" : "every 20 s"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
           <Counter label="UTC" value={clock} />
           {sized?.account && !sized.account.uses_own_trades ? (
-            <Counter label="Next trade" value={<Link href="/policy" className="font-sans text-sm font-normal text-ink-3 hover:text-accent">needs 20 trades</Link>} />
+            <Counter label="Next trade" value={<Link href="/policy" title={sized.account.own_trades_unusable ?? undefined} className="font-sans text-sm font-normal text-ink-3 hover:text-accent">{sized.account.own_trades_unusable ? "trades unusable" : `needs 20 trades (${sized.account.trades})`}</Link>} />
           ) : sized?.now?.state === "active" && sized.now.risk !== null ? (
             <Counter label="Next trade" value={<span title={`chance of passing from here ${pctS(sized.now.p_pass_mc ?? 0)} (risk policy, 30 days, up to 3 trades a day)`}>{sized.now.risk === 0 ? "skip" : `${pctS(sized.now.risk, 2)} · ${usd(sized.now.risk_usd)}`}</span>} tone="text-accent" />
           ) : null}

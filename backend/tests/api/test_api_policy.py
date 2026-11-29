@@ -76,3 +76,6 @@ def test_policy_reads_a_myfundedperps_account(api: Ctx, monkeypatch: pytest.Monk
     # start-of-day equity is recovered from the daily floor: floor + 4 % of the starting balance
     assert v["now"]["day_start_rel"] == pytest.approx((risk["daily_loss_floor"] + 0.04 * start - start) / start)
     assert v["inputs"]["target"] == pytest.approx(0.08) and v["inputs"]["daily_loss"] == pytest.approx(0.04)
+    # no trades today in the fixture: the whole daily budget is left; the account number is masked
+    assert v["account"]["trades_today"] == 0 and v["now"]["trades_left_today"] == FAST["trades_per_day"]
+    assert "••••" in v["account"]["account_number"]

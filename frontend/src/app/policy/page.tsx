@@ -24,7 +24,7 @@ interface PolicyValue {
   now: null | { state: "active" | "passed" | "breached"; risk: number | null; risk_usd?: number; equity_rel?: number; day_start_rel?: number; trades_left_today?: number; p_pass_dp?: number; p_pass_mc?: number; se?: number };
   inputs: { trades_per_day: number; days: number; target: number; drawdown: number; daily_loss: number | null; account_size: number; source: string | null };
   sensitivity: Array<{ win_shift: number; optimal_policy: number; best_fixed: number }>;
-  account?: { environment: string; account_number: string | null; trades: number; uses_own_trades: boolean; own_trades_unusable?: string };
+  account?: { environment: string; account_number: string | null; trades: number; trades_today?: number; uses_own_trades: boolean; own_trades_unusable?: string };
 }
 interface Profile { id: string; name: string }
 type Source = "manual" | "paste" | "mfp";
@@ -103,8 +103,8 @@ export default function RiskPolicyPage() {
           ) : null}
           <Field label="Trades a day" hint="opportunities; any can be skipped"><Input type="number" min={1} max={10} step={1} value={tpd} onChange={(e) => setTpd(Number(e.target.value))} /></Field>
           <Field label="Days to pass" hint="the horizon you give yourself"><Input type="number" min={1} max={120} step={1} value={days} onChange={(e) => setDays(Number(e.target.value))} /></Field>
-          <Field label="Stop distance %" hint={source === "manual" ? "sets the commission per unit of risk" : "not used: costs are in the trades"}><Input type="number" min={0.05} max={50} step={0.05} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value))} disabled={source !== "manual"} /></Field>
-          <Field label="Average hold (hours)" hint={source === "manual" ? "for the swap" : "not used: costs are in the trades"}><Input type="number" min={0} max={720} step={1} value={hold} onChange={(e) => setHold(Number(e.target.value))} disabled={source !== "manual"} /></Field>
+          <Field label="Stop distance %" hint={source === "manual" ? "sets the commission per unit of risk" : source === "mfp" ? "used only with fewer than 20 usable trades" : "not used: costs are in the trades"}><Input type="number" min={0.05} max={50} step={0.05} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value))} disabled={source === "paste"} /></Field>
+          <Field label="Average hold (hours)" hint={source === "manual" ? "for the swap" : source === "mfp" ? "used only with fewer than 20 usable trades" : "not used: costs are in the trades"}><Input type="number" min={0} max={720} step={1} value={hold} onChange={(e) => setHold(Number(e.target.value))} disabled={source === "paste"} /></Field>
           {source !== "mfp" ? (
             <div className="col-span-2 flex flex-wrap items-end gap-3 md:col-span-4">
               <label className="flex items-center gap-2 pb-2 text-xs text-ink-2"><input type="checkbox" checked={useNow} onChange={(e) => setUseNow(e.target.checked)} /> I am already trading this evaluation</label>
