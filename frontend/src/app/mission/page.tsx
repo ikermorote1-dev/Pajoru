@@ -10,6 +10,7 @@ import { useMfpConnection } from "@/lib/mfp";
 import { api } from "@/lib/api";
 import type { CalibrationReport, CopilotView } from "@/lib/copilot";
 import { usd } from "@/lib/format";
+import { AccountPanels } from "./AccountPanels";
 import { Orb } from "./Orb";
 
 type Tape = Array<[number, number]>;
@@ -170,7 +171,7 @@ export default function MissionControl() {
             </tbody>
           </table>
           {v.positions.length === 0 ? <p className="py-4 text-center text-[11px] text-ink-3">no open positions</p> : null}
-          <p className="mt-2 font-mono text-[11px] text-ink-2">IF EVERY STOP FILLS → <span className={v.stops.stops_keep_you_above_floor ? "text-good" : "text-critical"}>{v.stops.equity_if_all_stops_fill === null ? "undefined (a position has no stop)" : usd(v.stops.equity_if_all_stops_fill)}</span></p>
+          {v.positions.length === 0 ? null : <p className="mt-2 font-mono text-[11px] text-ink-2">IF EVERY STOP FILLS → <span className={v.stops.stops_keep_you_above_floor ? "text-good" : "text-critical"}>{v.stops.equity_if_all_stops_fill === null ? "undefined (a position has no stop)" : usd(v.stops.equity_if_all_stops_fill)}</span></p>}
         </Box>
         <Box title="Stop or target first?" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="space-y-2">
@@ -241,6 +242,7 @@ export default function MissionControl() {
           {v.notes.length ? <p className="mt-2 text-[10.5px] text-warning">{v.notes.join(" · ")}</p> : null}
         </Box>
       </div>
+      <AccountPanels credential={mfp.credential} run={run} />
       <p className="mt-2 text-[11px] text-ink-3">Simulated from the last three days of 1-minute prices, with stops and fees. A simulation, not a prediction.</p>
     </div>
   );

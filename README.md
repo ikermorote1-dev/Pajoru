@@ -12,7 +12,7 @@ Pajoru reads accounts through the official MyFundedPerps API with `GET` requests
 
 For your account:
 
-- **Desk** (`/mission`): one screen with equity, room to each floor, open positions, and the chance of breaching before the reset, refreshed every 5 seconds.
+- **Desk** (`/mission`): one screen with equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
 - **Breach risk** (`/copilot`): the same estimate step by step, with a "what if I add this order" check and the largest size that keeps the risk under your limit.
 - **Risk policy** (`/policy`): how much to risk on the next trade given your equity, today's result and the days left, solved exactly for the plan's rules.
 - **Account & rules** (`/risk`): the account's rules, today's room, trading history rebuilt from fills, and an evaluation simulator.
@@ -43,6 +43,10 @@ When it said 25 %, the floor was touched 26 % of the time; at 45 %, 48 %. The st
 The account stream (WebSocket) is used when available to re-read positions the moment they change. Otherwise positions are re-read every 20 seconds and the page says so.
 
 ![Breach risk](docs/screenshots/breach-risk.jpg)
+
+The lower half of the Desk, built from the sandbox account's real fills (17 trades):
+
+![Desk account panels](docs/screenshots/desk-account.jpg)
 
 ## Risk policy
 

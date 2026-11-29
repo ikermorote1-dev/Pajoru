@@ -29,6 +29,22 @@ def mfp(monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str | None]]:
             return httpx.Response(200, json={"data": fix["policy"]})
         if path == "/v1/positions":
             return httpx.Response(200, json={"data": []})
+        if path == "/v1/fills":
+            fill = {
+                "id": "f1",
+                "settled_at": 1_795_000_000_000,
+                "symbol": "BTC",
+                "market_id": "binance|BTCUSDT",
+                "side": "buy",
+                "size": 0.01,
+                "fill_price": 60_000,
+                "notional": 600,
+                "fee": 0.2,
+                "realized_pnl": 0,
+                "position_side_after": "long",
+                "position_size_after": 0.01,
+            }
+            return httpx.Response(200, json={"data": [fill], "has_more": False})
         return httpx.Response(200, json={"data": fix["account"]})
 
     monkeypatch.setattr(
@@ -59,3 +75,17 @@ def test_connect_holds_the_key_and_returns_a_token(api: Ctx, mfp: list[tuple[str
 def test_unknown_token_is_refused(api: Ctx, mfp: list[tuple[str, str | None]]) -> None:
     r = api.post("/api/v1/risk/mfp/snapshot", json={"api_key": "mfpc_not-a-real-token"})
     assert r.status_code == 422 and not mfp
+
+
+def test_desk_analytics_from_one_account_read(api: Ctx, mfp: list[tuple[str, str | None]]) -> None:
+    token = api.post("/api/v1/risk/mfp/connect", json={"api_key": "fp_test_desk"}).json()["connection"]
+    r = api.post("/api/v1/risk/mfp/desk", json={"api_key": token})
+    assert r.status_code == 200, r.text
+    d = r.json()
+    assert d["method_id"] == "risk.desk_analytics" and d["environment"] == "sandbox"
+    assert "••••" in d["account_number"] and d["fills_read"] == 1
+    assert d["recent_fills"][0]["action"] == "open" and d["exposure"][0]["net"] == 600
+    assert d["pass_path"]["available"] is False and d["summary"]["start"] > 0
+    reads = len(mfp)
+    api.post("/api/v1/risk/mfp/desk", json={"api_key": token})
+    assert len(mfp) == reads  # the second visit within 30 s uses the shared read

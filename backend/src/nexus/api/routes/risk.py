@@ -242,6 +242,31 @@ def mfp_history_route(body: MfpHistoryIn, principal: ReadPrincipal, services: Se
     return out
 
 
+@router.post("/mfp/desk", summary="Desk analytics: P&L, fill activity, recent fills, market ranking, edge drift")
+def mfp_desk_route(body: MfpHistoryIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    """Everything below the live breach panels on the Desk, from one shared, budget-paced account read."""
+    from nexus.risk import desk_analytics
+    from nexus.risk.trader_card import mask_account_number
+
+    client = mfp_api.MfpClient(_mfp_key(body.api_key, principal, services))
+    try:
+        data = mfp_history.load_account(client, body.account_id, risk_amount=body.risk_amount)
+    finally:
+        client.close()
+    out = desk_analytics.desk_analytics(data, now_ms=now_ms())
+    out.update(
+        environment=client.environment,
+        account_number=mask_account_number(data.account.get("account_number")),
+        retrieved_at=now_ms(),
+        rules={
+            "target": data.params.profit_target_pct,
+            "drawdown": data.params.max_drawdown_pct,
+            "daily_loss": data.params.daily_loss_pct,
+        },
+    )
+    return out
+
+
 class PositionIn(BaseModel):
     win_rate: float | None = Field(default=None, gt=0, lt=1, description="manual point: share of winning trades")
     payoff: float | None = Field(default=None, gt=0, le=50, description="manual point: average win ÷ average loss")

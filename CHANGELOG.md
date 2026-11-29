@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.11.0 (2026-11-29)
+
+- Desk account panels (`POST /risk/mfp/desk`), all from one shared, budget-paced read of the account's fills: P&L since the start and today, fill activity by market, side and hour over 24 hours, markets ranked by the t-statistic of their mean R (5 trades or more), recent fills classed as open, add, reduce, close or flip with their exit type, a local-level Kalman filter on R with the probability that the edge is positive, net long and short exposure through time, and the risk policy's chance of passing after each closed trade (from 20 trades).
+- The Desk no longer prints "undefined" for the stops line when there are no positions.
+
 ## 0.10.0 (2026-11-29)
 
 Aligned with the MyFundedPerps developer guide (read in full on 2026-11-29); `docs/myfundedperps-api.md` maps each rule to the code and its test.
