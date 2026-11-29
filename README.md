@@ -26,16 +26,18 @@ Pajoru never places orders, labels every simulated number as simulated, and is n
 
 For your evaluation:
 
-- **Desk** (`/mission`): one screen with equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
+- **Desk** (`/mission`): four numbers on top, refreshed on their own: how much you can still lose today, the chance of hitting that limit before the reset, what to risk on the next trade (in % and dollars) and your chance of passing from here. Below them: equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
 - **Breach risk** (`/copilot`): the same estimate step by step, with a "what if I add this order" check and the largest size that keeps the risk under your limit.
-- **Risk policy** (`/policy`): how much to risk on the next trade given your equity, today's result and the days left, solved exactly for the plan's rules.
+- **Risk policy** (`/policy`): how much to risk on the next trade given your equity, today's result and the days left, solved exactly for the plan's rules. It also prices the evaluation: attempts and expected cost to get funded with the policy and with a fixed risk, and what the key's accounts have cost and paid out (`GET /v1/account-summary`).
 - **Account & rules** (`/risk`): the account's rules, today's room, trading history rebuilt from fills, and an evaluation simulator.
 - **Pass map** (`/pass-map`): a heatmap of the chance of passing for every win rate and payoff, with your own trades placed on it.
 - **Trader card** (`/card`): a 1200 × 630 image summarising an account, which you can download or publish as a link.
 
-Before you trade, and the Lab (collapsed in the menu):
+Before you trade:
 
 - **Bot tester** (`/bot-lab`): three rule-based bots, tuned on the first 60 % of the data and judged on the last 40 %.
+Research pages, out of the menu and still reachable by URL:
+
 - **Backtests** (`/quant`): walk-forward tests with deflated Sharpe ratios and probability of overfitting.
 - **Volatility & regimes**, **Correlations**, **Replay**, **Scenarios**, **Events**, **Investigator**: analysis pages on stored market data. Replay never shows a bar after the cursor.
 

@@ -9,8 +9,8 @@ Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. 
 ## See it in 60 seconds
 
 1. Open Pajoru and press **Try the demo** (no key needed: a real sandbox account recorded on 29 November 2026; prices stay live).
-2. **Desk**: today's breach risk, P&L, fill activity, markets ranked by your edge, and whether that edge is changing.
-3. **Risk policy** → *My MyFundedPerps account* → **Solve**: what to risk on the next trade, and the study below it showing the policy still wins when the edge is only estimated.
+2. **Desk**: four numbers on top, without pressing anything: what you can still lose today, the chance of hitting it before the reset, what to risk on the next trade, and your chance of passing. Below: P&L, fill activity, markets ranked by your edge, and whether that edge is changing.
+3. **Risk policy** → *My MyFundedPerps account* → **Solve**: what to risk on the next trade, the expected cost to get funded, and the study showing the policy still wins when the edge is only estimated.
 4. **Pass map**: the win rate and payoff the rules demand, with the account placed on it.
 
 With your own account, paste a read-only key once; the server holds it and every page uses the same connection.
@@ -27,7 +27,9 @@ On the Signature rules ($100,000, 10 % target, 6 % static drawdown, 3 % daily li
 | Risk policy | 71.2 % |
 | Difference | +18.7 points |
 
-With a win rate 5 points lower than assumed, the policy still passes 39.0 % against 21.1 % for the best fixed risk. And because a trader only knows an estimate of their edge, a robustness study solves the policy from 30, 60 or 120 sampled trades and scores it on the true edge: across 240 histories it was never more than 1 point behind the best fixed risk chosen from the same trades, and ahead by +9 to +23 points on average. The solver reproduces the evaluation simulator for a fixed risk and finds the exact optional-stopping bound in a fair game (5.5 / 10.5 = 52.4 %, not 50 %). With a connected account that has 20 or more closed trades, the Desk shows the recommended risk for the next trade in dollars, from the account's own trades and today's position.
+With a win rate 5 points lower than assumed, the policy still passes 39.0 % against 21.1 % for the best fixed risk. And because a trader only knows an estimate of their edge, a robustness study solves the policy from 30, 60 or 120 sampled trades and scores it on the true edge: across 240 histories it was never more than 1 point behind the best fixed risk chosen from the same trades, and ahead by +9 to +23 points on average. The solver reproduces the evaluation simulator for a fixed risk and finds the exact optional-stopping bound in a fair game (5.5 / 10.5 = 52.4 %, not 50 %). The Desk shows the recommended risk for the next trade in dollars as soon as an account is connected: from the account's own trades once it has 20, before that from a stated 42 % / 1.8 edge, always from today's position.
+
+**What it costs to get funded.** The same simulation prices the evaluation: in the example above, 71.2 % per attempt means 1.40 attempts on average against 1.90 with the best fixed risk, so the policy saves half a challenge fee per funded account; the page does this for the trader's own numbers and warns when the edge after costs is negative, in which case no sizing makes another attempt worth buying.
 
 **Breach risk (`/copilot`, `/mission`).** This is the live probability that the account touches its loss floor before midnight New York. It is computed from the open positions, their stops and targets, and 1-minute returns: filtered historical simulation, 2,000 paths, and a Brownian-bridge correction for touches inside a minute. It was scored out of sample on 2,000 random situations over 18 months of 1-minute Binance data, from 108 archives verified by SHA-256:
 
@@ -61,7 +63,7 @@ docker compose up -d --build && docker compose --profile demo run --rm seed
 open http://localhost:3000
 ```
 
-On every push CI runs lint, strict typing, the backend tests (351 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 30 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
+On every push CI runs lint, strict typing, the backend tests (389 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 31 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
 
 ## Limits, stated plainly
 

@@ -439,14 +439,21 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
         client = mfp_api.MfpClient(_mfp_key(body.mfp.api_key, principal, services))
         try:
             data = mfp_history.load_account(client, body.mfp.account_id, risk_amount=body.mfp.risk_amount)
-        finally:
+        except Exception:
             client.close()
+            raise
         params = data.params
         start = float(data.account["starting_balance"])
         risk = data.account.get("risk") or {}
         own_r = [float(t.r) for t in data.trades if t.r is not None]
         equity = risk.get("equity")
         number = data.account.get("account_number")
+        try:
+            summary = client.account_summary()
+        except Exception:  # costs are a bonus: never fail the policy over them
+            summary = {}
+        finally:
+            client.close()
         # trades opened since today's reset count against today's trade budget
         tz = ZoneInfo(params.daily_reset_timezone)
         local = datetime.fromtimestamp(now_ms() / 1000, tz)
@@ -458,6 +465,12 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
             "environment": client.environment,
             "account_number": number if body.show_account_number else mask_account_number(number),
             "trades_today": today,
+            "funding": {
+                "challenge_price": ((data.account.get("costs") or {}).get("paid") or {}).get("total"),
+                "spent_all_accounts": ((summary.get("costs") or {}).get("net") or {}).get("total"),
+                "payouts_all_accounts": (summary.get("payouts_received") or {}).get("total"),
+                "accounts": summary.get("account_count"),
+            },
             "trades": len(own_r),
             "uses_own_trades": len(own_r) >= sizing.MIN_OWN_TRADES,
             "equity": equity,

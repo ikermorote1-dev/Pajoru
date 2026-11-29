@@ -21,14 +21,6 @@ const ACCOUNT = [
   { href: "/policy", title: "Risk policy", text: "What to risk on the next trade given your equity, today's result and the days left, solved exactly for your plan's rules." },
   { href: "/pass-map", title: "Pass map", text: "The win rate and payoff the rules ask for, and where your own trades put you on that map." },
 ];
-const LAB = [
-  { href: "/bot-lab", title: "Bot tester", text: "Tuned on old data, judged on new data, fees and swap included" },
-  { href: "/quant", title: "Backtests", text: "Walk-forward tests with deflated Sharpe ratios" },
-  { href: "/dna", title: "Volatility & regimes", text: "Volatility, regimes, shocks and seasonality" },
-  { href: "/twin", title: "Correlations", text: "How markets move together, over time" },
-  { href: "/time-machine", title: "Replay", text: "History bar by bar, nothing after the cursor" },
-  { href: "/butterfly", title: "Scenarios", text: "Simulated alternative paths and their tails" },
-];
 
 export default function Home() {
   const mfp = useMfp();
@@ -87,18 +79,6 @@ export default function Home() {
             <Link key={s.href} href={s.href} className="group flex flex-col rounded-[var(--radius-panel)] border border-line bg-surface p-4 transition-colors hover:border-accent/60">
               <span className="text-[15px] font-semibold text-ink group-hover:text-accent-strong">{s.title}</span>
               <span className="mt-1.5 text-sm leading-relaxed text-ink-2">{s.text}</span>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      <section className="mb-8">
-        <h2 className="mb-3 text-sm font-semibold text-ink">Strategies and markets</h2>
-        <div className="grid gap-x-6 rounded-[var(--radius-panel)] border border-line bg-surface md:grid-cols-2 xl:grid-cols-3">
-          {LAB.map((s) => (
-            <Link key={s.href} href={s.href} className="group border-b border-line px-4 py-3 last:border-b-0 md:[&:nth-last-child(-n+2)]:border-b-0 xl:[&:nth-last-child(-n+3)]:border-b-0">
-              <span className="text-sm font-medium text-ink group-hover:text-accent-strong">{s.title}</span>
-              <span className="block text-xs text-ink-3">{s.text}</span>
             </Link>
           ))}
         </div>

@@ -16,21 +16,4 @@ export const NAV: Array<{ group: string; items: NavItem[]; collapsed?: boolean }
     group: "Before you trade",
     items: [{ href: "/bot-lab", label: "Bot tester", blurb: "Test a trading bot with real costs" }],
   },
-  {
-    group: "Lab",
-    collapsed: true,
-    items: [
-      { href: "/quant", label: "Backtests", blurb: "Walk-forward tests that account for overfitting" },
-      { href: "/dna", label: "Volatility & regimes", blurb: "How a market behaves, measured" },
-      { href: "/twin", label: "Correlations", blurb: "How markets move together over time" },
-      { href: "/time-machine", label: "Replay", blurb: "Step through history without seeing ahead" },
-      { href: "/butterfly", label: "Scenarios", blurb: "Simulated paths for a market" },
-      { href: "/events", label: "Events", blurb: "Market moves around dated events" },
-      { href: "/investigator", label: "Investigator", blurb: "Questions answered from the data" },
-      { href: "/memory", label: "Notes", blurb: "Saved results and hypotheses" },
-      { href: "/network", label: "Shared research", blurb: "Results others can re-run" },
-      { href: "/developers", label: "API", blurb: "Keys, endpoints and SDKs" },
-      { href: "/control", label: "System status", blurb: "Data, jobs and health" },
-    ],
-  },
 ];

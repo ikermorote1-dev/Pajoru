@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Reliability, RiskGauge } from "@/app/copilot/parts";
@@ -69,9 +69,14 @@ export default function MissionControl() {
   });
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
   // the risk policy for the next trade, solved on demand from the account's own trades and today's position
-  const sizing = useMutation({
-    mutationFn: async () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
-      "/risk/policy", { mfp: { api_key: await mfp.credential() }, days: 30, trades_per_day: 3, n_paths: 10_000 }),
+  const sizing = useQuery({
+    queryKey: ["desk-sizing", run],
+    enabled: live && q.isSuccess,
+    staleTime: 300_000,
+    refetchInterval: 300_000, // the policy moves with equity: re-solve every 5 minutes
+    retry: false,
+    queryFn: async () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
+      "/risk/policy", { mfp: { api_key: await mfp.credential() }, win_rate: ASSUMED.win, payoff: ASSUMED.payoff, days: 30, trades_per_day: 3, n_paths: 10_000 }),
   });
   const sized = sizing.data?.value;
   const v = q.data?.v;
@@ -84,7 +89,7 @@ export default function MissionControl() {
       <div className="mx-auto max-w-xl py-10">
         <h1 className="text-xl font-semibold text-ink">Desk</h1>
         <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account. The key is sent once and held in the server&apos;s memory; this page keeps only a connection token.</p>
-        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setStopped(false); tape.current = []; sizing.reset(); setRun((n) => n + 1); setLive(true); } }}>
+        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setStopped(false); tape.current = []; setRun((n) => n + 1); setLive(true); } }}>
           <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" /></Field>
           <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Open desk"}</Button>
         </form>
@@ -112,20 +117,16 @@ export default function MissionControl() {
           <Counter label="Positions" value={v.positions.length} />
           <Counter label="Updates" value={v.stream.state === "live" ? "stream" : "every 20 s"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
           <Counter label="UTC" value={clock} />
-          {sized?.account && !sized.account.uses_own_trades ? (
-            <Counter label="Next trade" value={<Link href="/policy" title={sized.account.own_trades_unusable ?? undefined} className="font-sans text-sm font-normal text-ink-3 hover:text-accent">{sized.account.own_trades_unusable ? "trades unusable" : `needs 20 trades (${sized.account.trades})`}</Link>} />
-          ) : sized?.now?.state === "active" && sized.now.risk !== null ? (
-            <Counter label="Next trade" value={<span title={`chance of passing from here ${pctS(sized.now.p_pass_mc ?? 0)} (risk policy, 30 days, up to 3 trades a day)`}>{sized.now.risk === 0 ? "skip" : `${pctS(sized.now.risk, 2)} · ${usd(sized.now.risk_usd)}`}</span>} tone="text-accent" />
-          ) : null}
         </div>
         <div className="flex gap-2">
-          <Button size="sm" variant="ghost" disabled={sizing.isPending} onClick={() => sizing.mutate()} title="Solve the risk policy for this account now">{sizing.isPending ? "Sizing…" : sized ? "Re-size" : "Size next trade"}</Button>
+          <Button size="sm" variant="ghost" disabled={sizing.isFetching} onClick={() => sizing.refetch()} title="Solve the risk policy for this account now">{sizing.isFetching ? "Sizing…" : sized ? "Re-size" : "Size next trade"}</Button>
           <Button size="sm" variant="ghost" onClick={() => root.current?.requestFullscreen?.()}>Full screen</Button>
           <Button size="sm" variant="ghost" onClick={() => { setLive(false); setStopped(true); }}>Stop</Button>
         </div>
       </div>
 
       {v.rate_warning ? <p className="mt-2 rounded-md border border-warning/50 px-3 py-1.5 text-xs text-warning">MyFundedPerps warns this key is near its request limit: {v.rate_warning.warning}</p> : null}
+      <TodayStrip v={v} sized={sized} sizing={sizing.isFetching} />
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
         <Box title="Chance of hitting the limit today" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>
@@ -247,6 +248,42 @@ export default function MissionControl() {
       </div>
       <AccountPanels credential={mfp.credential} run={run} />
       <p className="mt-2 text-[11px] text-ink-3">Simulated from the last three days of 1-minute prices, with stops and fees. A simulation, not a prediction.</p>
+    </div>
+  );
+}
+
+/** Until the account has 20 closed trades the policy uses this edge; the strip says so next to the number. */
+const ASSUMED = { win: 0.42, payoff: 1.8 };
+
+/** The four numbers a trader needs before the next trade, in plain words. */
+function TodayStrip({ v, sized, sizing }: {
+  v: CopilotView;
+  sized: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } | undefined;
+  sizing: boolean;
+}) {
+  const own = sized?.account?.uses_own_trades;
+  const assumed = sized?.account?.own_trades_unusable
+    ? `assumes ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: own trades unusable (${sized.account.own_trades_unusable})`
+    : `assumes ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: ${sized?.account?.trades ?? 0} of 20 closed trades so far`;
+  const nextTrade = !sized ? (sizing ? "solving…" : "—")
+    : sized.now?.state !== "active" || sized.now.risk === null ? "—"
+    : sized.now.risk === 0 ? "skip it" : `${pctS(sized.now.risk, 2)} · ${usd(sized.now.risk_usd)}`;
+  const pass = sized?.now?.p_pass_mc !== undefined ? pctS(sized.now.p_pass_mc) : "—";
+  const cells: Array<{ label: string; value: string; hint: string; tone: string }> = [
+    { label: "You can still lose today", value: usd(v.account.room), hint: `before the ${v.account.binding === "daily_loss" ? "daily loss limit" : "drawdown floor"} at ${usd(v.account.floor)}`, tone: v.account.room > 0 ? "text-ink" : "text-critical" },
+    { label: "Chance of hitting it before the reset", value: `${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`, hint: `reset in ${hm(v.account.minutes_to_reset)}, simulated from your positions and stops`, tone: toneOf(v.breach.p) },
+    { label: "Risk on your next trade", value: nextTrade, hint: !sized ? "risk policy for your rules and today's result" : own ? "risk policy, from your own trades and today's result" : assumed, tone: "text-accent" },
+    { label: "Chance of passing from here", value: pass, hint: own || !sized ? "following that policy, 30 days, up to 3 trades a day" : `simulated, same assumption, 30 days`, tone: "text-ink" },
+  ];
+  return (
+    <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">
+      {cells.map((c) => (
+        <div key={c.label} className="rounded-md border border-[#2a2c31] bg-[#131416]/90 px-3 py-2.5">
+          <p className="text-xs text-ink-3">{c.label}</p>
+          <p className={`mt-0.5 text-2xl font-semibold tabular-nums ${c.tone} ${c.value.length > 16 ? "text-base leading-8" : ""}`}>{c.value}</p>
+          <p className="text-[11px] text-ink-3">{c.hint}</p>
+        </div>
+      ))}
     </div>
   );
 }

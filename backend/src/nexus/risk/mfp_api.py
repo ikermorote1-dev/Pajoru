@@ -152,6 +152,17 @@ def _demo_handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(200, json={"data": rec["fills"], "has_more": False, "next_cursor": None})
     if path == "/v1/markets":
         return httpx.Response(200, json={"data": rec["markets"]})
+    if path == "/v1/account-summary":
+        return httpx.Response(
+            200,
+            json={
+                "data": {
+                    "account_count": len(rec["accounts"]),
+                    "costs": acc.get("costs"),
+                    "payouts_received": acc.get("payouts_received"),
+                }
+            },
+        )
     if path.startswith("/v1/markets/") and path.endswith("/quote"):
         from urllib.parse import unquote
 
@@ -294,6 +305,10 @@ class MfpClient:
 
     def policy(self, account_id: str) -> dict[str, Any]:
         return dict(self._get(f"/v1/accounts/{quote(str(account_id), safe='')}/trading-policy"))
+
+    def account_summary(self) -> dict[str, Any]:
+        """What every account the key reaches cost and paid out (GET /v1/account-summary)."""
+        return dict(self._get("/v1/account-summary") or {})
 
     def positions(self, account_id: str) -> list[dict[str, Any]]:
         return list(self._get(f"/v1/positions?account_id={quote(str(account_id), safe='')}") or [])

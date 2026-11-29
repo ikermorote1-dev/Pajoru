@@ -25,7 +25,8 @@ interface PolicyValue {
   now: null | { state: "active" | "passed" | "breached"; risk: number | null; risk_usd?: number; equity_rel?: number; day_start_rel?: number; trades_left_today?: number; p_pass_dp?: number; p_pass_mc?: number; se?: number };
   inputs: { trades_per_day: number; days: number; target: number; drawdown: number; daily_loss: number | null; account_size: number; source: string | null };
   sensitivity: Array<{ win_shift: number; optimal_policy: number; best_fixed: number }>;
-  account?: { environment: string; account_number: string | null; trades: number; trades_today?: number; uses_own_trades: boolean; own_trades_unusable?: string };
+  account?: { environment: string; account_number: string | null; trades: number; trades_today?: number; uses_own_trades: boolean; own_trades_unusable?: string;
+    funding?: { challenge_price: number | null; spent_all_accounts: number | null; payouts_all_accounts: number | null; accounts: number | null } };
 }
 interface Profile { id: string; name: string }
 type Source = "manual" | "paste" | "mfp";
@@ -203,6 +204,8 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
           hint={`costs ${v.fee_per_risk.toFixed(3)} R per trade`} />
       </div>
 
+      <FundingCost v={v} />
+
       <Panel className="mb-4" title="What to risk at the start of each day"
         subtitle={`Rows are equity against the starting balance, columns the day of the evaluation. Up to ${v.inputs.trades_per_day} trades a day, ${days} days.`}>
         <PolicyMap values={dayMap} xs={Array.from({ length: days }, (_, d) => d + 1)} ys={rows.map((i) => eq[i])} levels={v.actions}
@@ -269,5 +272,45 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
         <div className="mt-3"><Provenance result={res} /></div>
       </Panel>
     </>
+  );
+}
+
+/** What getting funded costs: each attempt passes with the simulated chance, so attempts ≈ 1 / p. */
+function FundingCost({ v }: { v: PolicyValue }) {
+  const f = v.account?.funding;
+  const [price, setPrice] = useState<number>(f?.challenge_price && f.challenge_price > 0 ? Math.round(f.challenge_price) : 0);
+  const pPol = v.optimal.p_pass, pFix = v.best_fixed.p_pass;
+  const cost = (p: number) => (p > 0.001 ? price / p : null);
+  const cPol = cost(pPol), cFix = cost(pFix);
+  const negative = v.expectancy_after_costs_r <= 0;
+  const net = f && f.spent_all_accounts !== null && f.payouts_all_accounts !== null ? f.payouts_all_accounts - f.spent_all_accounts : null;
+  return (
+    <Panel className="mb-4" title="Is another evaluation worth paying for?" subtitle={`Each attempt passes with the simulated chance above, so on average you buy 1 ÷ chance attempts to get funded. ${v.inputs.days} days per attempt.`}>
+      <div className="grid gap-4 md:grid-cols-[14rem_1fr]">
+        <div>
+          <Field label="Price of one evaluation (USD)" hint={f?.challenge_price ? "from your account's purchase" : "what you pay for this challenge"}>
+            <Input type="number" min={0} step={1} value={price || ""} placeholder="e.g. your challenge price" onChange={(e) => setPrice(Number(e.target.value))} />
+          </Field>
+          {f ? (
+            <p className="mt-3 text-xs leading-relaxed text-ink-3">
+              Across your {f.accounts ?? "—"} account{f.accounts === 1 ? "" : "s"}: spent <span className="num text-ink">{usd(f.spent_all_accounts)}</span>, paid out <span className="num text-ink">{usd(f.payouts_all_accounts)}</span>
+              {net !== null ? <>, net <span className={`num ${net >= 0 ? "text-good" : "text-critical"}`}>{net >= 0 ? "+" : "−"}{usd(Math.abs(net))}</span></> : null}.
+            </p>
+          ) : null}
+        </div>
+        <div>
+          {negative ? (
+            <p className="text-sm leading-relaxed text-critical">Your edge after costs is not positive. No sizing fixes that: each new evaluation is a bet you lose on average. Improve the strategy before paying for another attempt.</p>
+          ) : null}
+          <Table head={["", "Chance per attempt", "Attempts to get funded", "Expected cost"]} rows={[
+            ["Risk policy", <span key="a" className="num text-ink">{p1(pPol)}</span>, <span key="b" className="num">{pPol > 0.001 ? (1 / pPol).toFixed(1) : "—"}</span>, <span key="c" className="num font-semibold text-ink">{price && cPol !== null ? usd(cPol) : "—"}</span>],
+            [`Fixed ${r2(v.best_fixed.risk)}`, <span key="a" className="num">{p1(pFix)}</span>, <span key="b" className="num">{pFix > 0.001 ? (1 / pFix).toFixed(1) : "—"}</span>, <span key="c" className="num">{price && cFix !== null ? usd(cFix) : "—"}</span>],
+          ]} />
+          {price && cPol !== null && cFix !== null && cFix > cPol ? (
+            <p className="mt-3 text-sm text-ink-2">Following the policy saves about <span className="num font-semibold text-good">{usd(cFix - cPol)}</span> per funded account, without trading any differently.</p>
+          ) : !price ? <p className="mt-3 text-xs text-ink-3">Enter the price to see the cost in dollars.</p> : null}
+        </div>
+      </div>
+    </Panel>
   );
 }

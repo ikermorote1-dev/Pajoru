@@ -149,6 +149,9 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   await page.getByRole("button", { name: /Try the demo, no key needed/ }).click();
   await page.waitForURL(/mission/);
   await expect(page.getByText(/Demo · recorded sandbox account/)).toBeVisible();
+  // the Today strip: room, breach risk, next-trade risk and chance of passing, without pressing anything
+  await expect(page.getByText("You can still lose today")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/assumes 42% wins, payoff 1\.8: \d+ of 20 closed trades so far/)).toBeVisible({ timeout: 90_000 });
   await page.goto("/policy", { waitUntil: "networkidle" });
   // the page must be hydrated before clicks count: retry until the tab is really selected
   const tab = page.getByRole("tab", { name: "My MyFundedPerps account" });

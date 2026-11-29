@@ -101,6 +101,13 @@ def test_demo_replays_a_recorded_sandbox_account_without_any_network(api: Ctx) -
     assert desk["summary"]["trades"] > 0 and "••••" in desk["account_number"]
     policy = api.post("/api/v1/risk/policy", json={"mfp": {"api_key": body["connection"]}, "days": 5, "n_paths": 1000})
     assert policy.status_code == 200 and policy.json()["value"]["account"]["environment"] == "sandbox"
+    # what the account cost comes from the account and /v1/account-summary; a sandbox account costs nothing
+    assert policy.json()["value"]["account"]["funding"] == {
+        "challenge_price": 0,
+        "spent_all_accounts": 0,
+        "payouts_all_accounts": 0,
+        "accounts": 1,
+    }
 
 
 def test_demo_cards_cannot_be_published(api: Ctx) -> None:
