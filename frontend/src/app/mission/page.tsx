@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { makePacer } from "@/lib/pace";
 import { Reliability, RiskGauge } from "@/app/copilot/parts";
 import { LineChart, SERIES } from "@/components/charts";
 import { Button, ErrorState, Field, Input } from "@/components/ui";
@@ -40,6 +41,8 @@ function Counter({ label, value, tone = "text-ink" }: { label: string; value: Re
   );
 }
 
+const pace = makePacer(5000);
+
 export default function MissionControl() {
   const mfp = useMfpConnection();
   const { key, setKey } = mfp;
@@ -60,11 +63,11 @@ export default function MissionControl() {
     queryKey: ["mission", run, live],
     enabled: live,
     queryFn: async () => {
-      const v = await api.post<CopilotView>("/risk/mfp/copilot", { api_key: await mfp.credential() });
+      const v = await pace.time(async () => api.post<CopilotView>("/risk/mfp/copilot", { api_key: await mfp.credential() }));
       tape.current = [...tape.current, [v.computed_at, v.breach.p] as [number, number]].slice(-720);
       return { v, tape: tape.current };
     },
-    refetchInterval: (query) => (query.state.error ? false : 5000),
+    refetchInterval: (query) => (query.state.error ? false : pace.interval()),
     retry: false,
   });
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });

@@ -1,8 +1,10 @@
-# Pajoru on a Hugging Face Space (Docker SDK, free CPU hardware), in one file.
+# Pajoru in one container, in one file: for a Render free web service or a Hugging Face Docker Space.
 #
-# Create a Space with the Docker SDK, upload this file as `Dockerfile`, and the Space builds and runs
-# Pajoru: it downloads the code from GitHub, builds the web app, installs the API, loads real Binance data
-# (checksums verified) and serves everything on port 7860. Nothing else is needed.
+# It downloads the code from GitHub, builds the web app, installs the API, loads real Binance data
+# (checksums verified) and serves everything on $PORT (7860 when unset). Nothing else is needed.
+#   Render: New → Web Service → this repository, language Docker, Dockerfile path infra/spaces/Dockerfile.
+#   Hugging Face: a Space with the Docker SDK, with this file uploaded as `Dockerfile`.
+# On a small instance the Desk polls more slowly by itself: never faster than twice the last answer.
 #
 # No accounts are created and no passwords are printed (build logs of a public Space are public).
 # Visitors use Pajoru without signing in; they can create an account on the sign-in page.
@@ -51,4 +53,4 @@ RUN mkdir -p data && NEXUS_SECRET_KEY=$(python -c "import secrets; print(secrets
     nexus demo --real --real-start 2025-01-01 \
       --symbols BTCUSDT ETHUSDT SOLUSDT BNBUSDT XRPUSDT DOGEUSDT LINKUSDT AVAXUSDT --no-users
 EXPOSE 7860
-CMD ["sh", "-c", "export NEXUS_SECRET_KEY=${NEXUS_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_hex(32))')}; nexus serve --host 127.0.0.1 --port 8000 & PORT=7860 HOSTNAME=0.0.0.0 exec node web/server.js"]
+CMD ["sh", "-c", "export NEXUS_SECRET_KEY=${NEXUS_SECRET_KEY:-$(python -c 'import secrets; print(secrets.token_hex(32))')}; nexus serve --host 127.0.0.1 --port 8000 & PORT=${PORT:-7860} HOSTNAME=0.0.0.0 exec node web/server.js"]

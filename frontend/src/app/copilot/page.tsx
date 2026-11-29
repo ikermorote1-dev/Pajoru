@@ -1,5 +1,6 @@
 "use client";
 
+import { makePacer } from "@/lib/pace";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LineChart, SERIES } from "@/components/charts";
@@ -49,6 +50,8 @@ function beep() {
   } catch { /* audio not available */ }
 }
 
+const pace = makePacer(5000);
+
 export default function RiskCopilot() {
   const mfp = useMfpConnection();
   const { key, setKey } = mfp;
@@ -63,8 +66,8 @@ export default function RiskCopilot() {
   const q = useQuery({
     queryKey: ["copilot", run, live],
     enabled: live,
-    queryFn: async () => api.post<View>("/risk/mfp/copilot", { api_key: await mfp.credential() }),
-    refetchInterval: (query) => (query.state.error ? false : 5000),
+    queryFn: async () => pace.time(async () => api.post<View>("/risk/mfp/copilot", { api_key: await mfp.credential() })),
+    refetchInterval: (query) => (query.state.error ? false : pace.interval()),
     retry: false,
   });
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<Calibration>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
