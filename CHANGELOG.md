@@ -2,6 +2,20 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.10.0 (2026-11-29)
+
+Aligned with the MyFundedPerps developer guide (read in full on 2026-11-29); `docs/myfundedperps-api.md` maps each rule to the code and its test.
+
+- Keys stay on the server: a page sends the key once to `POST /risk/mfp/connect` and then uses an expiring `mfpc_…` token. `POST /risk/mfp/disconnect` forgets it.
+- Per-key `GET` budgets (30 a minute on sandbox, 60 on live) are paced at 80 % across every request that uses the key; a longer wait is reported with the seconds to wait. The public market catalogue is read without the key.
+- `429`, `500` and `503` are retried with exponential backoff and jitter, never sooner than `Retry-After`. Errors keep the API's code and `request_id` and explain `sandbox_access_expired`, `insufficient_scope`, wrong-host `401` and `404`.
+- `X-RateLimit-Warning` is shown on the Desk and Breach risk pages.
+- Account stream: `1012` reconnects at once, `4008` reconnects for a fresh snapshot, `1011` and `4013` back off with jitter, an upgrade refused with `429` waits for `Retry-After`, replayed events are applied once, and one socket is shared per key.
+- Rules come from the trading policy's `account_rules` (a zero percentage disables a rule), with the risk snapshot's `requirements` as fallback.
+- One account load is shared for 30 s by the history, pass map, trader card and risk policy; fill paging stops at the key's budget and keeps the newest fills.
+- Sandbox bot: one `Idempotency-Key` per operation across retries, recovery by `client_order_id` when a response is lost, `expected_price` from the quote's `mid`, pending orders read until they settle, bulk cancel and close repeated until `completed`, and the trading policy read every 10 minutes and after a rejection.
+- Space image: `nexus demo --no-users` and an option to allow framing by named hosts (`NEXUS_FRAME_ANCESTORS`).
+
 ## 0.9.0 (2026-11-29)
 
 - Risk policy (`/policy`, `POST /api/v1/risk/policy`): the risk per trade that maximises the chance of passing, by dynamic programming over equity, start-of-day equity, trades left today and day. Works from a win rate and payoff, pasted R-multiples, or a MyFundedPerps account (its rules, its trades from 20 onwards, and today's position read from the daily floor).

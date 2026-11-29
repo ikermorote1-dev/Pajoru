@@ -14,6 +14,7 @@ A look-ahead bug or a mis-scaled estimator still returns a believable number, so
 | Pass map | `test_pass_map.py`, `test_api_pass_map.py` | A one-square map equals the evaluation simulator exactly; odds never fall as win rate or payoff rise; layers add up to 1; lines and the bootstrap position. |
 | Breach risk | `test_breach.py`, `test_mfp_stream.py`, `test_copilot.py`, `test_api_copilot.py` | Matches the reflection-principle probability only with the in-minute correction; a stop above the floor removes the breach; a perfect hedge can't breach; reruns are identical; the size solver stays under its target. The stream client sends the key in a header, resumes correctly and stops on 401. GET requests only. |
 | Risk policy | `test_sizing.py`, `test_api_policy.py` | A fixed risk matches the evaluation simulator; the policy's value is confirmed by simulation with exact rules; a fair game reaches the optional-stopping bound 0.055/0.105; a losing game prefers bold play; risk shrinks near the daily floor; today's state is read from a MyFundedPerps account with GET only. |
+| MyFundedPerps API guide | `test_mfp_guide.py`, `test_api_mfp_connect.py`, `test_mfp_stream.py`, `test_mfp_bot_guide.py` | Per-key GET pacing, public catalogue without the key, Retry-After with jitter, error codes and request ids, rate-limit warnings, rules from the trading policy, fill paging within budget, shared account reads, server-held keys behind tokens, stream close codes, replay de-duplication, one socket per key, and the bot's idempotent retries, reconciliation by client order id and bulk resumes. |
 | Trader card | `test_trader_card.py`, `test_api_cards.py`, `frontend/src/lib/card.test.ts` | Figures equal the fills; the edge is only called when its interval excludes zero; the fingerprint ignores fill order; account numbers masked; publish, read and delete permissions. |
 | Trading history | `test_mfp_history.py` | Fills grouped into trades (adding, partial close, flip, rejected fills), pagination, balance reconciliation. |
 | Review fixes | `test_review_fixes.py`, `test_api_mfp_keys.py` | One test per defect found in the two correctness reviews. |
@@ -52,7 +53,7 @@ cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
 
 | Check | Result |
 |---|---|
-| Backend tests | 0.9.0: 351 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
+| Backend tests | 0.10.0: 376 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
 | ruff, ruff format, mypy --strict | clean |
 | Frontend lint, types, unit tests, build | clean, 15 unit tests |
 | Playwright | 30 of 30 |

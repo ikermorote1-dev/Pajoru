@@ -17,6 +17,8 @@
 from __future__ import annotations
 
 import statistics
+import threading
+import time
 from collections import defaultdict
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
@@ -34,7 +36,7 @@ from nexus.risk.mfp_api import MfpClient, rules_to_params
 from nexus.risk.rules import RuleParams, evaluate
 
 NY = ZoneInfo("America/New_York")
-MAX_FILLS = 5_000
+MAX_FILLS = 2_000  # 20 pages of 100: within one minute of a sandbox key's GET budget
 MIN_TRADES_FOR_SIMULATION = 20
 
 HISTORY = register(
@@ -95,16 +97,33 @@ def ny(ms: int) -> datetime:
 
 
 def fetch_fills(client: MfpClient, account_id: str, max_fills: int = MAX_FILLS) -> list[dict[str, Any]]:
+    """Fills, newest first, page by page (opaque cursors, URL-encoded, never reused across endpoints).
+
+    Paging stops early, keeping the newest fills, when the key's GET budget would be exceeded: a long
+    history is then marked as truncated rather than burning the trader's request budget.
+    """
+    from nexus.risk.mfp_api import RateBudgetExhausted
+
     fills: list[dict[str, Any]] = []
     cursor: str | None = None
+    _BUDGET_STOPPED.discard(account_id)
     while len(fills) < max_fills:
         query = {"account_id": account_id, "limit": 100, **({"cursor": cursor} if cursor else {})}
-        page = client.get_page(f"/v1/fills?{urlencode(query)}")  # cursors are opaque: encode them
+        try:
+            page = client.get_page(f"/v1/fills?{urlencode(query)}")  # cursors are opaque: encode them
+        except RateBudgetExhausted:
+            if not fills:
+                raise
+            _BUDGET_STOPPED.add(account_id)
+            break
         fills.extend(page.get("data") or [])
         cursor = page.get("next_cursor")
         if not page.get("has_more") or not cursor:
             break
     return fills
+
+
+_BUDGET_STOPPED: set[str] = set()  # accounts whose last fill read stopped at the GET budget
 
 
 def round_trips(fills: list[dict[str, Any]]) -> list[RoundTrip]:
@@ -237,15 +256,43 @@ class AccountData:
     r_basis: str
 
 
+ACCOUNT_CACHE_S = 30.0
+_ACCOUNT_CACHE: dict[tuple[str, str | None], tuple[float, AccountData]] = {}
+_ACCOUNT_CACHE_LOCK = threading.Lock()
+
+
 def load_account(client: MfpClient, account_id: str | None = None, *, risk_amount: float | None = None) -> AccountData:
-    account_id = default_account_id(client, account_id)
-    if account_id is None:
+    """Account, effective rules and fills, shared for 30 s by every feature that reads the same account.
+
+    The history, pass map, trader card and risk policy all need the same reads; the short cache keeps one
+    visit to several pages from spending the key's GET budget several times (Errors and Rate Limits).
+    """
+    cache_key = (client.key_id, account_id)
+    now = time.monotonic()
+    with _ACCOUNT_CACHE_LOCK:
+        for k in [k for k, (t, _) in _ACCOUNT_CACHE.items() if now - t > ACCOUNT_CACHE_S]:
+            del _ACCOUNT_CACHE[k]
+        hit = _ACCOUNT_CACHE.get(cache_key)
+    if hit is not None:
+        cached = hit[1]
+        trades = round_trips(cached.fills)
+        return AccountData(cached.account, cached.params, cached.fills, trades, assign_r(trades, risk_amount))
+    resolved = default_account_id(client, account_id)
+    if resolved is None:
         raise ValidationFailed("this key reaches no account")
-    account = client.account(account_id)
-    params = rules_to_params(account, client.policy(account_id))
-    fills = fetch_fills(client, account_id)
+    account = client.account(resolved)
+    params = rules_to_params(account, client.policy(resolved))
+    fills = fetch_fills(client, resolved)
     trades = round_trips(fills)
-    return AccountData(account, params, fills, trades, assign_r(trades, risk_amount))
+    data = AccountData(account, params, fills, trades, assign_r(trades, risk_amount))
+    with _ACCOUNT_CACHE_LOCK:
+        _ACCOUNT_CACHE[cache_key] = (time.monotonic(), data)
+    return data
+
+
+def reset_account_cache() -> None:
+    with _ACCOUNT_CACHE_LOCK:
+        _ACCOUNT_CACHE.clear()
 
 
 def trades_per_day(trades: list[RoundTrip]) -> float | None:
@@ -334,7 +381,7 @@ def summarise_account(data: AccountData, *, seed: int = 1) -> dict[str, Any]:
         },
         "rules": params.model_dump(),
         "fills_read": len(fills),
-        "truncated": len(fills) >= MAX_FILLS,
+        "truncated": len(fills) >= MAX_FILLS or str(data.account.get("id")) in _BUDGET_STOPPED,
         "summary": stats(trades),
         "r_basis_without_stop": basis,
         "other_charges": round(other, 2),

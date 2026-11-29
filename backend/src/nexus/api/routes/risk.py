@@ -166,12 +166,53 @@ def _mfp_key(given: SecretStr | None, principal: Any, services: Any) -> str:
     instance other visitors must not read that account, so only administrators may fall back to it.
     """
     from nexus.core.security import Scope
+    from nexus.risk import mfp_connections
 
     if given is not None:
-        return given.get_secret_value()
+        value = given.get_secret_value().strip()
+        return mfp_connections.resolve(value) if mfp_connections.is_token(value) else value
     if services.settings.mfp_api_key is not None and Scope.ADMIN in principal.scopes:
         return str(services.settings.mfp_api_key.get_secret_value())
     raise ValidationFailed("provide a MyFundedPerps API key (fp_test_ or fp_live_)")
+
+
+class MfpConnectIn(BaseModel):
+    api_key: SecretStr
+
+
+class MfpTokenIn(BaseModel):
+    connection: str = Field(min_length=5, max_length=128)
+
+
+@router.post("/mfp/connect", summary="Hold a MyFundedPerps API key on the server; returns a connection token")
+def mfp_connect(body: MfpConnectIn, _: ReadPrincipal) -> dict[str, Any]:
+    """Check the key with one read, keep it in server memory and return an opaque, expiring token.
+
+    The browser sends the key once and then only the token, as the developer guide asks ("keep keys
+    server-side"). A key that MyFundedPerps rejects is not kept.
+    """
+    from nexus.risk import mfp_connections
+
+    key = body.api_key.get_secret_value().strip()
+    client = mfp_api.MfpClient(key)
+    try:
+        accounts = client.accounts()
+    finally:
+        client.close()
+    return {
+        "connection": mfp_connections.hold(key, client.environment),
+        "environment": client.environment,
+        "accounts": len(accounts),
+        "expires_after_idle_s": int(mfp_connections.TTL_S),
+        "notice": mfp_api.BETA_NOTICE,
+    }
+
+
+@router.post("/mfp/disconnect", summary="Forget a held MyFundedPerps API key")
+def mfp_disconnect(body: MfpTokenIn, _: ReadPrincipal) -> dict[str, Any]:
+    from nexus.risk import mfp_connections
+
+    return {"dropped": mfp_connections.drop(body.connection)}
 
 
 @router.post("/mfp/snapshot", summary="Live MyFundedPerps account snapshot and rules (read-only API)")

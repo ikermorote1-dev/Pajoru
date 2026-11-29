@@ -8,13 +8,20 @@ public market feed, so the stream does not need to carry marks.
 Runs in a daemon thread with the synchronous ``websockets`` client:
 * the key goes in the ``Authorization`` header of the upgrade request (never in the URL, never logged);
 * a socket silent for 45 s is treated as dead; reconnects resume with ``resume``, ``last_seq`` and ``since``;
-* backoff doubles up to 60 s on 429/503/network errors; 401/403 or close code 4001 stop the client for good
-  (wrong key, wrong environment, or sandbox access lapsed) and the reason is reported.
+* close codes follow the guide: ``1012`` (after a ``reconnect`` frame) reconnects at once, ``4008`` reconnects
+  without resuming to get a fresh snapshot, ``1011`` and ``4013`` back off with jitter, and ``4001`` (like an
+  upgrade refused with 401/403) stops the client for good: wrong key, wrong environment or sandbox lapsed;
+* an upgrade refused with 429 or 503 waits at least ``Retry-After``; other failures back off exponentially
+  with jitter, up to 60 s;
+* replayed events are de-duplicated by ``id`` (``fire_id`` for price alerts);
+* one socket per key: every copilot session that uses the same key shares it (``shared_stream``).
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
+import random
 import threading
 import time
 from collections import deque
@@ -28,6 +35,7 @@ STREAM_URLS = {
 }
 SILENCE_S = 45.0
 STATE_EVENTS = ("order", "fill", "position", "account", "snapshot")
+_JITTER = random.Random()  # noqa: S311 - reconnect jitter, not security
 
 
 class AccountStream:
@@ -53,6 +61,9 @@ class AccountStream:
         self.last_frame_at: float | None = None
         self.upstream_connected = True
         self.events: deque[dict[str, Any]] = deque(maxlen=50)
+        self._seen: deque[str] = deque(maxlen=500)  # ids of events already applied (replays repeat them)
+        self._fresh = False  # next connection without resume (4008: client was too slow)
+        self._now = False  # next connection without waiting (1012: service restarting)
         self._stop = threading.Event()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
@@ -68,6 +79,19 @@ class AccountStream:
         self._stop.set()
         if self.state != "unavailable":
             self.state = "closed"
+
+    def _closed_for_good(self, code: int | None) -> bool:
+        """Apply a close code; True when the key must not be retried."""
+        if code == 4001:
+            self.state, self.reason = "unavailable", "key revoked, expired or sandbox access lapsed (4001)"
+            return True
+        if code == 4008:
+            self._fresh, self.reason = True, "client read too slowly (4008); reconnecting for a fresh snapshot"
+        elif code == 1012:
+            self._now, self.reason = True, "service restarting (1012); reconnecting"
+        elif code in (1011, 4013):
+            self.reason = f"service busy ({code}); reconnecting with backoff"
+        return False
 
     def status(self) -> dict[str, Any]:
         with self._lock:
@@ -101,9 +125,22 @@ class AccountStream:
             elif kind == "heartbeat":
                 self.upstream_connected = bool(frame.get("upstream_connected", True))
             elif kind == "reconnect":
+                self._now = True
                 return False
             elif kind == "error":
                 self.reason = f"{frame.get('code')}: {frame.get('message')}"
+            elif kind == "notice" and frame.get("code") == "accounts_truncated":
+                self.reason = "this key reaches more accounts than one stream follows; use a key with an account list"
+            payload = frame.get(kind) if isinstance(kind, str) else None
+            ident = frame.get("fire_id") or (payload.get("id") if isinstance(payload, dict) else None)
+            if ident is not None and kind != "snapshot":
+                tag = f"{kind}:{frame.get('event')}:{ident}"
+                # fills and alert fires are unique; any other event is a duplicate only when replayed
+                if tag in self._seen and (kind in ("fill", "price_alert") or frame.get("replay")):
+                    return True
+                self._seen.append(tag)
+            if kind == "account" and frame.get("event") == "removed":
+                self.reason = "an account left this key's reach (archived or removed from the key)"
             if kind in STATE_EVENTS:
                 self.version += 1
                 if kind != "snapshot":
@@ -125,6 +162,10 @@ class AccountStream:
 
     # ------------------------------------------------------------------ loop
     def _url(self) -> str:
+        if self._fresh:
+            self._fresh = False
+            self.stream_id, self.last_seq = None, None
+            return self.url
         if self.stream_id and self.last_seq is not None:
             q = {"resume": self.stream_id, "last_seq": self.last_seq}
             if self.last_time is not None:
@@ -160,13 +201,11 @@ class AccountStream:
                         if not self.handle(json.loads(raw)):
                             break
                     code = getattr(ws, "close_code", None)
-                    if code == 4001:
-                        self.state, self.reason = "unavailable", "key revoked, expired or sandbox access lapsed (4001)"
+                    if self._closed_for_good(code):
                         return
             except ConnectionClosed as exc:
                 code = exc.rcvd.code if exc.rcvd else None
-                if code == 4001:
-                    self.state, self.reason = "unavailable", "key revoked, expired or sandbox access lapsed (4001)"
+                if self._closed_for_good(code):
                     return
                 self.reason = f"connection closed ({code})"
             except InvalidStatus as exc:
@@ -176,10 +215,50 @@ class AccountStream:
                     self.reason = f"upgrade rejected with HTTP {status} (wrong key or environment, or no access)"
                     return
                 self.reason = f"upgrade rejected with HTTP {status}"
+                try:
+                    retry_after = float(exc.response.headers.get("Retry-After") or 0)
+                except ValueError:
+                    retry_after = 0.0
+                backoff = max(backoff, min(300.0, retry_after))
             except Exception as exc:  # network errors, closed sockets, proxies that refuse upgrades
                 self.reason = f"{type(exc).__name__}: {str(exc)[:160]}"
-            if self._stop.wait(backoff):
+            if self._now:
+                self._now = False
+                continue
+            if self._stop.wait(backoff + _JITTER.uniform(0, backoff / 2)):
                 break
             backoff = min(60.0, backoff * 2)
         if self.state != "unavailable":
             self.state = "closed"
+
+
+# ------------------------------------------------------------------ one socket per key
+_SHARED: dict[str, tuple[AccountStream, int]] = {}
+_SHARED_LOCK = threading.Lock()
+
+
+def shared_stream(api_key: str, environment: str) -> AccountStream:
+    """The stream for this key, started once and shared ("open one socket per key")."""
+    kid = hashlib.sha256(api_key.encode()).hexdigest()
+    with _SHARED_LOCK:
+        found = _SHARED.get(kid)
+        if found is not None and found[0].state not in ("closed", "unavailable"):
+            _SHARED[kid] = (found[0], found[1] + 1)
+            return found[0]
+        stream = AccountStream(api_key, environment).start()
+        _SHARED[kid] = (stream, 1)
+        return stream
+
+
+def release_stream(stream: AccountStream) -> None:
+    """Drop one user of a shared stream; the socket closes when nobody uses it."""
+    with _SHARED_LOCK:
+        for kid, (s, n) in list(_SHARED.items()):
+            if s is stream:
+                if n <= 1:
+                    del _SHARED[kid]
+                    s.close()
+                else:
+                    _SHARED[kid] = (s, n - 1)
+                return
+    stream.close()

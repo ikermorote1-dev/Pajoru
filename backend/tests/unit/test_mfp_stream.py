@@ -99,3 +99,42 @@ def test_frames_bump_the_version_only_for_state_changes() -> None:
     )
     assert s.version == 1 and s.status()["events"][-1]["reason"] == "oco"
     assert s.handle({"type": "reconnect"}) is False
+
+
+def test_close_codes_follow_the_guide() -> None:
+    s = AccountStream(KEY, "sandbox", url="wss://example/stream")
+    s.stream_id, s.last_seq, s.last_time = "st_1", 7, 1000
+    assert "resume=st_1" in s._url()
+    assert s._closed_for_good(4008) is False  # too slow: next connection gets a fresh snapshot
+    assert s._url() == "wss://example/stream" and s.stream_id is None
+    assert s._closed_for_good(1012) is False and s._now is True  # restarting: reconnect at once
+    assert s._closed_for_good(4013) is False and "busy" in (s.reason or "")
+    assert s._closed_for_good(4001) is True and s.state == "unavailable"
+
+
+def test_replayed_events_are_applied_once() -> None:
+    s = AccountStream(KEY, "sandbox", url="ws://unused")
+    fill = {"type": "fill", "seq": 3, "time": 5, "account_id": "a", "fill": {"id": "f1", "symbol": "BTC"}}
+    s.handle(fill)
+    v = s.version
+    s.handle({**fill, "seq": 9, "replay": True})
+    assert s.version == v and len([e for e in s.events if e["type"] == "fill"]) == 1
+    # two live edits of the same order are both real changes
+    edit = {"type": "order", "event": "edited", "seq": 10, "time": 6, "order": {"id": "o1"}}
+    s.handle(edit)
+    s.handle({**edit, "seq": 11})
+    assert s.version == v + 2
+
+
+def test_one_socket_per_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexus.risk import mfp_stream
+
+    started: list[AccountStream] = []
+    monkeypatch.setattr(mfp_stream.AccountStream, "start", lambda self: started.append(self) or self)
+    a = mfp_stream.shared_stream(KEY, "sandbox")
+    b = mfp_stream.shared_stream(KEY, "sandbox")
+    assert a is b and len(started) == 1
+    mfp_stream.release_stream(a)
+    assert a.state != "closed"  # still used by the second session
+    mfp_stream.release_stream(b)
+    assert a.state == "closed"

@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useMemo, useState, useSyncExternalStore } from "react";
 import { LAYER_LABEL, type Layer, PassMap, type PassMapData } from "@/components/charts/PassMap";
 import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, Table, Tabs, TextArea } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api, type Result } from "@/lib/api";
 import { pct } from "@/lib/format";
 import { type BotHandoff, parseBot, readBotRaw } from "@/lib/handoff";
@@ -55,18 +56,19 @@ function PassMapView({ bot, fromBot }: { bot: BotHandoff | null; fromBot: boolea
   const [source, setSource] = useState<Source>(fromBot ? "bot" : "manual");
   const [win, setWin] = useState(42);
   const [payoff, setPayoff] = useState(1.8);
-  const [key, setKey] = useState("");
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
   const [oneR, setOneR] = useState("");
   const [paste, setPaste] = useState("");
   const [costsIn, setCostsIn] = useState(true);
 
   const pasted = paste.split(/[\s,;]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x));
-  const keyOk = /^fp_(test|live)_\S+$/.test(key.trim());
+  const keyOk = mfp.ready;
   const costsInside = source === "mfp" || source === "bot" || (source === "paste" && costsIn);
   const ready = source === "mfp" ? keyOk : source === "paste" ? pasted.length > 0 : source === "bot" ? !!bot : true;
 
   const run = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body: Record<string, unknown> = {
         profile_id: profile, account_size: size, risk_per_trade: riskPct / 100, trades_per_day: tpd,
         stop_distance_pct: stopPct / 100, hold_hours: hold, target_p_pass: target / 100, max_days: days,
@@ -74,7 +76,7 @@ function PassMapView({ bot, fromBot }: { bot: BotHandoff | null; fromBot: boolea
       if (source === "manual") body.position = { win_rate: win / 100, payoff };
       if (source === "paste") body.position = { r_multiples: pasted, costs_in_trades: costsIn, source: "pasted" };
       if (source === "bot" && bot) body.position = { r_multiples: bot.r, costs_in_trades: true, source: "bot_lab" };
-      if (source === "mfp") body.mfp = { api_key: key.trim(), ...(oneR ? { risk_amount: Number(oneR) } : {}) };
+      if (source === "mfp") body.mfp = { api_key: await mfp.credential(), ...(oneR ? { risk_amount: Number(oneR) } : {}) };
       return api.post<Result<MapValue>>("/risk/pass-map", body);
     },
   });
@@ -111,8 +113,8 @@ function PassMapView({ bot, fromBot }: { bot: BotHandoff | null; fromBot: boolea
           ) : null}
           {source === "mfp" ? (
             <>
-              <Field label="API key" hint="Read Only is enough. Used for this request only, never stored or logged.">
-                <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" />
+              <Field label="API key" hint="Read Only is enough. Sent once and held on the server; the page keeps only a token.">
+                <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" />
               </Field>
               <Field label="1 R in USD (optional)" hint="for trades without a stop"><Input type="number" min={1} value={oneR} onChange={(e) => setOneR(e.target.value)} className="w-36" /></Field>
             </>

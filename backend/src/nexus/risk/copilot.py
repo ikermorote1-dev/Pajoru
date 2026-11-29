@@ -30,7 +30,7 @@ from nexus.core.errors import ValidationFailed
 from nexus.core.timeutil import now_ms
 from nexus.risk.breach import Account, History, Model, OpenPosition, contributions, loss_at_stop, max_size, simulate
 from nexus.risk.mfp_api import MfpClient, environment_for
-from nexus.risk.mfp_stream import AccountStream
+from nexus.risk.mfp_stream import release_stream, shared_stream
 
 NY = ZoneInfo("America/New_York")
 SESSION_TTL_S = 120.0
@@ -176,11 +176,11 @@ class CopilotSession:
         self.contrib: tuple[float, tuple[Any, ...], list[float]] | None = None
         self.reread: dict[str, bool] = {"account": False, "book": False}
         self.quotes: dict[str, tuple[float, float]] = {}
-        self.stream = AccountStream(api_key, self.environment).start() if use_stream else None
+        self.stream = shared_stream(api_key, self.environment) if use_stream else None
 
     def close(self) -> None:
         if self.stream:
-            self.stream.close()
+            release_stream(self.stream)
         self.client.close()
         if hasattr(self.feed, "close"):
             self.feed.close()
@@ -207,7 +207,7 @@ class CopilotSession:
             if market_id in _MAPPING:
                 return _MAPPING[market_id]
         if not self.markets:
-            self.markets = {m["market_id"]: m for m in self.client.get_page("/v1/markets").get("data") or []}
+            self.markets = {m["market_id"]: m for m in self.client.markets()}
         market = self.markets.get(market_id)
         if market is None:
             raise ValidationFailed(f"unknown market {market_id}")
@@ -527,7 +527,7 @@ def view(
             what_if = _what_if(hist, positions, acct, model, order, cand_coin, mids, target)
             mark("what-if", "bisection on size with common random numbers")
         if not sess.markets:
-            sess.markets = {m["market_id"]: m for m in sess.client.get_page("/v1/markets").get("data") or []}
+            sess.markets = {m["market_id"]: m for m in sess.client.markets()}
         stream = sess.stream.status() if sess.stream else {"state": "disabled", "reason": None, "events": []}
         acc = sess.account
         return {
@@ -572,6 +572,7 @@ def view(
                 key=lambda m: str(m["symbol"]),
             ),
             "stream": stream,
+            "rate_warning": sess.client.rate_warning(),
             "data": {
                 "prices": "Hyperliquid public feed (mid)",
                 "history_minutes": None if hist is None else len(hist.z),

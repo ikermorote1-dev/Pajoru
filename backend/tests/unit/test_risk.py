@@ -247,7 +247,8 @@ class TestMyFundedPerpsApi:
         key = "fp_live_wrong_key_456"
         with pytest.raises(ProviderError) as exc:
             mfp_api.snapshot(key, http=self._client([], status=401))
-        assert "rejected the key (401 unauthorized)" in str(exc.value) and key not in str(exc.value)
+        assert "rejected the key (live host)" in str(exc.value) and key not in str(exc.value)
+        assert exc.value.details["status"] == 401
 
 
 class TestSimulator:

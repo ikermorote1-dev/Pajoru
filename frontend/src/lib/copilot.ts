@@ -20,6 +20,8 @@ export interface CopilotView {
   stops: { unprotected: string[]; equity_if_all_stops_fill: number | null; stops_keep_you_above_floor: boolean | null };
   positions: CopilotRow[];
   stream: { state: string; reason: string | null; events: CopilotEvent[]; last_seq?: number | null };
+  /** X-RateLimit-Warning MyFundedPerps sent for this key in the last 10 minutes */
+  rate_warning?: { warning: string; seconds_ago: number } | null;
   data: { prices: string; history_minutes: number | null; minute_volatility: Record<string, number> };
   correlation: { markets: string[]; matrix: number[][] } | null;
   trace: Array<{ step: string; ms: number; at_ms: number; detail: string }>;

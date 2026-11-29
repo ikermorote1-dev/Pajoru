@@ -29,7 +29,8 @@ class NoStream:
 @pytest.fixture
 def offline(monkeypatch: pytest.MonkeyPatch, mfp: list[str]) -> Iterator[list[str]]:  # noqa: F811
     monkeypatch.setattr(copilot, "HyperliquidFeed", lambda *a, **kw: FakeFeed(FEED))
-    monkeypatch.setattr(copilot, "AccountStream", NoStream)
+    monkeypatch.setattr(copilot, "shared_stream", lambda *a, **kw: NoStream())
+    monkeypatch.setattr(copilot, "release_stream", lambda s: s.close())
     yield mfp
 
 

@@ -33,6 +33,7 @@ import argparse
 import json
 import math
 import os
+import random
 import sys
 import time
 import urllib.error
@@ -74,7 +75,10 @@ def log(event: str, **kw: object) -> None:
         f.write(line + "\n")
 
 
-def http_json(url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None) -> object:
+def http_raw(
+    url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None
+) -> tuple[int, object, dict[str, str]]:
+    """One HTTPS request: (status, parsed JSON body, headers). HTTP errors are returned, not raised."""
     data = json.dumps(body).encode() if body is not None else None
     h = {"Accept": "application/json", **({"Content-Type": "application/json"} if data else {}), **(headers or {})}
     if not url.startswith("https://"):
@@ -82,25 +86,85 @@ def http_json(url: str, *, method: str = "GET", body: dict | None = None, header
     req = urllib.request.Request(url, data=data, headers=h, method=method)  # noqa: S310 (HTTPS checked above)
     try:
         with urllib.request.urlopen(req, timeout=20) as r:  # noqa: S310 (HTTPS checked above)
-            return json.loads(r.read() or b"{}")
+            return r.status, json.loads(r.read() or b"{}"), dict(r.headers)
     except urllib.error.HTTPError as e:
-        raise RuntimeError(f"{method} {url} -> {e.code} {e.read()[:300]!r}") from None
+        raw = e.read()
+        try:
+            parsed: object = json.loads(raw or b"{}")
+        except ValueError:
+            parsed = {"raw": raw[:300].decode(errors="replace")}
+        return e.code, parsed, dict(e.headers)
+
+
+def http_json(url: str, *, method: str = "GET", body: dict | None = None, headers: dict | None = None) -> object:
+    status, out, _ = http_raw(url, method=method, body=body, headers=headers)
+    if status >= 400:
+        raise RuntimeError(f"{method} {url} -> {status} {str(out)[:300]}")
+    return out
+
+
+class ApiError(RuntimeError):
+    def __init__(self, status: int, body: object, path: str) -> None:
+        err = body.get("error", {}) if isinstance(body, dict) else {}
+        self.status, self.code = status, err.get("code")
+        self.request_id = err.get("request_id")
+        self.details = err.get("details")
+        message = err.get("message", str(body)[:200])
+        super().__init__(f"{path} -> {status} {self.code}: {message} (request {self.request_id})")
 
 
 class Api:
+    """REST client following the developer guide (Errors and Rate Limits, Idempotency).
+
+    * ``429``, ``500`` and ``503`` are retried with exponential backoff and jitter, never sooner than
+      ``Retry-After``; a write is retried with the *same* ``Idempotency-Key`` so it cannot be placed twice.
+    * ``X-RateLimit-Warning`` is logged (at most every 10 minutes).
+    """
+
+    RETRIES = 4
+
     def __init__(self, base: str) -> None:
         self.base = base
         self.key = os.environ.get("MFP_API_KEY", "")
         if not self.key:
             sys.exit("set MFP_API_KEY (an fp_test_ key for the sandbox)")
+        self.warned_at = 0.0
+
+    def request(
+        self, method: str, path: str, body: dict | None = None, *, idem_key: str | None = None
+    ) -> tuple[int, dict, dict[str, str]]:
+        headers = {"Authorization": f"Bearer {self.key}"}
+        if idem_key:
+            headers["Idempotency-Key"] = idem_key
+        delay = 1.0
+        for attempt in range(self.RETRIES + 1):
+            try:
+                status, out, hdrs = http_raw(self.base + path, method=method, body=body, headers=headers)
+            except (urllib.error.URLError, TimeoutError, ConnectionError) as exc:  # ambiguous: retry, same key
+                if attempt == self.RETRIES:
+                    raise RuntimeError(f"{method} {path}: network error {exc}") from None
+                time.sleep(delay + random.uniform(0, delay))  # noqa: S311 - jitter
+                delay *= 2
+                continue
+            warning = hdrs.get("X-RateLimit-Warning") or hdrs.get("x-ratelimit-warning")
+            if warning and time.time() - self.warned_at > 600:
+                self.warned_at = time.time()
+                log("rate_limit_warning", warning=warning)
+            if status in (429, 500, 503) and attempt < self.RETRIES:
+                try:
+                    after = float(hdrs.get("Retry-After") or hdrs.get("retry-after") or 0)
+                except ValueError:
+                    after = 0.0
+                time.sleep(max(after, delay) + random.uniform(0, delay))  # noqa: S311 - jitter
+                delay *= 2
+                continue
+            if status >= 400:
+                raise ApiError(status, out, path)
+            return status, out if isinstance(out, dict) else {"data": out}, hdrs
+        raise RuntimeError(f"{method} {path}: retries exhausted")
 
     def call(self, method: str, path: str, body: dict | None = None, *, idem: bool = False) -> dict:
-        headers = {"Authorization": f"Bearer {self.key}"}
-        if idem:
-            headers["Idempotency-Key"] = str(uuid.uuid4())
-        out = http_json(self.base + path, method=method, body=body, headers=headers)
-        assert isinstance(out, dict)
-        return out
+        return self.request(method, path, body, idem_key=str(uuid.uuid4()) if idem else None)[1]
 
 
 def q(market_id: str) -> str:
@@ -152,6 +216,8 @@ class Bot:
             sys.exit("no active account for this key")
         self.acct = accts[0]["id"]
         self.halted_day: str | None = None
+        self._policy: dict | None = None
+        self._policy_at = 0.0
         self.last_margin = 0.0
         self.blocked: dict[str, str] = {}  # market_id -> NY day it was rejected
         self.last_scan_bucket = -1
@@ -218,6 +284,14 @@ class Bot:
         return uni
 
     # ---------------------------------------------------------------- account
+    def policy(self) -> dict:
+        """Trading policy, read when the bot starts, every 10 minutes and after a rejection (Account trading
+        policy: "do not poll this endpoint"; it uses the shared read budget)."""
+        if self._policy is None or time.time() - self._policy_at > 600:
+            self._policy = self.api.call("GET", f"/v1/accounts/{self.acct}/trading-policy")["data"]
+            self._policy_at = time.time()
+        return self._policy
+
     def snapshot(self) -> tuple[dict, float, float]:
         a = self.api.call("GET", f"/v1/accounts/{self.acct}")["data"]
         risk = a["risk"]
@@ -275,8 +349,8 @@ class Bot:
         log("emergency_flatten", reason=why)
         if self.dry:
             return
-        self.api.call("POST", f"/v1/accounts/{self.acct}/cancel-all-orders", {}, idem=True)
-        self.api.call("POST", f"/v1/accounts/{self.acct}/close-all-positions", {}, idem=True)
+        bulk(self.api, f"/v1/accounts/{self.acct}/cancel-all-orders")
+        bulk(self.api, f"/v1/accounts/{self.acct}/close-all-positions")
 
     # ---------------------------------------------------------------- loop
     def step(self) -> None:
@@ -330,7 +404,7 @@ class Bot:
         dd_budget = risk["max_drawdown_room"] - reserve
         free = min(budget, dd_budget) - self.committed_risk(open_pos, equity)
         slots = MAX_POSITIONS - len(open_pos)
-        policy = self.api.call("GET", f"/v1/accounts/{self.acct}/trading-policy")["data"]
+        policy = self.policy()
         halt = policy.get("trading_halt") or {}
         if policy.get("manual_trading_blocked") or policy.get("opening_exposure_restricted") or halt.get("platform"):
             log("scan_skipped", reason="account or platform restricts opening")
@@ -367,7 +441,7 @@ class Bot:
         if not quote.get("fillable", True):
             log("skip", market=m["symbol"], reason="not fillable now")
             return 0.0
-        px = quote["ask"] if side > 0 else quote["bid"]
+        px = float(quote.get("estimated_fill_price") or (quote["ask"] if side > 0 else quote["bid"]))
         stop_dist = 1.5 * atr
         per_unit = stop_dist + px * (2 * quote["fee_bps"] + SLIP_BUFFER_BPS) / 1e4
         lev = min(LEVERAGE_CAP, float(m["max_leverage"]))
@@ -387,7 +461,7 @@ class Bot:
             "leverage": lev,
             "margin_mode": "cross",
             "type": "market",
-            "expected_price": px,
+            "expected_price": quote["mid"],  # the quote's mid, as the quickstart asks; the server prices the fill
             "slippage_tolerance_bps": 30,
             "stop_loss_price": round_to(px - side * stop_dist, m["tick_size"]),
             "take_profit_price": round_to(px + side * 2 * stop_dist, m["tick_size"]),
@@ -408,12 +482,18 @@ class Bot:
         if self.dry:
             return worst
         try:
-            res = self.api.call("POST", "/v1/orders", order, idem=True).get("data", {})
-        except RuntimeError as exc:
-            log("order_rejected", market=m["symbol"], error=str(exc)[:300])
+            res = place_order(self.api, order)
+        except ApiError as exc:
+            log("order_rejected", market=m["symbol"], status=exc.status, code=exc.code, request_id=exc.request_id)
             self.blocked[mid] = day
+            self._policy = None  # refresh the trading policy after a rejection
             return 0.0
+        res = await_order(self.api, res)
         log("order_result", market=m["symbol"], status=res.get("status"), fill_price=res.get("fill_price"))
+        if res.get("status") != "filled":
+            self.blocked[mid] = day
+            self._policy = None
+            return 0.0
         self.state[mid] = {"side": side, "size": size, "entry": px, "stop": order["stop_loss_price"], "worst": worst}
         self.save()
         return worst
@@ -432,6 +512,54 @@ class Bot:
                 self.errors_day = datetime.now(NY).date().isoformat()
                 log("error", count=self.errors, error=str(exc)[:500])
             time.sleep(POLL_S)
+
+
+def place_order(api: Api, order: dict) -> dict:
+    """POST /v1/orders with one Idempotency-Key for every retry; if the outcome stays unknown, find the order by
+    its client_order_id (Idempotency: "if a response is lost, retrieve the order directly")."""
+    key = str(uuid.uuid4())
+    try:
+        return api.request("POST", "/v1/orders", order, idem_key=key)[1].get("data", {})
+    except ApiError:
+        raise
+    except RuntimeError:
+        found = api.call("GET", f"/v1/orders?client_order_id={q(order['client_order_id'])}").get("data") or []
+        if found:
+            return found[0]
+        raise
+
+
+def await_order(api: Api, order: dict, timeout_s: float = 15.0) -> dict:
+    """Read a pending order until it is filled or rejected, with backoff (Quickstart, step 4)."""
+    delay, deadline = 0.5, time.time() + timeout_s
+    while order.get("status") in ("pending", "executing", None) and order.get("id") and time.time() < deadline:
+        time.sleep(delay)
+        delay = min(4.0, delay * 2)
+        order = api.call("GET", f"/v1/orders/{q(order['id'])}").get("data", order)
+    return order
+
+
+def bulk(api: Api, path: str, max_rounds: int = 60) -> dict:
+    """Account-wide cancel or close: repeat the same request (same Idempotency-Key) until it completes."""
+    key = str(uuid.uuid4())
+    out: dict = {}
+    for _ in range(max_rounds):
+        try:
+            status, out, hdrs = api.request("POST", path, {}, idem_key=key)
+        except ApiError as exc:
+            if exc.status == 409 and exc.code == "operation_in_progress":
+                time.sleep(2.0)
+                continue
+            raise
+        data = out.get("data", out)
+        if status != 202 and data.get("status", "completed") == "completed":
+            break
+        try:
+            time.sleep(float(hdrs.get("Retry-After") or hdrs.get("retry-after") or 1.0))
+        except ValueError:
+            time.sleep(1.0)
+    log("bulk_done", path=path.rsplit("/", 1)[-1], status=(out.get("data") or out).get("status"))
+    return out
 
 
 def close_position(api: Api, p: dict) -> dict:

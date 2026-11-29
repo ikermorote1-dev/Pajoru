@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { Histogram, LineChart, SERIES } from "@/components/charts";
 import { SeriesPicker } from "@/components/SeriesPicker";
 import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, StatusBadge, StatusPill, Table, Tabs, TextArea } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api, type Result } from "@/lib/api";
 import { date, num, pct, usd } from "@/lib/format";
 import { defaultSeries, useSeries } from "@/lib/hooks";
@@ -125,9 +126,9 @@ interface History {
   simulation_needs: string | null; limitations: string[];
 }
 
-function TradingHistory({ apiKey, accountId }: { apiKey: string; accountId: string }) {
+function TradingHistory({ credential, accountId }: { credential: () => Promise<string>; accountId: string }) {
   const [riskAmount, setRiskAmount] = useState("");
-  const h = useMutation({ mutationFn: () => api.post<History>("/risk/mfp/history", { api_key: apiKey.trim(), account_id: accountId, risk_amount: riskAmount ? Number(riskAmount) : undefined }) });
+  const h = useMutation({ mutationFn: async () => api.post<History>("/risk/mfp/history", { api_key: await credential(), account_id: accountId, risk_amount: riskAmount ? Number(riskAmount) : undefined }) });
   const v = h.data;
   return (
     <div className="mt-4 border-t border-line pt-4">
@@ -187,15 +188,16 @@ function TradingHistory({ apiKey, accountId }: { apiKey: string; accountId: stri
 }
 
 function LiveAccount({ onUseRules }: { onUseRules: (r: LiveRules) => void }) {
-  const [key, setKey] = useState("");
-  const snap = useMutation({ mutationFn: () => api.post<MfpSnapshot>("/risk/mfp/snapshot", { api_key: key.trim() }) });
-  const valid = /^fp_(test|live)_\S+$/.test(key.trim());
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
+  const snap = useMutation({ mutationFn: async () => api.post<MfpSnapshot>("/risk/mfp/snapshot", { api_key: await mfp.credential() }) });
+  const valid = mfp.ready;
   return (
     <>
-      <Panel className="mb-4" title="Connect a MyFundedPerps account" subtitle="Read-only: Pajoru only sends GET requests through the official API. The key is used for this request and is never stored or logged.">
+      <Panel className="mb-4" title="Connect a MyFundedPerps account" subtitle="Read-only: Pajoru only sends GET requests through the official API. The key is sent once and held in the server's memory, never on disk or in logs; this page keeps only a connection token that expires after an hour unused.">
         <form onSubmit={(e) => { e.preventDefault(); if (valid) snap.mutate(); }} className="flex flex-wrap items-end gap-3">
           <Field label="API key" hint="Settings → API Keys on MyFundedPerps. A Read Only key is enough; fp_test_ keys reach sandbox accounts.">
-            <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-96" />
+            <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-96" />
           </Field>
           <Button type="submit" variant="primary" disabled={!valid || snap.isPending}>{snap.isPending ? "Connecting…" : "Connect"}</Button>
         </form>
@@ -232,7 +234,7 @@ function LiveAccount({ onUseRules }: { onUseRules: (r: LiveRules) => void }) {
             </div>
           </Grid>
           <p className="mt-3 text-[11px] text-ink-3">{snap.data.source}</p>
-          <TradingHistory apiKey={key} accountId={a.id} />
+          <TradingHistory credential={mfp.credential} accountId={a.id} />
         </Panel>
       ))}
     </>

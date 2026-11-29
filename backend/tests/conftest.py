@@ -68,3 +68,17 @@ def db_services(request: pytest.FixtureRequest, tmp_path: Path) -> Iterator[Serv
         svc = Services.create(make_settings(tmp_path))
     yield svc
     svc.close()
+
+
+@pytest.fixture(autouse=True)
+def _fresh_mfp_budgets() -> Iterator[None]:
+    """Each test starts with an empty per-key GET budget and no cached account reads."""
+    from nexus.risk import mfp_api, mfp_connections, mfp_history
+
+    mfp_api.reset_budgets()
+    mfp_history.reset_account_cache()
+    mfp_connections.reset()
+    yield
+    mfp_api.reset_budgets()
+    mfp_history.reset_account_cache()
+    mfp_connections.reset()

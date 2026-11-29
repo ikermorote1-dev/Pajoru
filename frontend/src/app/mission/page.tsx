@@ -6,6 +6,7 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Reliability, RiskGauge } from "@/app/copilot/parts";
 import { LineChart, SERIES } from "@/components/charts";
 import { Button, ErrorState, Field, Input } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api } from "@/lib/api";
 import type { CalibrationReport, CopilotView } from "@/lib/copilot";
 import { usd } from "@/lib/format";
@@ -39,13 +40,14 @@ function Counter({ label, value, tone = "text-ink" }: { label: string; value: Re
 }
 
 export default function MissionControl() {
-  const [key, setKey] = useState("");
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
   const [live, setLive] = useState(false);
   const [run, setRun] = useState(0); // one query and one risk tape per launch
   const [now, setNow] = useState(() => Date.now());
   const tape = useRef<Tape>([]);
   const root = useRef<HTMLDivElement | null>(null);
-  const valid = /^fp_(test|live)_\S+$/.test(key.trim());
+  const valid = mfp.ready;
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -54,7 +56,7 @@ export default function MissionControl() {
     queryKey: ["mission", run, live],
     enabled: live,
     queryFn: async () => {
-      const v = await api.post<CopilotView>("/risk/mfp/copilot", { api_key: key.trim() });
+      const v = await api.post<CopilotView>("/risk/mfp/copilot", { api_key: await mfp.credential() });
       tape.current = [...tape.current, [v.computed_at, v.breach.p] as [number, number]].slice(-720);
       return { v, tape: tape.current };
     },
@@ -64,8 +66,8 @@ export default function MissionControl() {
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
   // the risk policy for the next trade, solved on demand from the account's own trades and today's position
   const sizing = useMutation({
-    mutationFn: () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
-      "/risk/policy", { mfp: { api_key: key.trim() }, days: 30, trades_per_day: 3, n_paths: 10_000 }),
+    mutationFn: async () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
+      "/risk/policy", { mfp: { api_key: await mfp.credential() }, days: 30, trades_per_day: 3, n_paths: 10_000 }),
   });
   const sized = sizing.data?.value;
   const v = q.data?.v;
@@ -77,9 +79,9 @@ export default function MissionControl() {
     return (
       <div className="mx-auto max-w-xl py-10">
         <h1 className="text-xl font-semibold text-ink">Desk</h1>
-        <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account; the key stays in the server&apos;s memory while the page is open.</p>
+        <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account. The key is sent once and held in the server&apos;s memory; this page keeps only a connection token.</p>
         <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; sizing.reset(); setRun((n) => n + 1); setLive(true); } }}>
-          <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" /></Field>
+          <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" /></Field>
           <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Open desk"}</Button>
         </form>
         {q.isError ? <div className="mt-4"><ErrorState error={q.error} onRetry={() => q.refetch()} /></div> : null}
@@ -119,6 +121,7 @@ export default function MissionControl() {
         </div>
       </div>
 
+      {v.rate_warning ? <p className="mt-2 rounded-md border border-warning/50 px-3 py-1.5 text-xs text-warning">MyFundedPerps warns this key is near its request limit: {v.rate_warning.warning}</p> : null}
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
         <Box title="Chance of hitting the limit today" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>

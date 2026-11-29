@@ -88,7 +88,7 @@ On 8 Binance perpetuals from 2023 to 2026 on 4-hour bars, all three built-in str
 
 ## MyFundedPerps account
 
-Paste an API key on the Desk, Breach risk or Account & rules page. A read-only key is enough, and `fp_test_` keys reach sandbox accounts. The key is held in memory only while it is in use and is never written to disk or logged. A self-hosted server can set `NEXUS_MFP_API_KEY` instead; that key is only used for administrators and never for publishing a Trader card.
+Paste an API key on the Desk, Breach risk or Account & rules page. A read-only key is enough, and `fp_test_` keys reach sandbox accounts. The page sends the key once; the server keeps it in memory (never on disk or in logs) and the browser holds only an expiring connection token. Requests are paced below MyFundedPerps' per-key limits (30 `GET`s a minute on sandbox, 60 on live), and errors keep the API's request id. [docs/myfundedperps-api.md](docs/myfundedperps-api.md) maps every rule of the developer guide to the code and its test. The MyFundedPerps developer API is in beta, so its responses can change. A self-hosted server can set `NEXUS_MFP_API_KEY` instead; that key is only used for administrators and never for publishing a Trader card.
 
 The plan profiles (Select, Prime, Signature, Elite with a 3 % daily limit, Elite without) follow the firm's [rules documentation](https://docs.myfundedperpetuals.com/guides/challenges-and-rules.md) as of 2026-11-28. Rules read from the account take precedence.
 

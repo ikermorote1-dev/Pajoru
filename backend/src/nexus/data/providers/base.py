@@ -159,6 +159,13 @@ class HttpClient:
     def get(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("GET", url, **kwargs)
 
+    def send_once(self, method: str, url: str, **kwargs: Any) -> httpx.Response:
+        """One request, any status returned as is (callers that read Retry-After do their own retries)."""
+        try:
+            return self._client.request(method, url, **kwargs)
+        except httpx.TransportError as exc:
+            raise ProviderError(f"request to {url} failed: {exc}") from exc
+
     def post(self, url: str, **kwargs: Any) -> httpx.Response:
         return self.request("POST", url, **kwargs)
 

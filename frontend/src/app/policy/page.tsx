@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { LineChart } from "@/components/charts";
 import { PolicyMap } from "@/components/charts/PolicyMap";
 import { Button, EmptyState, ErrorState, Field, Input, Notice, PageHeader, Panel, Provenance, Select, Skeleton, Stat, Table, Tabs, TextArea } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api, type Result } from "@/lib/api";
 import { usd } from "@/lib/format";
 
@@ -41,7 +42,8 @@ export default function RiskPolicyPage() {
   const [win, setWin] = useState(42);
   const [payoff, setPayoff] = useState(1.8);
   const [paste, setPaste] = useState("");
-  const [key, setKey] = useState("");
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
   const [tpd, setTpd] = useState(3);
   const [days, setDays] = useState(30);
   const [stopPct, setStopPct] = useState(1);
@@ -52,15 +54,15 @@ export default function RiskPolicyPage() {
   const [leftNow, setLeftNow] = useState(3);
 
   const pasted = paste.split(/[\s,;]+/).filter(Boolean).map(Number).filter((x) => Number.isFinite(x));
-  const keyOk = /^fp_(test|live)_\S+$/.test(key.trim());
+  const keyOk = mfp.ready;
   const ready = source === "mfp" ? keyOk : source === "paste" ? pasted.length >= 10 : true;
 
   const run = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const body: Record<string, unknown> = { profile_id: profile, account_size: size, trades_per_day: tpd, days, stop_distance_pct: stopPct / 100, hold_hours: hold };
       if (source === "manual") Object.assign(body, { win_rate: win / 100, payoff });
       if (source === "paste") Object.assign(body, { r_multiples: pasted, costs_in_trades: true });
-      if (source === "mfp") Object.assign(body, { mfp: { api_key: key.trim() }, win_rate: win / 100, payoff });
+      if (source === "mfp") Object.assign(body, { mfp: { api_key: await mfp.credential() }, win_rate: win / 100, payoff });
       if (source !== "mfp" && useNow) body.now = { equity_pct: eqNow / 100, day_pnl_pct: dayNow / 100, trades_left_today: Math.min(leftNow, tpd) };
       return api.post<Result<PolicyValue>>("/risk/policy", body);
     },
@@ -83,8 +85,8 @@ export default function RiskPolicyPage() {
             </>
           ) : (
             <div className="col-span-2">
-              <Field label="API key" hint="Read Only is enough. Used for this request only, never stored or logged.">
-                <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" />
+              <Field label="API key" hint="Read Only is enough. Sent once and held on the server; the page keeps only a token.">
+                <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} />
               </Field>
             </div>
           )}

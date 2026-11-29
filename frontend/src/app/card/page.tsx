@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 import { CardActions } from "@/components/CardActions";
 import { TraderCard } from "@/components/TraderCard";
 import { Button, EmptyState, ErrorState, Field, Input, Notice, PageHeader, Panel, SignInPrompt, Skeleton, Table } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api } from "@/lib/api";
 import type { Card } from "@/lib/card";
 import { date } from "@/lib/format";
@@ -15,16 +16,17 @@ interface Published { id: string; path: string; created_at: number; card: Card }
 export default function TraderCardPage() {
   const auth = useAuth();
   const qc = useQueryClient();
-  const [key, setKey] = useState("");
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
   const [oneR, setOneR] = useState("");
   const [showNumber, setShowNumber] = useState(false);
   const [published, setPublished] = useState<Published | null>(null);
   const svg = useRef<SVGSVGElement | null>(null);
-  const valid = /^fp_(test|live)_\S+$/.test(key.trim());
-  const body = () => ({ api_key: key.trim(), show_account_number: showNumber, ...(oneR ? { risk_amount: Number(oneR) } : {}) });
-  const build = useMutation({ mutationFn: () => api.post<Card>("/risk/mfp/card", body()), onSuccess: () => setPublished(null) });
+  const valid = mfp.ready;
+  const body = async () => ({ api_key: await mfp.credential(), show_account_number: showNumber, ...(oneR ? { risk_amount: Number(oneR) } : {}) });
+  const build = useMutation({ mutationFn: async () => api.post<Card>("/risk/mfp/card", await body()), onSuccess: () => setPublished(null) });
   const publish = useMutation({
-    mutationFn: () => api.post<Published>("/risk/mfp/card/publish", body()),
+    mutationFn: async () => api.post<Published>("/risk/mfp/card/publish", await body()),
     onSuccess: (p) => { setPublished(p); qc.invalidateQueries({ queryKey: ["my-cards"] }); },
   });
   const mine = useQuery({
@@ -43,10 +45,10 @@ export default function TraderCardPage() {
       <PageHeader title="Trader card"
         lede="Your account on one card: chance of passing, whether your edge holds up, and how close you came to the limits." />
 
-      <Panel className="mb-4" title="Connect the account" subtitle="The key is used for this request only, never stored or logged. Pajoru sends only GET requests to MyFundedPerps.">
+      <Panel className="mb-4" title="Connect the account" subtitle="The key is sent once and held in the server's memory, never on disk or in logs; this page keeps only a connection token that expires after an hour unused.">
         <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) build.mutate(); }}>
           <Field label="API key" hint="Settings → API Keys on MyFundedPerps; Read Only is enough">
-            <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" />
+            <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" />
           </Field>
           <Field label="1 R in USD (optional)" hint="for trades without a stop"><Input type="number" min={1} value={oneR} onChange={(e) => setOneR(e.target.value)} className="w-36" /></Field>
           <label className="flex items-center gap-2 pb-2 text-xs text-ink-2"><input type="checkbox" checked={showNumber} onChange={(e) => setShowNumber(e.target.checked)} /> Show my full account number</label>

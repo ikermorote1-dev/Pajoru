@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { LineChart, SERIES } from "@/components/charts";
 import { Button, EmptyState, ErrorState, Field, Grid, Input, Notice, PageHeader, Panel, Select, Skeleton, Stat, StatusBadge, StatusPill, Table } from "@/components/ui";
+import { useMfpConnection } from "@/lib/mfp";
 import { api } from "@/lib/api";
 import { date, num, pct, usd } from "@/lib/format";
 import { Reliability, type ReliabilityBin, RiskGauge, riskTone } from "./parts";
@@ -15,6 +16,7 @@ interface Row {
 interface StreamEvent { type: string; event: string | null; time: number | null; symbol: string | null; side: string | null; size: number | null; price: number | null; reason: string | null }
 interface View {
   environment: "sandbox" | "live";
+  rate_warning?: { warning: string; seconds_ago: number } | null;
   account: { number: string; equity: number; equity_snapshot: number; equity_status: "observed" | "estimated"; equity_snapshot_age_s: number; daily_floor: number | null; drawdown_floor: number | null; floor: number; binding: "daily_loss" | "drawdown"; room: number; minutes_to_reset: number; reset_at: number };
   breach: { p: number; complete?: boolean; se: number; median_minutes_to_breach: number | null; end_equity: { q05: number; median: number; q95: number } | null; fan: number[][]; n_paths: number };
   stops: { unprotected: string[]; equity_if_all_stops_fill: number | null; stops_keep_you_above_floor: boolean | null };
@@ -48,16 +50,17 @@ function beep() {
 }
 
 export default function RiskCopilot() {
-  const [key, setKey] = useState("");
+  const mfp = useMfpConnection();
+  const { key, setKey } = mfp;
   const [live, setLive] = useState(false);
   const [run, setRun] = useState(0); // one query per start, so a new key never shows the last account's view
   const [alertAt, setAlertAt] = useState(10);
   const [notify, setNotify] = useState(false);
-  const valid = /^fp_(test|live)_\S+$/.test(key.trim());
+  const valid = mfp.ready;
   const q = useQuery({
     queryKey: ["copilot", run, live],
     enabled: live,
-    queryFn: () => api.post<View>("/risk/mfp/copilot", { api_key: key.trim() }),
+    queryFn: async () => api.post<View>("/risk/mfp/copilot", { api_key: await mfp.credential() }),
     refetchInterval: (query) => (query.state.error ? false : 5000),
     retry: false,
   });
@@ -85,10 +88,10 @@ export default function RiskCopilot() {
         lede="The chance your account hits its loss limit before the reset at midnight New York, from your open positions and stops." />
 
       {!live ? (
-        <Panel className="mb-4" title="Connect the account" subtitle="Read-only: GET requests only. The key stays in this server's memory while you watch and is never stored or logged.">
+        <Panel className="mb-4" title="Connect the account" subtitle="Read-only: GET requests only. The key is sent once and held in the server's memory, never on disk or in logs; this page keeps only a connection token that expires after an hour unused.">
           <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setRun((n) => n + 1); last.current = null; setLive(true); } }}>
             <Field label="API key" hint="Read Only is enough; fp_test_ keys reach sandbox accounts">
-              <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" />
+              <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" />
             </Field>
             <Button type="submit" variant="primary" disabled={!valid}>Start</Button>
           </form>
@@ -99,6 +102,7 @@ export default function RiskCopilot() {
       {live && q.isLoading ? <Skeleton h={360} /> : null}
       {!live ? <EmptyState title="Connect an account to start" detail="The copilot needs your open positions and working stops; it never places or changes orders." /> : null}
 
+      {v?.rate_warning ? <div className="mb-3"><Notice tone="warning">MyFundedPerps warns that this key is near its request limit: {v.rate_warning.warning}</Notice></div> : null}
       {v ? (
         <>
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs text-ink-2">
@@ -152,7 +156,7 @@ export default function RiskCopilot() {
             )}
           </Panel>
 
-          <WhatIfPanel apiKey={key.trim()} markets={v.markets} />
+          <WhatIfPanel credential={mfp.credential} markets={v.markets} />
 
           {v.stream.events.length ? (
             <Panel className="mb-4" title="Account stream events">
@@ -169,15 +173,15 @@ export default function RiskCopilot() {
   );
 }
 
-function WhatIfPanel({ apiKey, markets }: { apiKey: string; markets: Array<{ market_id: string; symbol: string }> }) {
+function WhatIfPanel({ credential, markets }: { credential: () => Promise<string>; markets: Array<{ market_id: string; symbol: string }> }) {
   const [market, setMarket] = useState("binance|BTCUSDT");
   const [side, setSide] = useState("buy");
   const [stopPct, setStopPct] = useState(1);
   const [size, setSize] = useState("");
   const [target, setTarget] = useState(5);
   const run = useMutation({
-    mutationFn: () => api.post<{ what_if: WhatIf }>("/risk/mfp/copilot/what-if", {
-      api_key: apiKey, target: target / 100, order: { market_id: market, side, stop_pct: stopPct, ...(size ? { size: Number(size) } : {}) },
+    mutationFn: async () => api.post<{ what_if: WhatIf }>("/risk/mfp/copilot/what-if", {
+      api_key: await credential(), target: target / 100, order: { market_id: market, side, stop_pct: stopPct, ...(size ? { size: Number(size) } : {}) },
     }),
   });
   const w = run.data?.what_if;
