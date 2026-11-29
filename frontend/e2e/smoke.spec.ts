@@ -149,8 +149,14 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   await page.getByRole("button", { name: /Try the demo, no key needed/ }).click();
   await page.waitForURL(/mission/);
   await expect(page.getByText(/Demo · recorded sandbox account/)).toBeVisible();
-  await page.goto("/policy");
-  await page.getByRole("tab", { name: "My MyFundedPerps account" }).click();
+  await page.goto("/policy", { waitUntil: "networkidle" });
+  // the page must be hydrated before clicks count: retry until the tab is really selected
+  const tab = page.getByRole("tab", { name: "My MyFundedPerps account" });
+  await expect(async () => {
+    await tab.click();
+    await expect(tab).toHaveAttribute("aria-selected", "true", { timeout: 1_000 });
+  }).toPass({ timeout: 30_000 });
+  await expect(page.getByLabel("API key")).toHaveAttribute("placeholder", /Demo connected/);
   await page.getByRole("button", { name: "Solve" }).click();
   await expect(page.getByText("What to risk at the start of each day")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText(/closed trades, fewer than 20/)).toBeVisible();
