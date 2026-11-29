@@ -31,8 +31,8 @@ export function RiskGauge({ p, se, label, lowerBound = false }: { p: number; se:
         const [x, y] = pt(v, r + 20);
         return <text key={v} x={x} y={y} textAnchor="middle" dy="0.32em" fontSize={11} fill="var(--chart-ink)">{v === 0 ? "0" : `${v * 100}%`}</text>;
       })}
-      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#e6edf7" strokeWidth={4} strokeLinecap="round" />
-      <circle cx={cx} cy={cy} r={9} fill="#e6edf7" />
+      <line x1={cx} y1={cy} x2={nx} y2={ny} stroke="#ececec" strokeWidth={4} strokeLinecap="round" />
+      <circle cx={cx} cy={cy} r={9} fill="#ececec" />
       <text x={cx} y={cy - 46} textAnchor="middle" fontSize={44} fontWeight={600} fill={TONE[tone]}>{pct}</text>
       <text x={cx} y={cy - 22} textAnchor="middle" fontSize={11} fill="var(--chart-ink)">{`± ${(se * 196).toFixed(1)} pts (95 % Monte Carlo)`}</text>
     </svg>

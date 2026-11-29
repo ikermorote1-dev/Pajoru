@@ -34,7 +34,7 @@ export function ramp(t: number): string {
 }
 
 export const EDGE_TONE: Record<Card["edge"]["code"], string> = {
-  positive: "#3ecf8e", negative: "#eb6263", undetermined: "#e5b13a", too_few: "#8ea0b8", no_trades: "#8ea0b8",
+  positive: "#3ecf8e", negative: "#eb6263", undetermined: "#e5b13a", too_few: "#a3a7ae", no_trades: "#a3a7ae",
 };
 
 export const EDGE_LABEL: Record<Card["edge"]["code"], string> = {

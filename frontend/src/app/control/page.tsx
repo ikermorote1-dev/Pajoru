@@ -53,9 +53,9 @@ export default function ControlCenter() {
         <Panel title="Data sources" subtitle="Freshness against each series' resolution; checksum verification of the last ingestion">
           {sources.isLoading ? <Skeleton h={200} /> : sources.isError ? <ErrorState error={sources.error} /> : (
             <Table dense head={["Series", "Provider", "Rows", "Last bar", "Freshness", "Quality", "Last ingestion"]} rows={(sources.data ?? []).map((d) => [
-              <span key="k" className="font-mono text-[11px] text-ink">{d.symbol} · {d.kind}</span>, d.provider, num(d.rows, 0), d.last?.slice(0, 16) ?? "—",
+              <span key="k" className="text-ink">{d.symbol} <span className="text-ink-3">{d.kind}</span></span>, d.provider, num(d.rows, 0), d.last ? d.last.slice(0, 16).replace("T", " ") : "—",
               <StatusPill key="f" tone={freshTone(d.freshness)}>{d.freshness}</StatusPill>, d.quality_score ?? "—",
-              d.last_ingestion ? (d.synthetic ? `${d.last_ingestion.status} · generated (seeded, no archive to verify)` : `${d.last_ingestion.status} · ${d.last_ingestion.checksums_verified}/${d.last_ingestion.sources} archives SHA-256 verified`) : "—",
+              d.last_ingestion ? (d.synthetic ? `${d.last_ingestion.status} · generated (seeded, no archive to verify)` : `${d.last_ingestion.checksums_verified} of ${d.last_ingestion.sources} archives verified (SHA-256)`) : "—",
             ])} />
           )}
         </Panel>

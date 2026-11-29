@@ -8,9 +8,9 @@
 import type { Ref } from "react";
 import { type Card, day, EDGE_LABEL, EDGE_TONE, money, pctText, ramp } from "@/lib/card";
 
-const INK = "#e6edf7";
-const INK2 = "#8ea0b8";
-const INK3 = "#64748b";
+const INK = "#ececec";
+const INK2 = "#a3a7ae";
+const INK3 = "#7a7e86";
 const LINE = "#2a2c31";
 const ACCENT = "#d4ad62";
 const POINT = "#e24d8b";

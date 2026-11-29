@@ -26,7 +26,7 @@ export interface MapPoint { win_rate: number; payoff: number; label: string; clo
 const RAMP = d3.interpolateRgb("#1e2a3a", "#9dc8f7");
 const POINT = SERIES[4];
 const BREAKEVEN = SERIES[1];
-const INK_STRONG = "#e6edf7";
+const INK_STRONG = "#ececec";
 const SURFACE = "#141518";
 
 export const LAYER_LABEL: Record<Layer, string> = {

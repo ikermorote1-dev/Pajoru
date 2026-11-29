@@ -74,7 +74,13 @@ export default function RiskIntelligence() {
         </div>
         {!live && profile?.source.sources?.length ? (
           <p className="mt-3 text-[11px] leading-relaxed text-ink-3">
-            Source: {profile.source.sources.join(" · ")}. {profile.source.notes}
+            {profile.source.sources.map((src) => {
+              const url = src.match(/https?:\/\/\S+/)?.[0];
+              const rest = url ? src.replace(url, "").replace(/^\s*\((official|unofficial)\):?\s*/, "").trim() : src;
+              const name = url ? url.replace(/\.md$/, "").split("/").pop()?.replace(/-/g, " ") : null;
+              return <span key={src} className="mr-3 inline-block">{url ? <a href={url} target="_blank" rel="noreferrer" className="text-accent underline underline-offset-2">{name}</a> : null}{rest ? ` ${rest}` : ""}</span>;
+            })}
+            {profile.source.notes ? <span className="block">{profile.source.notes}</span> : null}
           </p>
         ) : null}
       </Panel>

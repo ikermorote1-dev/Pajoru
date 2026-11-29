@@ -29,11 +29,11 @@ export function CandleChart({ rows, markers = [], height = 360, fit = true }: { 
     if (!el.current) return;
     const chart = createChart(el.current, {
       height,
-      layout: { background: { type: ColorType.Solid, color: "#17181b" }, textColor: "#a3a7ae", fontFamily: "ui-monospace, Menlo, Consolas, monospace", fontSize: 11, attributionLogo: true },
-      grid: { vertLines: { color: "#132136" }, horzLines: { color: "#132136" } },
+      layout: { background: { type: ColorType.Solid, color: "#17181b" }, textColor: "#a3a7ae", fontFamily: "system-ui, -apple-system, \"Segoe UI\", Roboto, sans-serif", fontSize: 11, attributionLogo: true },
+      grid: { vertLines: { color: "#202226" }, horzLines: { color: "#202226" } },
       rightPriceScale: { borderColor: "#3a3d44" },
       timeScale: { borderColor: "#3a3d44", timeVisible: true, secondsVisible: false },
-      crosshair: { vertLine: { color: "#7489a6", labelBackgroundColor: "#24262b" }, horzLine: { color: "#7489a6", labelBackgroundColor: "#24262b" } },
+      crosshair: { vertLine: { color: "#6b6f77", labelBackgroundColor: "#24262b" }, horzLine: { color: "#6b6f77", labelBackgroundColor: "#24262b" } },
       autoSize: true,
     });
     const candles = chart.addSeries(CandlestickSeries, {

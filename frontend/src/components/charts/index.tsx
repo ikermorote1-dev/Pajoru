@@ -125,7 +125,7 @@ export function LineChart({ series, bands = [], height = 260, yFormat = (v: numb
             })}
             {markers.map((mk) => (
               <g key={`${mk.x}-${mk.label}`} transform={`translate(${xs(mk.x)},0)`}>
-                <line y2={ih} stroke="#7489a6" strokeDasharray="2 3" />
+                <line y2={ih} stroke="#6b6f77" strokeDasharray="2 3" />
                 <title>{mk.label}</title>
               </g>
             ))}
@@ -189,8 +189,8 @@ export function Histogram({ edges, counts, height = 200, xFormat = (v: number) =
             })}
             {markers.map((mk) => (
               <g key={mk.label} transform={`translate(${x(mk.x)},0)`}>
-                <line y2={ih} stroke={mk.color ?? "#e6edf7"} strokeDasharray="3 3" />
-                <text y={10} x={4} fill="#e6edf7" fontSize={10}>{mk.label}</text>
+                <line y2={ih} stroke={mk.color ?? "#ececec"} strokeDasharray="3 3" />
+                <text y={10} x={4} fill="#ececec" fontSize={10}>{mk.label}</text>
               </g>
             ))}
             <line y1={ih} y2={ih} x2={iw} stroke={AXIS} />
@@ -233,11 +233,11 @@ export function Heatmap({ rows, cols, values, mode = "diverging", domain, format
           <g transform={`translate(${m.left},${m.top})`}>
             {values.map((row, r) => row.map((v, c) => (
               <rect key={`${r}-${c}`} x={c * cw + 1} y={r * ch + 1} width={Math.max(1, cw - 2)} height={Math.max(1, ch - 2)} rx={2}
-                fill={v === null || !Number.isFinite(v) ? "#1c1e22" : color(v)} stroke={hover?.r === r && hover?.c === c ? "#e6edf7" : "none"}
+                fill={v === null || !Number.isFinite(v) ? "#1c1e22" : color(v)} stroke={hover?.r === r && hover?.c === c ? "#ececec" : "none"}
                 onMouseEnter={() => setHover({ r, c })} onMouseLeave={() => setHover(null)} />
             )))}
             {cellLabels && cw > 34 ? values.map((row, r) => row.map((v, c) => (v === null ? null : (
-              <text key={`t${r}-${c}`} x={c * cw + cw / 2} y={r * ch + ch / 2} dy="0.32em" textAnchor="middle" fontSize={10} className="num pointer-events-none" fill="#e6edf7">{format(v)}</text>
+              <text key={`t${r}-${c}`} x={c * cw + cw / 2} y={r * ch + ch / 2} dy="0.32em" textAnchor="middle" fontSize={10} className="num pointer-events-none" fill="#ececec">{format(v)}</text>
             )))) : null}
             {rows.map((r, i) => <text key={r} x={-8} y={i * ch + ch / 2} dy="0.32em" textAnchor="end" fontSize={10} fill={INK}>{r}</text>)}
             {cols.map((c, i) => (i % every === 0 ? <text key={c} x={i * cw + cw / 2} y={ih + 14} textAnchor="middle" fontSize={10} fill={INK}>{c}</text> : null))}
@@ -281,7 +281,7 @@ export function Bars({ data, format = (v: number) => d3.format(".3~s")(v), color
                 <g key={d.label} transform={`translate(0,${i * (bh + 6)})`}>
                   <text x={-8} y={bh / 2} dy="0.32em" textAnchor="end" fontSize={11} fill={INK}>{d.label}</text>
                   <rect x={x0} width={Math.max(1, Math.abs(x(d.value) - x(0)))} height={bh} rx={3} fill={color}><title>{`${d.label}: ${format(d.value)}${d.hint ? ` — ${d.hint}` : ""}`}</title></rect>
-                  <text x={Math.max(x(0), x(d.value)) + 6} y={bh / 2} dy="0.32em" fontSize={11} fill="#e6edf7" className="num">{format(d.value)}</text>
+                  <text x={Math.max(x(0), x(d.value)) + 6} y={bh / 2} dy="0.32em" fontSize={11} fill="#ececec" className="num">{format(d.value)}</text>
                 </g>
               );
             })}
@@ -307,7 +307,7 @@ export function Tornado({ bars, baseline, format = (v: number) => d3.format(".2~
       {width > 0 ? (
         <svg width={width} height={h} role="img" aria-label="Tornado sensitivity chart">
           <g transform={`translate(${m.left},4)`}>
-            <line x1={x(baseline)} x2={x(baseline)} y2={h - 16} stroke="#e6edf7" strokeDasharray="3 3" />
+            <line x1={x(baseline)} x2={x(baseline)} y2={h - 16} stroke="#ececec" strokeDasharray="3 3" />
             <text x={x(baseline)} y={h - 4} textAnchor="middle" fontSize={10} fill={INK}>baseline {format(baseline)}</text>
             {bars.map((b, i) => {
               const yy = i * (bh + 10);
@@ -319,7 +319,7 @@ export function Tornado({ bars, baseline, format = (v: number) => d3.format(".2~
                   <text x={-8} y={yy + bh / 2} dy="0.32em" textAnchor="end" fontSize={11} fill={INK}>{b.label}</text>
                   {seg(b.low, SERIES[7], b.lowLabel)}
                   {seg(b.high, SERIES[0], b.highLabel)}
-                  <text x={Math.max(x(b.low), x(b.high)) + 6} y={yy + bh / 2} dy="0.32em" fontSize={10} fill="#e6edf7" className="num">{format(b.high)}</text>
+                  <text x={Math.max(x(b.low), x(b.high)) + 6} y={yy + bh / 2} dy="0.32em" fontSize={10} fill="#ececec" className="num">{format(b.high)}</text>
                 </g>
               );
             })}

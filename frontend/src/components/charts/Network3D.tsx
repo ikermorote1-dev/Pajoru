@@ -37,7 +37,7 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
     renderer.setSize(el.clientWidth, height);
     el.appendChild(renderer.domElement);
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x060b16, 0.12);
+    scene.fog = new THREE.FogExp2(0x111214, 0.12);
     const camera = new THREE.PerspectiveCamera(50, el.clientWidth / height, 0.01, 100);
     camera.position.set(0, 0, 3.2);
     scene.add(new THREE.AmbientLight(0xffffff, 0.7));
@@ -191,7 +191,7 @@ export function Network3D({ nodes, edges, highlight, showAllEdges, height = 520 
   };
 
   return (
-    <div className="relative w-full overflow-hidden rounded-md border border-line bg-[radial-gradient(ellipse_at_center,#0d1a2e_0%,#111214_75%)]" style={{ height }}
+    <div className="relative w-full overflow-hidden rounded-md border border-line bg-[#141518]" style={{ height }}
       onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
       <div ref={mount} className="absolute inset-0" aria-label="3-D correlation network" role="img" />
       <div ref={labels} className="pointer-events-none absolute inset-0">
