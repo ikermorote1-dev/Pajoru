@@ -32,7 +32,11 @@ When it said 25 %, the floor was touched 26 % of the time.
 
 **Pass map (`/pass-map`).** This heatmap shows the chance of passing at every win rate and payoff, under the plan's rules. It marks the break-even line and the line the rules demand, and places your own trades on the map with a bootstrap cloud.
 
-**Also:** a bot tester (strategies tuned on 60 % of the data and judged on the 40 % they never saw, with MyFundedPerps fees and swap), trading history rebuilt from fills, and a shareable trader card.
+**Trader card (`/card`).** It summarises an account on one 1200 × 630 image built from its fills. The example below is the sandbox account traded by the demo bot (17 trades): it loses money after commissions, and the card shows a simulated 0 % chance of passing rather than a flattering number.
+
+![Trader card](screenshots/trader-card.jpg)
+
+**Also:** a bot tester (strategies tuned on 60 % of the data and judged on the 40 % they never saw, with MyFundedPerps fees and swap), trading history rebuilt from fills, and replay, scenario and correlation tools for market research.
 
 ## How it uses the MyFundedPerps API
 
