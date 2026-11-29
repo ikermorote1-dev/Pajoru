@@ -385,13 +385,22 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
                 "day_start_rel": body.now.equity_pct - body.now.day_pnl_pct,
                 **({"trades_left_today": body.now.trades_left_today} if body.now.trades_left_today else {}),
             }
+    outcomes = None
     if r_multiples is not None:
-        outcomes = sizing.outcomes_from_r(r_multiples)
-    elif body.win_rate is not None and body.payoff is not None:
+        try:
+            outcomes = sizing.outcomes_from_r(r_multiples)
+        except ValidationFailed as exc:
+            if account is None:
+                raise
+            # the account's trades cannot be used (e.g. trades without a stop give extreme R): fall back
+            account["uses_own_trades"] = False
+            account["own_trades_unusable"] = str(exc)
+            source = "manual"
+    if outcomes is None:
+        if body.win_rate is None or body.payoff is None:
+            raise ValidationFailed("give a win rate and payoff, or R-multiples")
         outcomes = sizing.binary_outcomes(body.win_rate, body.payoff)
         costs_in = False
-    else:
-        raise ValidationFailed("give a win rate and payoff, or R-multiples")
     res = sizing.optimal_sizing(
         params,
         outcomes,

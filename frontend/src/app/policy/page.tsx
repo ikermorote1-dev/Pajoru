@@ -17,14 +17,14 @@ interface PolicyValue {
   expectancy_after_costs_r: number;
   outcomes: { r: number[]; p: number[] };
   optimal: Sim & { p_pass_dp: number };
-  best_fixed: Sim & { risk: number; p_pass_dp: number };
-  fixed_curve: Array<{ risk: number; p_pass_dp: number; p_pass: number; se: number }>;
+  best_fixed: Sim & { risk: number };
+  fixed_curve: Array<{ risk: number; p_pass: number; se: number }>;
   start_of_day: { risk: Array<Array<number | null>>; p_pass: number[][] };
   day_slice: { trades_left: number; s_values: number[]; risk: Array<Array<number | null>> };
   now: null | { state: "active" | "passed" | "breached"; risk: number | null; risk_usd?: number; equity_rel?: number; day_start_rel?: number; trades_left_today?: number; p_pass_dp?: number; p_pass_mc?: number; se?: number };
   inputs: { trades_per_day: number; days: number; target: number; drawdown: number; daily_loss: number | null; account_size: number; source: string | null };
   sensitivity: Array<{ win_shift: number; optimal_policy: number; best_fixed: number }>;
-  account?: { environment: string; account_number: string | null; trades: number; uses_own_trades: boolean };
+  account?: { environment: string; account_number: string | null; trades: number; uses_own_trades: boolean; own_trades_unusable?: string };
 }
 interface Profile { id: string; name: string }
 type Source = "manual" | "paste" | "mfp";
@@ -60,7 +60,7 @@ export default function RiskPolicyPage() {
       const body: Record<string, unknown> = { profile_id: profile, account_size: size, trades_per_day: tpd, days, stop_distance_pct: stopPct / 100, hold_hours: hold };
       if (source === "manual") Object.assign(body, { win_rate: win / 100, payoff });
       if (source === "paste") Object.assign(body, { r_multiples: pasted, costs_in_trades: true });
-      if (source === "mfp") body.mfp = { api_key: key.trim() };
+      if (source === "mfp") Object.assign(body, { mfp: { api_key: key.trim() }, win_rate: win / 100, payoff });
       if (source !== "mfp" && useNow) body.now = { equity_pct: eqNow / 100, day_pnl_pct: dayNow / 100, trades_left_today: Math.min(leftNow, tpd) };
       return api.post<Result<PolicyValue>>("/risk/policy", body);
     },
@@ -88,9 +88,9 @@ export default function RiskPolicyPage() {
               </Field>
             </div>
           )}
-          {source === "manual" ? (
+          {source === "manual" || source === "mfp" ? (
             <>
-              <Field label="Win rate %"><Input type="number" min={1} max={99} step={1} value={win} onChange={(e) => setWin(Number(e.target.value))} /></Field>
+              <Field label={source === "mfp" ? "Win rate % (if under 20 trades)" : "Win rate %"}><Input type="number" min={1} max={99} step={1} value={win} onChange={(e) => setWin(Number(e.target.value))} /></Field>
               <Field label="Payoff" hint="average win ÷ average loss"><Input type="number" min={0.1} max={20} step={0.1} value={payoff} onChange={(e) => setPayoff(Number(e.target.value))} /></Field>
             </>
           ) : null}
@@ -101,7 +101,6 @@ export default function RiskPolicyPage() {
               </Field>
             </div>
           ) : null}
-          {source === "mfp" ? <div className="col-span-2 self-end pb-2 text-xs text-ink-3">With fewer than 20 closed trades the win rate and payoff below are used instead.</div> : null}
           <Field label="Trades a day" hint="opportunities; any can be skipped"><Input type="number" min={1} max={10} step={1} value={tpd} onChange={(e) => setTpd(Number(e.target.value))} /></Field>
           <Field label="Days to pass" hint="the horizon you give yourself"><Input type="number" min={1} max={120} step={1} value={days} onChange={(e) => setDays(Number(e.target.value))} /></Field>
           <Field label="Stop distance %" hint={source === "manual" ? "sets the commission per unit of risk" : "not used: costs are in the trades"}><Input type="number" min={0.05} max={50} step={0.05} value={stopPct} onChange={(e) => setStopPct(Number(e.target.value))} disabled={source !== "manual"} /></Field>
@@ -158,6 +157,13 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
       ) : now?.state === "breached" ? <div className="mb-4"><Notice tone="warning">The equity given is at or below a loss floor: the evaluation is already lost.</Notice></div>
         : now?.state === "passed" ? <div className="mb-4"><Notice>The equity given is at the target: the evaluation is passed.</Notice></div> : null}
 
+      {v.account ? (
+        <div className="mb-3"><Notice>
+          {v.account.uses_own_trades
+            ? `Edge from the account's own ${v.account.trades} closed trades, costs included. Today's position is read from the account.`
+            : `${v.account.own_trades_unusable ? `The account's trades could not be used (${v.account.own_trades_unusable})` : `The account has ${v.account.trades} closed trades, fewer than 20`}, so the win rate and payoff you entered are used. Rules and today's position come from the account.`}
+        </Notice></div>
+      ) : null}
       {res.warnings.map((w) => <div key={w} className="mb-3"><Notice tone="warning">{w}</Notice></div>)}
 
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">

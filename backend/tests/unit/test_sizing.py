@@ -77,7 +77,7 @@ def test_adaptive_policy_beats_the_best_fixed_risk_in_simulation() -> None:
     assert v["optimal"]["p_pass"] > v["best_fixed"]["p_pass"] + 0.05
     assert res.uncertainty is not None and res.uncertainty.low is not None and res.uncertainty.low > 0
     curve = {c["risk"]: c["p_pass"] for c in v["fixed_curve"]}
-    assert v["best_fixed"]["p_pass"] == pytest.approx(max(curve.values()))
+    assert v["best_fixed"]["risk"] == max(curve, key=lambda r: curve[r])
 
 
 def test_fair_game_matches_the_optional_stopping_bound() -> None:

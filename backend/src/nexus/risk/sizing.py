@@ -83,10 +83,10 @@ DEFAULT_ACTIONS: tuple[float, ...] = (
 )
 GRID_STEPS: tuple[float, ...] = (0.0005, 0.001, 0.002, 0.0025, 0.005)
 MAX_CELLS = 240
-MAX_DAY_TRADE_STEPS = 600
+MAX_DAY_TRADE_STEPS = 300
 MAX_ATOMS = 10
 MIN_OWN_TRADES = 20
-TIE = 1e-9
+TIE = 1e-6  # values are float32 probabilities; smaller differences are rounding
 
 
 @dataclass(frozen=True)
@@ -206,9 +206,9 @@ def solve(
     terminal[n] = 1.0
 
     def step(v: FloatArray, a_idx: list[int]) -> tuple[FloatArray, np.ndarray]:
-        q = np.empty((len(a_idx), n + 1, n + 1))
+        q = np.empty((len(a_idx), n + 1, n + 1), dtype=np.float32)
         for qi, a in enumerate(a_idx):
-            acc = np.zeros((n + 1, n + 1))
+            acc = np.zeros((n + 1, n + 1), dtype=np.float32)
             for m in range(len(net)):
                 val, pos = _shift(v, float(deltas[a, m]), n)
                 if daily_cells is not None:
@@ -224,9 +224,9 @@ def solve(
             # skipping is only recommended when it is strictly better than every trade
             pos_near = near[1:]
             choice = np.where(pos_near.any(axis=0), 1 + np.argmax(pos_near, axis=0), 0)
-        best = np.where(alive, best, 0.0)
-        best[n, :] = 1.0
-        return best, choice
+        out: FloatArray = np.where(alive, best, 0.0).astype(np.float64)
+        out[n, :] = 1.0
+        return out, choice
 
     a_all = list(range(len(acts)))
     k_max = trades_per_day
@@ -416,19 +416,20 @@ def optimal_sizing(
             "The expectancy after costs is not positive: no size makes this edge profitable, and the best a "
             "policy can do is take as few, well-placed risks as possible."
         )
-    sol = solve(params, outcomes, fee_per_risk=fee, trades_per_day=trades_per_day, days=days)
+    sol = solve(params, outcomes, fee_per_risk=fee, trades_per_day=trades_per_day, days=days, with_fixed=False)
     dp_value = float(sol.start_value[0, down])
     common: dict[str, Any] = {"fee_per_risk": fee, "trades_per_day": trades_per_day, "days": days, "n_paths": n_paths}
     mc_opt = simulate_policy(sol, params, outcomes, seed=seed, **common)
-    # every fixed risk is simulated with the same draws; the best one is picked on the simulation itself,
-    # which if anything flatters the fixed rule (the maximum of noisy estimates is biased upwards)
+    # every fixed risk is simulated on a quarter of the paths to find the best one, which is then simulated
+    # again on all paths with the same draws as the policy (common random numbers)
+    scan = {**common, "n_paths": max(1_000, n_paths // 4)}
     fixed_mc = {
-        a: simulate_policy(sol, params, outcomes, seed=seed, fixed_action=a, **common)
+        a: simulate_policy(sol, params, outcomes, seed=seed, fixed_action=a, **scan)
         for a in range(len(sol.actions))
         if sol.actions[a] > 0
     }
     best_fixed = max(fixed_mc, key=lambda a: fixed_mc[a]["p_pass"])
-    mc_fixed = fixed_mc[best_fixed]
+    mc_fixed = simulate_policy(sol, params, outcomes, seed=seed, fixed_action=best_fixed, **common)
 
     # sensitivity: the same policy if the true edge is weaker (win rate scaled down) or stronger
     sens = []
@@ -436,9 +437,9 @@ def optimal_sizing(
         alt = _shift_edge(outcomes, shift)
         if alt is None:
             continue
-        p_opt = simulate_policy(sol, params, alt, seed=seed + 1, **{**common, "n_paths": min(n_paths, 10_000)})
+        p_opt = simulate_policy(sol, params, alt, seed=seed + 1, **{**common, "n_paths": min(n_paths, 5_000)})
         p_fix = simulate_policy(
-            sol, params, alt, seed=seed + 1, fixed_action=best_fixed, **{**common, "n_paths": min(n_paths, 10_000)}
+            sol, params, alt, seed=seed + 1, fixed_action=best_fixed, **{**common, "n_paths": min(n_paths, 5_000)}
         )
         sens.append({"win_shift": shift, "optimal_policy": p_opt["p_pass"], "best_fixed": p_fix["p_pass"]})
 
@@ -497,13 +498,11 @@ def optimal_sizing(
         "optimal": {"p_pass_dp": dp_value, **mc_opt},
         "best_fixed": {
             "risk": float(sol.actions[best_fixed]),
-            "p_pass_dp": float(sol.fixed_start[best_fixed]),
             **mc_fixed,
         },
         "fixed_curve": [
             {
                 "risk": float(sol.actions[a]),
-                "p_pass_dp": float(sol.fixed_start[a]),
                 "p_pass": r["p_pass"],
                 "se": r["se"],
             }
