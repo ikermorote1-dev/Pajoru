@@ -13,7 +13,8 @@ Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. 
 1. Open https://pajoru.onrender.com and press **Try the demo** (no key needed: a real sandbox account recorded on 29 November 2026; prices stay live).
 2. **Desk**: four numbers on top, without pressing anything: what you can still lose today, the chance of hitting it before the reset, what to risk on the next trade, and your chance of passing. Below: P&L, fill activity, markets ranked by your edge, and whether that edge is changing.
 3. **Risk policy** → *My MyFundedPerps account* → **Solve**: what to risk on the next trade, the expected cost to get funded, and the study showing the policy still wins when the edge is only estimated.
-4. **Pass map**: the win rate and payoff the rules demand, with the account placed on it.
+4. **Trade replay**: the demo account's 17 real trades at the size Pajoru would have advised, knowing only what it knew then: −$148 instead of −$1,437, because the policy stopped once the trades so far lost money after costs.
+5. **Pass map**: the win rate and payoff the rules demand, with the account placed on it.
 
 With your own account, paste a read-only key once; the server holds it and every page uses the same connection.
 
@@ -65,7 +66,7 @@ docker compose up -d --build && docker compose --profile demo run --rm seed
 open http://localhost:3000
 ```
 
-On every push CI runs lint, strict typing, the backend tests (389 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 31 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
+On every push CI runs lint, strict typing, the backend tests (396 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 32 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
 
 ## Limits, stated plainly
 

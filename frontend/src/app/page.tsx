@@ -19,6 +19,7 @@ const ACCOUNT = [
   { href: "/mission", title: "Desk", text: "Equity, room to each floor, open positions and the chance of a breach before the reset, refreshed every five seconds." },
   { href: "/copilot", title: "Breach risk", text: "The same estimate step by step, with a check of any order before you place it and the largest size that keeps you under your limit." },
   { href: "/policy", title: "Risk policy", text: "What to risk on the next trade given your equity, today's result and the days left, solved exactly for your plan's rules." },
+  { href: "/trade-replay", title: "Trade replay", text: "Your own past trades at the size Pajoru would have advised, knowing only what you knew then." },
   { href: "/pass-map", title: "Pass map", text: "The win rate and payoff the rules ask for, and where your own trades put you on that map." },
 ];
 
@@ -75,7 +76,7 @@ export default function Home() {
 
       <section className="mb-8">
         <h2 className="label mb-3">Your account</h2>
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
           {ACCOUNT.map((s) => (
             <Link key={s.href} href={s.href} className="frame group flex flex-col rounded-[var(--radius-panel)] border border-line p-4 transition-colors hover:border-accent/50">
               <span className="flex items-center justify-between text-[15px] font-semibold text-ink group-hover:text-accent-strong">{s.title}<span aria-hidden className="num text-xs font-normal text-ink-3 transition group-hover:translate-x-0.5 group-hover:text-accent">→</span></span>

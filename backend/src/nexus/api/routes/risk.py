@@ -549,6 +549,50 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
     return out
 
 
+class ReplayIn(MfpHistoryIn):
+    win_rate: float = Field(default=0.42, gt=0, lt=1, description="assumed edge while under 20 trades")
+    payoff: float = Field(default=1.8, gt=0, le=20)
+    trades_per_day: int = Field(default=3, ge=1, le=10)
+    stop_distance_pct: float = Field(default=0.01, ge=0.0005, le=0.5)
+    hold_hours: float = Field(default=4.0, ge=0, le=720)
+    show_account_number: bool = False
+
+
+@router.post(
+    "/policy/replay",
+    response_model=ResultEnvelope,
+    summary="Replay a MyFundedPerps account with the risk the policy would have advised before each trade",
+)
+def policy_replay_route(body: ReplayIn, principal: ReadPrincipal, services: ServicesDep) -> dict[str, Any]:
+    from nexus.risk import mfp_api, mfp_history
+    from nexus.risk.replay import replay
+    from nexus.risk.trader_card import mask_account_number
+
+    client = mfp_api.MfpClient(_mfp_key(body.api_key, principal, services))
+    try:
+        data = mfp_history.load_account(client, body.account_id, risk_amount=body.risk_amount)
+    finally:
+        client.close()
+    res = replay(
+        data.trades,
+        data.params,
+        starting_balance=float(data.account["starting_balance"]),
+        win_rate=body.win_rate,
+        payoff=body.payoff,
+        trades_per_day=body.trades_per_day,
+        stop_distance_pct=body.stop_distance_pct,
+        hold_hours=body.hold_hours,
+    )
+    out = _out(res)
+    number = data.account.get("account_number")
+    out["value"]["account"] = {
+        "environment": client.environment,
+        "account_number": number if body.show_account_number else mask_account_number(number),
+        "status": data.account.get("status"),
+    }
+    return out
+
+
 class CardIn(MfpHistoryIn):
     show_account_number: bool = Field(default=False, description="show the full account number on the card")
 

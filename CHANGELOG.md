@@ -2,6 +2,13 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.16.0 (2026-11-29)
+
+- Trade replay (`/trade-replay`, `POST /api/v1/risk/policy/replay`): an account's own closed trades, in order and with the same result in R, at the risk the policy would have advised before each one, next to what actually happened under the same rules. Before each trade the policy knows only the trades closed by then (topped up to 20 with the assumed edge) and stops when that estimate loses money after costs, as the Desk advises. Shows both equity paths against the target and floors, where each ended, the dollar difference and every decision with its reason. Labelled hypothetical. On the demo account: −$1,437 actual, −$148 at the policy's size.
+- The Desk links to the replay under its readings; the menu and home page list it.
+- Percentages no longer print "-0.00%".
+- The single-container image runs on a Render free web service (`$PORT`, app folder owned by the runtime user); the public instance is at https://pajoru.onrender.com. The Desk and Breach risk poll no faster than twice the last answer, so a 0.1-CPU instance keeps up.
+
 ## 0.15.0 (2026-11-29)
 
 Instrument-panel look.

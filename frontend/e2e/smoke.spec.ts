@@ -13,6 +13,7 @@ const PAGES: Array<[string, RegExp]> = [
   ["/bot-lab", /Bot tester/],
   ["/pass-map", /Pass map/],
   ["/policy", /Risk policy/],
+  ["/trade-replay", /Trade replay/],
   ["/card", /Trader card/],
   ["/copilot", /Breach risk/],
   ["/mission", /Desk/],
@@ -152,6 +153,10 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   // the Today strip: room, breach risk, next-trade risk and chance of passing, without pressing anything
   await expect(page.getByText("Room left today")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/your \d+ trades \+ \d+ assumed \(42% wins, payoff 1\.8\) lose [\d.]+ R a trade after costs/)).toBeVisible({ timeout: 90_000 });
+  // trade replay starts on its own with the connected demo account
+  await page.goto("/trade-replay");
+  await expect(page.getByText("At Pajoru's size").first()).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText("stop: edge so far loses").first()).toBeVisible();
   await page.goto("/policy", { waitUntil: "networkidle" });
   // the page must be hydrated before clicks count: retry until the tab is really selected
   const tab = page.getByRole("tab", { name: "My MyFundedPerps account" });

@@ -1,6 +1,7 @@
 export function pct(x: number | null | undefined, digits = 1): string {
   if (x === null || x === undefined || !Number.isFinite(x)) return "—";
-  return `${(x * 100).toFixed(digits)}%`;
+  const v = x * 100;
+  return `${(Math.abs(v) < 0.5 * 10 ** -digits ? 0 : v).toFixed(digits)}%`; // never "-0.00%"
 }
 
 export function signedPct(x: number | null | undefined, digits = 1): string {

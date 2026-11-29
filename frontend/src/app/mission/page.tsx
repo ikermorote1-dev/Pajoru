@@ -130,6 +130,7 @@ export default function MissionControl() {
 
       {v.rate_warning ? <p className="mt-2 rounded-md border border-warning/50 px-3 py-1.5 text-xs text-warning">MyFundedPerps warns this key is near its request limit: {v.rate_warning.warning}</p> : null}
       <TodayStrip v={v} sized={sized} sizing={sizing.isFetching} />
+      <p className="mt-1.5 text-right text-[11.5px] text-ink-3"><Link href="/trade-replay" className="hover:text-accent">What would these sizes have done to your past trades? Trade replay →</Link></p>
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
         <Box title="Chance of hitting the limit today" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>

@@ -123,3 +123,20 @@ def test_demo_cards_cannot_be_published(api: Ctx) -> None:
 def test_robustness_report_is_served(api: Ctx) -> None:
     r = api.get("/api/v1/risk/policy/robustness")
     assert r.status_code == 200 and len(r.json()["cells"]) == 12
+
+
+def test_demo_replay_resizes_the_recorded_trades_without_look_ahead(api: Ctx) -> None:
+    token = api.post("/api/v1/risk/mfp/connect", json={"api_key": "demo"}).json()["connection"]
+    r = api.post("/api/v1/risk/policy/replay", json={"api_key": token})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    v = body["value"]
+    assert body["status"] == "simulated" and any("Hypothetical" in w for w in body["warnings"])
+    assert len(v["trades"]) == 17 and "••••" in v["account"]["account_number"]
+    # the first trade is sized from the assumed edge alone; later ones only from trades closed before them
+    assert v["trades"][0]["own_trades_known"] == 0 and v["trades"][0]["assumed_trades"] == 20
+    assert all(t["own_trades_known"] < t["n"] for t in v["trades"])
+    # this account loses after costs: the replay stops risking and ends with a smaller loss
+    assert any(t["policy_reason"] == "stop: losing edge" for t in v["trades"])
+    assert v["policy"]["equity_usd"] > v["actual"]["equity_usd"]
+    assert v["difference_usd"] == v["policy"]["equity_usd"] - v["actual"]["equity_usd"]
