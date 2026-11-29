@@ -1,5 +1,7 @@
 # Pajoru: Build of the Month submission
 
+**Live app:** https://pajoru.onrender.com (free hosting: the first visit after a quiet spell can take about a minute)
+
 **Repository:** https://github.com/ikermorote1-dev/Pajoru (Apache 2.0)
 
 ## In one paragraph
@@ -8,7 +10,7 @@ Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. 
 
 ## See it in 60 seconds
 
-1. Open Pajoru and press **Try the demo** (no key needed: a real sandbox account recorded on 29 November 2026; prices stay live).
+1. Open https://pajoru.onrender.com and press **Try the demo** (no key needed: a real sandbox account recorded on 29 November 2026; prices stay live).
 2. **Desk**: four numbers on top, without pressing anything: what you can still lose today, the chance of hitting it before the reset, what to risk on the next trade, and your chance of passing. Below: P&L, fill activity, markets ranked by your edge, and whether that edge is changing.
 3. **Risk policy** → *My MyFundedPerps account* → **Solve**: what to risk on the next trade, the expected cost to get funded, and the study showing the policy still wins when the edge is only estimated.
 4. **Pass map**: the win rate and payoff the rules demand, with the account placed on it.
@@ -70,4 +72,4 @@ On every push CI runs lint, strict typing, the backend tests (389 pass locally; 
 - Simulations are not forecasts. The risk policy is optimal for the edge you give it; the page shows what happens if the edge is weaker.
 - The breach model was calibrated on crypto perpetuals: 103 of the 109 markets MyFundedPerps listed on 29 November 2026. The other 6 (AAPL, AMZN, MSFT, SP500, JP225, Brent) use the same model without a calibration study.
 - The risk policy models every rule of the MyFundedPerps evaluations: static drawdown, daily loss from start-of-day equity, no minimum days, no time limit, no consistency rule (official documentation). Trailing drawdowns and minimum days, used by other firms, are refused with a message; a consistency rule is flagged as not modelled.
-- It has not yet run on a public server with a real domain; CI starts the same production stack with HTTPS on every push.
+- The public instance runs on a free plan (0.1 CPU, 512 MB): the risk policy takes about 10 s there instead of 1 s.
