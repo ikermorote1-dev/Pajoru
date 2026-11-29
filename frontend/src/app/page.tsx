@@ -43,7 +43,7 @@ export default function Home() {
     <div>
       <section className="mb-8 grid gap-6 border-b border-line pb-8 lg:grid-cols-[1.1fr_1fr] lg:items-center">
         <div>
-          <h1 className="max-w-xl text-[34px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink">Risk tools for prop-firm evaluations</h1>
+          <h1 className="max-w-xl text-[28px] font-semibold leading-[1.15] tracking-[-0.02em] text-ink sm:text-[34px]">Risk tools for prop&#8209;firm evaluations</h1>
           <p className="mt-4 max-w-xl text-[15px] leading-relaxed text-ink-2">
             Pajoru reads a MyFundedPerps account through the official API, read-only, and answers the questions that decide an evaluation:
             how likely you are to hit today&apos;s loss limit, how much to risk on the next trade, and what win rate the rules actually require.
