@@ -8,6 +8,7 @@ Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; th
 - The policy is checked by simulation with exact equity and rules, compared with every fixed risk on the same random draws, and stress-tested with a weaker and stronger win rate.
 - The sidebar shows the plain "Pajoru" wordmark; the "P" mark is gone.
 - Numbers use the system font with tabular figures instead of a monospace font.
+- The Desk can size the next trade with the risk policy, from the account's own trades (20 or more) and today's position.
 
 ## 0.8.0 (2026-11-28)
 

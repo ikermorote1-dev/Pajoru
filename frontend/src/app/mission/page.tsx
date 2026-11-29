@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { Reliability, RiskGauge } from "@/app/copilot/parts";
@@ -62,6 +62,12 @@ export default function MissionControl() {
     retry: false,
   });
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
+  // the risk policy for the next trade, solved on demand from the account's own trades and today's position
+  const sizing = useMutation({
+    mutationFn: () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean } } }>(
+      "/risk/policy", { mfp: { api_key: key.trim() }, days: 30, trades_per_day: 3, n_paths: 10_000 }),
+  });
+  const sized = sizing.data?.value;
   const v = q.data?.v;
   const c = calib.data?.scores.copilot;
   const clock = new Date(now).toISOString().slice(11, 19);
@@ -72,7 +78,7 @@ export default function MissionControl() {
       <div className="mx-auto max-w-xl py-10">
         <h1 className="text-xl font-semibold text-ink">Desk</h1>
         <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account; the key stays in the server&apos;s memory while the page is open.</p>
-        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; setRun((n) => n + 1); setLive(true); } }}>
+        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; sizing.reset(); setRun((n) => n + 1); setLive(true); } }}>
           <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder="fp_test_… or fp_live_…" className="w-80" /></Field>
           <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Open desk"}</Button>
         </form>
@@ -100,8 +106,14 @@ export default function MissionControl() {
           <Counter label="Positions" value={v.positions.length} />
           <Counter label="Updates" value={v.stream.state === "live" ? "stream" : "every 20 s"} tone={v.stream.state === "live" ? "text-good" : "text-warning"} />
           <Counter label="UTC" value={clock} />
+          {sized?.account && !sized.account.uses_own_trades ? (
+            <Counter label="Next trade" value={<Link href="/policy" className="font-sans text-sm font-normal text-ink-3 hover:text-accent">needs 20 trades</Link>} />
+          ) : sized?.now?.state === "active" && sized.now.risk !== null ? (
+            <Counter label="Next trade" value={<span title={`chance of passing from here ${pctS(sized.now.p_pass_mc ?? 0)} (risk policy, 30 days, up to 3 trades a day)`}>{sized.now.risk === 0 ? "skip" : `${pctS(sized.now.risk, 2)} · ${usd(sized.now.risk_usd)}`}</span>} tone="text-accent" />
+          ) : null}
         </div>
         <div className="flex gap-2">
+          <Button size="sm" variant="ghost" disabled={sizing.isPending} onClick={() => sizing.mutate()} title="Solve the risk policy for this account now">{sizing.isPending ? "Sizing…" : sized ? "Re-size" : "Size next trade"}</Button>
           <Button size="sm" variant="ghost" onClick={() => root.current?.requestFullscreen?.()}>Full screen</Button>
           <Button size="sm" variant="ghost" onClick={() => setLive(false)}>Stop</Button>
         </div>
