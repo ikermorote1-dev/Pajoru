@@ -145,7 +145,7 @@ def cmd_demo(args: argparse.Namespace) -> int:
         except ModuleNotFoundError:
             pass
         with services.db.session() as s:
-            if user_count(s) == 0:
+            if user_count(s) == 0 and not getattr(args, "no_users", False):
                 admin_pw = os.environ.get("NEXUS_DEMO_ADMIN_PASSWORD") or secrets.token_urlsafe(12)
                 demo_pw = os.environ.get("NEXUS_DEMO_PASSWORD") or secrets.token_urlsafe(12)
                 create_user(s, "admin@nexus.local", admin_pw, display_name="Admin", role=Role.ADMIN)
@@ -233,6 +233,9 @@ def build_parser() -> argparse.ArgumentParser:
         "--real-end", default=None, help="default: last hour of the last complete UTC month (latest monthly archive)"
     )
     d.add_argument("--symbols", nargs="*")
+    d.add_argument(
+        "--no-users", action="store_true", help="create no demo accounts (public deployments: nothing printed)"
+    )
     d.set_defaults(fn=cmd_demo)
 
     c = sub.add_parser("calibrate-breach", help="calibration study of the Risk Copilot's breach engine")

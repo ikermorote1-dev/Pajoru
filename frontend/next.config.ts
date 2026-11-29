@@ -1,11 +1,14 @@
 import type { NextConfig } from "next";
 
 const API = process.env.NEXUS_API_URL ?? "http://127.0.0.1:8000";
+// Pages may not be framed, except by origins listed here at build time (e.g. a hosting page that shows the
+// app in an iframe, such as https://huggingface.co for a Hugging Face Space).
+const FRAME_ANCESTORS = (process.env.NEXUS_FRAME_ANCESTORS ?? "").trim();
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "DENY" },
+  ...(FRAME_ANCESTORS ? [] : [{ key: "X-Frame-Options", value: "DENY" }]),
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
   {
     key: "Content-Security-Policy",
@@ -16,7 +19,7 @@ const securityHeaders = [
       "img-src 'self' data: blob:",
       "font-src 'self' data:",
       "connect-src 'self' ws: wss:",
-      "frame-ancestors 'none'",
+      FRAME_ANCESTORS ? `frame-ancestors 'self' ${FRAME_ANCESTORS}` : "frame-ancestors 'none'",
       "base-uri 'self'",
       "form-action 'self'",
     ].join("; "),
