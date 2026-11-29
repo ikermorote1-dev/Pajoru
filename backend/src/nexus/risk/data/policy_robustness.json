@@ -1,0 +1,163 @@
+{
+ "question": "Does the risk policy beat a fixed risk when the edge is estimated from the trader's own trades?",
+ "rules": {
+  "target": 0.1,
+  "drawdown": 0.06,
+  "daily_loss": 0.03,
+  "account": 100000
+ },
+ "payoff": 1.8,
+ "trades_per_day": 3,
+ "days": 30,
+ "fee_per_risk": 0.05999999999999999,
+ "reps": 20,
+ "n_paths": 4000,
+ "seed": 7,
+ "cells": [
+  {
+   "win_rate": 0.4,
+   "history_trades": 30,
+   "policy": 0.556675,
+   "best_fixed": 0.32406250000000003,
+   "gain": 0.23261250000000003,
+   "gain_se": 0.012113246813107673,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.09520676176291323,
+   "oracle_policy": 0.598,
+   "oracle_fixed": 0.3905
+  },
+  {
+   "win_rate": 0.4,
+   "history_trades": 60,
+   "policy": 0.5819125,
+   "best_fixed": 0.3693375,
+   "gain": 0.21257499999999996,
+   "gain_se": 0.004355090034721023,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.0575828921962436,
+   "oracle_policy": 0.598,
+   "oracle_fixed": 0.3905
+  },
+  {
+   "win_rate": 0.4,
+   "history_trades": 120,
+   "policy": 0.5814125,
+   "best_fixed": 0.375325,
+   "gain": 0.20608749999999998,
+   "gain_se": 0.0028095979179459684,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.047563054486090175,
+   "oracle_policy": 0.598,
+   "oracle_fixed": 0.3905
+  },
+  {
+   "win_rate": 0.42,
+   "history_trades": 30,
+   "policy": 0.6949,
+   "best_fixed": 0.46771250000000003,
+   "gain": 0.22718750000000004,
+   "gain_se": 0.013442199300690112,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.08944271909999159,
+   "oracle_policy": 0.713,
+   "oracle_fixed": 0.535
+  },
+  {
+   "win_rate": 0.42,
+   "history_trades": 60,
+   "policy": 0.6865,
+   "best_fixed": 0.475425,
+   "gain": 0.21107499999999998,
+   "gain_se": 0.007815683035780653,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.07510226945434462,
+   "oracle_policy": 0.713,
+   "oracle_fixed": 0.535
+  },
+  {
+   "win_rate": 0.42,
+   "history_trades": 120,
+   "policy": 0.6811375,
+   "best_fixed": 0.4725,
+   "gain": 0.20863750000000003,
+   "gain_se": 0.008225111481407345,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.05204164998665332,
+   "oracle_policy": 0.713,
+   "oracle_fixed": 0.535
+  },
+  {
+   "win_rate": 0.45,
+   "history_trades": 30,
+   "policy": 0.816425,
+   "best_fixed": 0.6138625000000001,
+   "gain": 0.20256250000000003,
+   "gain_se": 0.020715966660309445,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.09846779388586166,
+   "oracle_policy": 0.86175,
+   "oracle_fixed": 0.72275
+  },
+  {
+   "win_rate": 0.45,
+   "history_trades": 60,
+   "policy": 0.8418875,
+   "best_fixed": 0.6876125,
+   "gain": 0.15427500000000002,
+   "gain_se": 0.008373849096097357,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.04757265910937544,
+   "oracle_policy": 0.86175,
+   "oracle_fixed": 0.72275
+  },
+  {
+   "win_rate": 0.45,
+   "history_trades": 120,
+   "policy": 0.8563124999999999,
+   "best_fixed": 0.7080499999999998,
+   "gain": 0.14826250000000002,
+   "gain_se": 0.006725943364669135,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.0354869014629144,
+   "oracle_policy": 0.86175,
+   "oracle_fixed": 0.72275
+  },
+  {
+   "win_rate": 0.48,
+   "history_trades": 30,
+   "policy": 0.9031750000000001,
+   "best_fixed": 0.7659125,
+   "gain": 0.1372625,
+   "gain_se": 0.01672479913930209,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.08396253689794742,
+   "oracle_policy": 0.94825,
+   "oracle_fixed": 0.8605
+  },
+  {
+   "win_rate": 0.48,
+   "history_trades": 60,
+   "policy": 0.9122875,
+   "best_fixed": 0.7987624999999999,
+   "gain": 0.11352499999999999,
+   "gain_se": 0.01387012005222586,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.08163175050223094,
+   "oracle_policy": 0.94825,
+   "oracle_fixed": 0.8605
+  },
+  {
+   "win_rate": 0.48,
+   "history_trades": 120,
+   "policy": 0.9472250000000001,
+   "best_fixed": 0.8593749999999998,
+   "gain": 0.08785000000000001,
+   "gain_se": 0.0026322518876429756,
+   "share_policy_at_least_fixed": 1.0,
+   "estimated_win_rate_sd": 0.0415590716059507,
+   "oracle_policy": 0.94825,
+   "oracle_fixed": 0.8605
+  }
+ ],
+ "seconds": 101
+}

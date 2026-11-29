@@ -194,6 +194,8 @@ def mfp_connect(body: MfpConnectIn, _: ReadPrincipal) -> dict[str, Any]:
     from nexus.risk import mfp_connections
 
     key = body.api_key.get_secret_value().strip()
+    if mfp_api.is_demo(key):
+        key = mfp_api.DEMO_KEY
     client = mfp_api.MfpClient(key)
     try:
         accounts = client.accounts()
@@ -204,6 +206,7 @@ def mfp_connect(body: MfpConnectIn, _: ReadPrincipal) -> dict[str, Any]:
         "environment": client.environment,
         "accounts": len(accounts),
         "expires_after_idle_s": int(mfp_connections.TTL_S),
+        "demo_recorded_at": client.recorded_at,
         "notice": mfp_api.BETA_NOTICE,
     }
 
@@ -253,11 +256,12 @@ def mfp_desk_route(body: MfpHistoryIn, principal: ReadPrincipal, services: Servi
         data = mfp_history.load_account(client, body.account_id, risk_amount=body.risk_amount)
     finally:
         client.close()
-    out = desk_analytics.desk_analytics(data, now_ms=now_ms())
+    out = desk_analytics.desk_analytics(data, now_ms=client.recorded_at or now_ms())
     out.update(
         environment=client.environment,
         account_number=mask_account_number(data.account.get("account_number")),
-        retrieved_at=now_ms(),
+        retrieved_at=client.recorded_at or now_ms(),
+        demo_recorded_at=client.recorded_at,
         rules={
             "target": data.params.profit_target_pct,
             "drawdown": data.params.max_drawdown_pct,
@@ -372,6 +376,20 @@ def pass_map_route(body: PassMapIn, principal: ReadPrincipal, s: SessionDep, ser
     if account is not None:
         out["value"]["account"] = account
     return out
+
+
+@router.get("/policy/robustness", summary="Risk policy against a fixed risk when the edge is only estimated")
+def policy_robustness(_: ReadPrincipal) -> dict[str, Any]:
+    import json
+    from pathlib import Path
+
+    from nexus.core.errors import NotFound
+
+    path = Path(__file__).resolve().parents[2] / "risk" / "data" / "policy_robustness.json"
+    if not path.exists():
+        raise NotFound("no robustness report in this build; run `nexus policy-robustness`")
+    report: dict[str, Any] = json.loads(path.read_text())
+    return report
 
 
 class PolicyNowIn(BaseModel):
@@ -538,6 +556,8 @@ def mfp_card_publish(
     if body.api_key is None:
         # the server's own key is the operator's account: never let a caller publish it at a public link
         raise ValidationFailed("publishing needs your own MyFundedPerps API key (fp_test_ or fp_live_)")
+    if mfp_api.is_demo(_mfp_key(body.api_key, principal, services)):
+        raise ValidationFailed("a card from the demo recording cannot be published; connect your own account")
     card = _card(body, principal, services)
     row = TraderCard(
         owner_id=principal.user_id,

@@ -173,3 +173,26 @@ def test_gain_interval_uses_paired_paths() -> None:
     assert u is not None and u.standard_error is not None
     independent = (v["optimal"]["se"] ** 2 + v["best_fixed"]["se"] ** 2) ** 0.5
     assert u.standard_error < independent
+
+
+def test_policy_still_wins_when_the_edge_is_estimated(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A small run of the robustness study: the edge comes from 30 sampled trades, both rules are scored on the
+    true edge, and the policy is not worse than the fixed risk chosen with the same information."""
+    from nexus.risk import policy_study
+
+    monkeypatch.setattr(policy_study, "WIN_RATES", (0.42,))
+    monkeypatch.setattr(policy_study, "HISTORIES", (30,))
+    cell = policy_study.run_study(reps=3, n_paths=2000)["cells"][0]
+    assert cell["gain"] > 0.05 and cell["share_policy_at_least_fixed"] == 1.0
+    assert cell["policy"] <= cell["oracle_policy"] + 0.03  # estimating the edge cannot beat knowing it
+
+
+def test_shipped_robustness_report_is_consistent() -> None:
+    import json
+    from pathlib import Path
+
+    from nexus.risk import policy_study
+
+    report = json.loads((Path(policy_study.__file__).parent / "data" / "policy_robustness.json").read_text())
+    assert len(report["cells"]) == len(policy_study.WIN_RATES) * len(policy_study.HISTORIES)
+    assert all(c["gain"] > 0 for c in report["cells"])

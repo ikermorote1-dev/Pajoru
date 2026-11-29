@@ -7,6 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { useMe, useSeries } from "@/lib/hooks";
 import { cx } from "@/components/ui";
+import { useMfp } from "@/lib/mfp";
 import { NAV } from "./nav";
 
 function Logo() {
@@ -22,9 +23,8 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <nav aria-label="Main" className="flex h-full flex-col gap-5 overflow-y-auto px-3 py-5">
       <Logo />
-      {NAV.map((g) => (
-        <div key={g.group}>
-          <p className="mb-1 px-2 text-xs font-medium text-ink-3">{g.group}</p>
+      {NAV.map((g) => {
+        const list = (
           <ul className="space-y-0.5">
             {g.items.map((it) => {
               const active = path === it.href || path.startsWith(`${it.href}/`);
@@ -40,8 +40,25 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
               );
             })}
           </ul>
-        </div>
-      ))}
+        );
+        if (g.collapsed) {
+          const inside = g.items.some((it) => path === it.href || path.startsWith(`${it.href}/`));
+          return (
+            <details key={g.group} open={inside} className="group">
+              <summary className="mb-1 cursor-pointer list-none px-2 text-xs font-medium text-ink-3 hover:text-ink-2">
+                <span className="inline-block w-3 transition group-open:rotate-90">›</span>{g.group} <span className="text-ink-3/70">· market research</span>
+              </summary>
+              {list}
+            </details>
+          );
+        }
+        return (
+          <div key={g.group}>
+            <p className="mb-1 px-2 text-xs font-medium text-ink-3">{g.group}</p>
+            {list}
+          </div>
+        );
+      })}
       <p className="mt-auto px-2 text-[10px] leading-relaxed text-ink-3">
         Simulations are not forecasts. Not investment advice.
       </p>
@@ -52,13 +69,38 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   );
 }
 
+function MfpStatus() {
+  const { held, connectDemo, disconnect } = useMfp();
+  const [busy, setBusy] = useState(false);
+  const recorded = held?.demoRecordedAt ? new Date(held.demoRecordedAt).toISOString().slice(0, 16).replace("T", " ") : null;
+  return (
+    <div className="flex min-w-0 items-center gap-2 border-l border-line pl-3 text-xs">
+      {held ? (
+        <>
+          <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", recorded ? "bg-warning" : "bg-good")} aria-hidden />
+          <span className="truncate text-ink-2">
+            {recorded ? <>Demo · recorded sandbox account, {recorded} UTC</> : <>MyFundedPerps {held.environment} account connected</>}
+          </span>
+          <button type="button" onClick={disconnect} className="shrink-0 rounded px-1.5 py-0.5 text-ink-3 hover:bg-surface-3 hover:text-ink">{recorded ? "Exit demo" : "Disconnect"}</button>
+        </>
+      ) : (
+        <>
+          <span className="hidden text-ink-3 sm:inline">No account connected</span>
+          <button type="button" disabled={busy} onClick={async () => { setBusy(true); try { await connectDemo(); } finally { setBusy(false); } }}
+            className="shrink-0 rounded-md border border-accent/60 px-2 py-0.5 font-medium text-accent hover:bg-accent/10 disabled:opacity-50">
+            {busy ? "Loading…" : "Try the demo"}
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
 function Topbar({ onMenu }: { onMenu: () => void }) {
   const me = useMe();
   const series = useSeries();
   const qc = useQueryClient();
   const router = useRouter();
-  const real = series.data?.filter((s) => !s.synthetic).length ?? 0;
-  const synth = series.data?.filter((s) => s.synthetic).length ?? 0;
   const signedIn = me.data && me.data.kind !== "anonymous";
   const logout = async () => {
     await api.post("/auth/logout").catch(() => undefined);
@@ -75,8 +117,8 @@ function Topbar({ onMenu }: { onMenu: () => void }) {
           <span className={cx("h-1.5 w-1.5 rounded-full", series.isError ? "bg-critical" : "bg-good")} aria-hidden />
           {series.isError ? "Server unreachable" : "Connected"}
         </span>
-        <span className="hidden text-ink-3 sm:inline">· {real} markets{synth ? ` (+${synth} synthetic)` : ""}</span>
       </div>
+      <MfpStatus />
       <div className="ml-auto flex items-center gap-2">
         {signedIn ? (
           <>

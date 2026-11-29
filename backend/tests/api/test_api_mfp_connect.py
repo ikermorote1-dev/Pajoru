@@ -89,3 +89,26 @@ def test_desk_analytics_from_one_account_read(api: Ctx, mfp: list[tuple[str, str
     reads = len(mfp)
     api.post("/api/v1/risk/mfp/desk", json={"api_key": token})
     assert len(mfp) == reads  # the second visit within 30 s uses the shared read
+
+
+def test_demo_replays_a_recorded_sandbox_account_without_any_network(api: Ctx) -> None:
+    r = api.post("/api/v1/risk/mfp/connect", json={"api_key": "demo"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["environment"] == "sandbox" and body["demo_recorded_at"] > 0 and body["accounts"] == 1
+    desk = api.post("/api/v1/risk/mfp/desk", json={"api_key": body["connection"]}).json()
+    assert desk["demo_recorded_at"] == body["demo_recorded_at"] and desk["fills_read"] > 0
+    assert desk["summary"]["trades"] > 0 and "••••" in desk["account_number"]
+    policy = api.post("/api/v1/risk/policy", json={"mfp": {"api_key": body["connection"]}, "days": 5, "n_paths": 1000})
+    assert policy.status_code == 200 and policy.json()["value"]["account"]["environment"] == "sandbox"
+
+
+def test_demo_cards_cannot_be_published(api: Ctx) -> None:
+    token = api.post("/api/v1/risk/mfp/connect", json={"api_key": "demo"}).json()["connection"]
+    r = api.post("/api/v1/risk/mfp/card/publish", json={"api_key": token})
+    assert r.status_code == 422 and "demo" in r.text
+
+
+def test_robustness_report_is_served(api: Ctx) -> None:
+    r = api.get("/api/v1/risk/policy/robustness")
+    assert r.status_code == 200 and len(r.json()["cells"]) == 12

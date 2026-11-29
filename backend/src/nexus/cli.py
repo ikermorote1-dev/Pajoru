@@ -158,6 +158,23 @@ def cmd_demo(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_policy_robustness(args: argparse.Namespace) -> int:
+    from nexus.risk.policy_study import run_study
+
+    report = run_study(reps=args.reps, n_paths=args.paths)
+    for c in report["cells"]:
+        print(
+            f"win {c['win_rate']:.2f} · {c['history_trades']:>3} trades: policy {c['policy']:.3f} "
+            f"fixed {c['best_fixed']:.3f} gain {c['gain']:+.3f} "
+            f"(policy >= fixed in {c['share_policy_at_least_fixed']:.0%})"
+        )
+    if args.out:
+        from pathlib import Path
+
+        Path(args.out).write_text(json.dumps(report, indent=1))
+    return 0
+
+
 def cmd_users(args: argparse.Namespace) -> int:
     from nexus.control.users import create_user
     from nexus.core.security import Role
@@ -250,6 +267,11 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--out", required=True)
     c.set_defaults(fn=cmd_calibrate_breach)
 
+    pr = sub.add_parser("policy-robustness", help="risk policy vs fixed risk when the edge is estimated")
+    pr.add_argument("--reps", type=int, default=20)
+    pr.add_argument("--paths", type=int, default=4000)
+    pr.add_argument("--out", default=None, help="write the report as JSON here")
+    pr.set_defaults(fn=cmd_policy_robustness)
     u = sub.add_parser("users", help="create a user")
     u.add_argument("email")
     u.add_argument("--role", default="researcher", choices=["viewer", "researcher", "admin"])

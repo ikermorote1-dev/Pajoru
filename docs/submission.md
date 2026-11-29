@@ -6,6 +6,15 @@
 
 Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. It reads the account through the official REST API, read-only (`GET` requests only, the key is never stored), and answers three questions that decide whether an evaluation passes: how likely am I to hit today's loss limit before the reset, how much should I risk on the next trade from where I stand, and what win rate and payoff do these rules actually require.
 
+## See it in 60 seconds
+
+1. Open Pajoru and press **Try the demo** (no key needed: a real sandbox account recorded on 29 November 2026; prices stay live).
+2. **Desk**: today's breach risk, P&L, fill activity, markets ranked by your edge, and whether that edge is changing.
+3. **Risk policy** → *My MyFundedPerps account* → **Solve**: what to risk on the next trade, and the study below it showing the policy still wins when the edge is only estimated.
+4. **Pass map**: the win rate and payoff the rules demand, with the account placed on it.
+
+With your own account, paste a read-only key once; the server holds it and every page uses the same connection.
+
 ## What is new
 
 **Risk policy (`/policy`).** Most traders risk a fixed amount per trade. Pajoru treats the evaluation as a sequence of decisions and solves it by dynamic programming. The state is equity, equity at the start of the day, trades left today and the day; the actions are the risk levels from skipping the trade to 3 %. The result is the risk to take in every situation. The policy is then checked in a simulation with exact equity and the exact rules.
@@ -18,7 +27,7 @@ On the Signature rules ($100,000, 10 % target, 6 % static drawdown, 3 % daily li
 | Risk policy | 71.2 % |
 | Difference | +18.7 points |
 
-With a win rate 5 points lower than assumed, the policy still passes 39.0 % against 21.1 % for the best fixed risk. The solver reproduces the evaluation simulator for a fixed risk and finds the exact optional-stopping bound in a fair game (5.5 / 10.5 = 52.4 %, not 50 %). With a connected account that has 20 or more closed trades, the Desk shows the recommended risk for the next trade in dollars, from the account's own trades and today's position.
+With a win rate 5 points lower than assumed, the policy still passes 39.0 % against 21.1 % for the best fixed risk. And because a trader only knows an estimate of their edge, a robustness study solves the policy from 30, 60 or 120 sampled trades and scores it on the true edge: across 240 histories it was never more than 1 point behind the best fixed risk chosen from the same trades, and ahead by +9 to +23 points on average. The solver reproduces the evaluation simulator for a fixed risk and finds the exact optional-stopping bound in a fair game (5.5 / 10.5 = 52.4 %, not 50 %). With a connected account that has 20 or more closed trades, the Desk shows the recommended risk for the next trade in dollars, from the account's own trades and today's position.
 
 **Breach risk (`/copilot`, `/mission`).** This is the live probability that the account touches its loss floor before midnight New York. It is computed from the open positions, their stops and targets, and 1-minute returns: filtered historical simulation, 2,000 paths, and a Brownian-bridge correction for touches inside a minute. It was scored out of sample on 2,000 random situations over 18 months of 1-minute Binance data, from 108 archives verified by SHA-256:
 

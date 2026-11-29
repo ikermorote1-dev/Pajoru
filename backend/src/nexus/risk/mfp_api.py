@@ -20,6 +20,7 @@ The developer API is in beta: breaking changes may be introduced at any time.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import random
 import threading
@@ -116,8 +117,54 @@ def reset_budgets() -> None:
         _BUDGETS.clear()
 
 
+# Demo mode: a recording of real sandbox responses, served by the same client so every page works without a
+# key. It is labelled as recorded wherever it is shown, never sent to MyFundedPerps and never published.
+DEMO_KEY = "fp_demo_recorded_sandbox"
+
+
+@functools.cache
+def demo_recording() -> dict[str, Any]:
+    import json
+    from pathlib import Path
+
+    return dict(json.loads((Path(__file__).parent / "data" / "demo_account.json").read_text()))
+
+
+def is_demo(api_key: str) -> bool:
+    return api_key.strip() in (DEMO_KEY, "demo")
+
+
+def _demo_handler(request: httpx.Request) -> httpx.Response:
+    rec = demo_recording()
+    path = request.url.path
+    acc = rec["account"]
+    if path == "/v1/accounts":
+        return httpx.Response(200, json={"data": rec["accounts"]})
+    if path == f"/v1/accounts/{acc['id']}/trading-policy":
+        return httpx.Response(200, json={"data": rec["policy"]})
+    if path == f"/v1/accounts/{acc['id']}":
+        return httpx.Response(200, json={"data": acc})
+    if path == "/v1/positions":
+        return httpx.Response(200, json={"data": rec["positions"]})
+    if path == "/v1/orders":
+        return httpx.Response(200, json={"data": rec["orders_working"], "has_more": False, "next_cursor": None})
+    if path == "/v1/fills":
+        return httpx.Response(200, json={"data": rec["fills"], "has_more": False, "next_cursor": None})
+    if path == "/v1/markets":
+        return httpx.Response(200, json={"data": rec["markets"]})
+    if path.startswith("/v1/markets/") and path.endswith("/quote"):
+        from urllib.parse import unquote
+
+        market_id = unquote(path[len("/v1/markets/") : -len("/quote")])
+        if market_id in rec["quotes"]:
+            return httpx.Response(200, json={"data": rec["quotes"][market_id]})
+    return httpx.Response(404, json={"error": {"code": "not_recorded", "message": "not in the demo recording"}})
+
+
 def environment_for(api_key: str) -> tuple[str, str]:
     key = api_key.strip()
+    if is_demo(key):
+        return "sandbox", SANDBOX_URL
     if key.startswith("fp_test_"):
         return "sandbox", SANDBOX_URL
     if key.startswith("fp_live_"):
@@ -178,20 +225,24 @@ class MfpClient:
     """GET-only client. ``http`` is injectable for tests."""
 
     def __init__(self, api_key: str, http: HttpClient | None = None, *, max_wait_s: float = MAX_WAIT_S) -> None:
-        key = api_key.strip()
+        key = DEMO_KEY if is_demo(api_key) else api_key.strip()
+        self.demo = key == DEMO_KEY
         self.environment, self.base = environment_for(key)
         self._auth = {"Authorization": f"Bearer {key}", "Accept": "application/json"}
         self._budget = _budget(key, self.environment)
         self.key_id = hashlib.sha256(key.encode()).hexdigest()  # identifies the key in caches, never the key
         self.max_wait_s = max_wait_s
         # retries are handled here (Retry-After, jitter), not by the generic client
+        if self.demo and http is None:
+            http = HttpClient(transport=httpx.MockTransport(_demo_handler), retries=0)
         self.http = http or HttpClient(timeout_s=20, retries=0)
+        self.recorded_at: int | None = int(demo_recording()["recorded_at"]) if self.demo else None
 
     def _send(self, path: str, *, public: bool = False) -> httpx.Response:
         headers = {"Accept": "application/json"} if public else self._auth
         delay = 0.5
         for attempt in range(MAX_RETRIES + 1):
-            if not public:
+            if not public and not self.demo:
                 self._budget.acquire(self.max_wait_s)
             try:
                 resp = self.http.send_once("GET", self.base + path, headers=headers)

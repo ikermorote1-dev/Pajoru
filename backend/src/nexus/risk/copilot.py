@@ -176,7 +176,8 @@ class CopilotSession:
         self.contrib: tuple[float, tuple[Any, ...], list[float]] | None = None
         self.reread: dict[str, bool] = {"account": False, "book": False}
         self.quotes: dict[str, tuple[float, float]] = {}
-        self.stream = shared_stream(api_key, self.environment) if use_stream else None
+        # the demo replays a recording: there is no account to stream
+        self.stream = shared_stream(api_key, self.environment) if (use_stream and not self.client.demo) else None
 
     def close(self) -> None:
         if self.stream:
@@ -573,6 +574,7 @@ def view(
             ),
             "stream": stream,
             "rate_warning": sess.client.rate_warning(),
+            "demo_recorded_at": sess.client.recorded_at,
             "data": {
                 "prices": "Hyperliquid public feed (mid)",
                 "history_minutes": None if hist is None else len(hist.z),

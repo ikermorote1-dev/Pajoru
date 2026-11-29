@@ -117,6 +117,9 @@ export async function request<T>(method: string, path: string, opts: { query?: Q
   }
   if (!resp.ok) {
     const err = (data as { error?: { code?: string; message?: string; details?: Record<string, unknown>; request_id?: string } })?.error;
+    if (typeof window !== "undefined" && err?.message?.includes("MyFundedPerps connection has expired")) {
+      window.dispatchEvent(new Event("pajoru:mfp-expired")); // the shared connection is gone: forget its token
+    }
     throw new ApiError(resp.status, err?.code ?? "http_error", err?.message ?? `HTTP ${resp.status}`, err?.details ?? {}, err?.request_id ?? null);
   }
   return data as T;

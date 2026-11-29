@@ -52,7 +52,10 @@ function beep() {
 export default function RiskCopilot() {
   const mfp = useMfpConnection();
   const { key, setKey } = mfp;
-  const [live, setLive] = useState(false);
+  const [started, setLive] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  // an account already connected (another page, the demo) starts the view at once; Stop pauses it
+  const live = started || (mfp.connected && !stopped);
   const [run, setRun] = useState(0); // one query per start, so a new key never shows the last account's view
   const [alertAt, setAlertAt] = useState(10);
   const [notify, setNotify] = useState(false);
@@ -89,7 +92,7 @@ export default function RiskCopilot() {
 
       {!live ? (
         <Panel className="mb-4" title="Connect the account" subtitle="Read-only: GET requests only. The key is sent once and held in the server's memory, never on disk or in logs; this page keeps only a connection token that expires after an hour unused.">
-          <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setRun((n) => n + 1); last.current = null; setLive(true); } }}>
+          <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setStopped(false); setRun((n) => n + 1); last.current = null; setLive(true); } }}>
             <Field label="API key" hint="Read Only is enough; fp_test_ keys reach sandbox accounts">
               <Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" />
             </Field>
@@ -109,7 +112,7 @@ export default function RiskCopilot() {
             <StatusPill tone={v.stream.state === "live" ? "good" : "neutral"}>{v.stream.state === "live" ? "account stream live" : `account stream ${v.stream.state}`}</StatusPill>
             <span>{v.environment === "sandbox" ? "Sandbox account" : "Live account"} {v.account.number} · updated {date(v.computed_at, true)} · refresh every 5 s</span>
             {v.stream.state !== "live" && v.stream.reason ? <span className="text-ink-3">({v.stream.reason}; positions and orders are re-read every 20 s)</span> : null}
-            <Button size="sm" variant="ghost" onClick={() => setLive(false)}>Stop</Button>
+            <Button size="sm" variant="ghost" onClick={() => { setLive(false); setStopped(true); }}>Stop</Button>
           </div>
           <Grid cols={2} className="mb-4">
             <Panel title={`Chance of touching the ${v.account.binding === "daily_loss" ? "daily-loss" : "drawdown"} floor before the reset`} subtitle={`Resets in ${hm(v.account.minutes_to_reset)} (midnight New York) · ${num(v.breach.n_paths, 0)} simulated paths`} actions={<StatusBadge status="simulated" />}>

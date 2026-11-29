@@ -122,7 +122,7 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
             ))}
           </tbody>
         </table>
-        <p className="mt-2 text-[10.5px] text-ink-3">|t| above 2 is unlikely to be luck alone; markets with fewer than 5 trades get no t and rank after, by net result.</p>
+        <p className="mt-2 text-[10.5px] text-ink-3">Mean R is the average result per trade in units of the risk taken. t above 2 means the market has made you money beyond what luck alone explains; below −2, it has cost you. Markets with fewer than 5 trades get no t yet.</p>
       </Box>
 
       <Box title="Recent fills" tag={`${d.fills_read} read`} className="xl:col-span-4">
@@ -146,7 +146,7 @@ export function AccountPanels({ credential, run }: { credential: () => Promise<s
             <LineChart height={150} xType="linear" xFormat={(x) => `#${Math.round(x)}`} yFormat={(y) => `${y.toFixed(1)}R`}
               bands={[{ id: "b", label: "±2 sd", lo: d.edge_filter.rows.map((r) => [r.k, r.level - 2 * r.sd]), hi: d.edge_filter.rows.map((r) => [r.k, r.level + 2 * r.sd]), color: "#d4ad62", opacity: 0.15 }]}
               series={[{ id: "lvl", label: "Filtered edge", color: "#d4ad62", points: d.edge_filter.rows.map((r) => [r.k, r.level]) }, { id: "zero", label: "Zero", color: "#6b6f77", dashed: true, points: [[1, 0], [d.edge_filter.rows.length, 0]] }]} />
-            <p className="mt-1 text-[10.5px] text-ink-3">Kalman filter on R per trade: now {d.edge_filter.level >= 0 ? "+" : ""}{d.edge_filter.level.toFixed(2)} R ± {(2 * d.edge_filter.sd).toFixed(2)}.</p>
+            <p className="mt-1 text-[10.5px] text-ink-3">Your average result per trade (in units of the risk taken), weighted toward recent trades: now {d.edge_filter.level >= 0 ? "+" : ""}{d.edge_filter.level.toFixed(2)} R ± {(2 * d.edge_filter.sd).toFixed(2)}. The band is how unsure that number still is (Kalman filter).</p>
           </>
         ) : <p className="text-[11px] text-ink-3">Not enough trades yet.</p>}
       </Box>

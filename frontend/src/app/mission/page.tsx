@@ -43,7 +43,10 @@ function Counter({ label, value, tone = "text-ink" }: { label: string; value: Re
 export default function MissionControl() {
   const mfp = useMfpConnection();
   const { key, setKey } = mfp;
-  const [live, setLive] = useState(false);
+  const [started, setLive] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  // an account already connected (another page, the demo) starts the view at once; Stop pauses it
+  const live = started || (mfp.connected && !stopped);
   const [run, setRun] = useState(0); // one query and one risk tape per launch
   const [now, setNow] = useState(() => Date.now());
   const tape = useRef<Tape>([]);
@@ -81,7 +84,7 @@ export default function MissionControl() {
       <div className="mx-auto max-w-xl py-10">
         <h1 className="text-xl font-semibold text-ink">Desk</h1>
         <p className="mt-1 text-sm text-ink-2">Everything about your account&apos;s risk today on one screen, refreshed every 5 seconds. Pajoru only reads the account. The key is sent once and held in the server&apos;s memory; this page keeps only a connection token.</p>
-        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { tape.current = []; sizing.reset(); setRun((n) => n + 1); setLive(true); } }}>
+        <form className="mt-5 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); if (valid) { setStopped(false); tape.current = []; sizing.reset(); setRun((n) => n + 1); setLive(true); } }}>
           <Field label="MyFundedPerps API key"><Input type="password" autoComplete="off" spellCheck={false} value={key} onChange={(e) => setKey(e.target.value)} placeholder={mfp.placeholder} className="w-80" /></Field>
           <Button type="submit" variant="primary" disabled={!valid || q.isFetching}>{q.isFetching ? "Connecting…" : "Open desk"}</Button>
         </form>
@@ -118,7 +121,7 @@ export default function MissionControl() {
         <div className="flex gap-2">
           <Button size="sm" variant="ghost" disabled={sizing.isPending} onClick={() => sizing.mutate()} title="Solve the risk policy for this account now">{sizing.isPending ? "Sizing…" : sized ? "Re-size" : "Size next trade"}</Button>
           <Button size="sm" variant="ghost" onClick={() => root.current?.requestFullscreen?.()}>Full screen</Button>
-          <Button size="sm" variant="ghost" onClick={() => setLive(false)}>Stop</Button>
+          <Button size="sm" variant="ghost" onClick={() => { setLive(false); setStopped(true); }}>Stop</Button>
         </div>
       </div>
 

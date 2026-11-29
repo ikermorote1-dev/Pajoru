@@ -130,7 +130,33 @@ export default function RiskPolicyPage() {
         <EmptyState title="Set your rules and edge, then solve"
           detail="Pajoru works backwards from the last day you allow, finding at every equity level and every trade of the day the risk that gives the best chance of passing. It takes a few seconds." />
       ) : <PolicyResult res={res} v={v} />}
+      <Robustness />
     </div>
+  );
+}
+
+interface RobustnessCell { win_rate: number; history_trades: number; policy: number; best_fixed: number; gain: number; gain_se: number; share_policy_at_least_fixed: number; oracle_policy: number; oracle_fixed: number }
+
+/** The shipped study: both rules see the same estimated edge, both are scored on the true one. */
+function Robustness() {
+  const q = useQuery({ queryKey: ["policy-robustness"], queryFn: () => api.get<{ cells: RobustnessCell[]; reps: number; n_paths: number; payoff: number; days: number; trades_per_day: number }>("/risk/policy/robustness"), staleTime: Infinity, retry: false });
+  const r = q.data;
+  if (!r) return null;
+  const total = r.cells.length * r.reps;
+  const wins = Math.round(r.cells.reduce((a, c) => a + c.share_policy_at_least_fixed * r.reps, 0));
+  return (
+    <Panel className="mt-4" title="Does it still work when you only estimate your edge?"
+      subtitle={`A trader knows their edge only from their own trades. Each row draws that many trades from the true edge, solves the policy and picks the best fixed risk from those trades alone, then scores both on the true edge. ${r.reps} random histories per row, Signature rules, payoff ${r.payoff}, up to ${r.trades_per_day} trades a day, ${r.days} days.`}>
+      <p className="mb-3 text-sm text-ink-2">The policy was never more than 1 point behind the fixed risk in <span className="num font-semibold text-ink">{wins} of {total}</span> histories, and was ahead by <span className="num font-semibold text-good">{`+${Math.round(Math.min(...r.cells.map((c) => c.gain)) * 100)} to +${Math.round(Math.max(...r.cells.map((c) => c.gain)) * 100)} points`}</span> on average.</p>
+      <Table dense head={["True win rate", "Trades known", "Policy", "Best fixed risk", "Gain", "Policy with the true edge"]} rows={r.cells.map((c) => [
+        p1(c.win_rate), String(c.history_trades),
+        <span key="p" className="num text-ink">{p1(c.policy)}</span>,
+        <span key="f" className="num">{p1(c.best_fixed)}</span>,
+        <span key="g" className="num text-good">{`+${(c.gain * 100).toFixed(1)} pts ± ${(196 * c.gain_se).toFixed(1)}`}</span>,
+        <span key="o" className="num text-ink-3">{p1(c.oracle_policy)}</span>,
+      ])} />
+      <p className="mt-2 text-[11px] text-ink-3">Simulated. Only the win rate is uncertain here; real trades also vary in size, which the pasted R-multiples and account modes capture. Reproduce with <code className="font-mono">nexus policy-robustness</code>.</p>
+    </Panel>
   );
 }
 

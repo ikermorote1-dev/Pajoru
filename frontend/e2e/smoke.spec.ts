@@ -142,3 +142,17 @@ test("the risk policy solves the rules and checks itself by simulation", async (
   await expect(page.getByRole("img", { name: /Recommended risk per trade at the start of each day/ })).toBeVisible();
   await expect(page.getByText("Gain from adapting")).toBeVisible();
 });
+
+test("the demo works without a key, across pages, from a recorded sandbox account", async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try the demo, no key needed/ }).click();
+  await page.waitForURL(/mission/);
+  await expect(page.getByText(/Demo · recorded sandbox account/)).toBeVisible();
+  await page.goto("/policy");
+  await page.getByRole("tab", { name: "My MyFundedPerps account" }).click();
+  await page.getByRole("button", { name: "Solve" }).click();
+  await expect(page.getByText("What to risk at the start of each day")).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/closed trades, fewer than 20/)).toBeVisible();
+  await expect(page.getByText("Does it still work when you only estimate your edge?")).toBeVisible();
+});

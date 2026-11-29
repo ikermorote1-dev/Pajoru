@@ -2,6 +2,14 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.12.0 (2026-11-29)
+
+- One MyFundedPerps connection for the whole app: paste a key once; the browser keeps only the server's token for the tab, shows the connected account in the top bar, and the Desk and Breach risk start on their own.
+- Demo mode: **Try the demo** replays a real sandbox account recorded on 29 November 2026 through the same client, so every account page works without a key. It is labelled as recorded, never contacts MyFundedPerps and cannot be published.
+- Risk policy robustness study (`nexus policy-robustness`, `GET /risk/policy/robustness`): with the edge estimated from 30 to 120 trades, the policy was never more than 1 point behind the best fixed risk chosen from the same trades in 240 histories, and ahead by 9 to 23 points on average. Shown on the Risk policy page.
+- Focused menu: the evaluation tools first, the bot tester next, and the market research pages in a collapsed Lab group.
+- Plain-language notes on the Desk panels that use R, t-statistics and the Kalman filter.
+
 ## 0.11.0 (2026-11-29)
 
 - Desk account panels (`POST /risk/mfp/desk`), all from one shared, budget-paced read of the account's fills: P&L since the start and today, fill activity by market, side and hour over 24 hours, markets ranked by the t-statistic of their mean R (5 trades or more), recent fills classed as open, add, reduce, close or flip with their exit type, a local-level Kalman filter on R with the probability that the edge is positive, net long and short exposure through time, and the risk policy's chance of passing after each closed trade (from 20 trades).

@@ -1,12 +1,15 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Reliability } from "@/app/copilot/parts";
 import { ErrorState, Panel, Skeleton, StatusBadge, StatusPill, Table } from "@/components/ui";
 import { api, type EpistemicStatus } from "@/lib/api";
 import type { CalibrationReport } from "@/lib/copilot";
 import { num } from "@/lib/format";
+import { useMfp } from "@/lib/mfp";
 import { useSeries } from "@/lib/hooks";
 
 interface MethodsResp { statuses: Record<EpistemicStatus, string>; methods: Array<{ id: string; name: string; system: string; status: EpistemicStatus; causal: boolean }> }
@@ -28,6 +31,9 @@ const LAB = [
 ];
 
 export default function Home() {
+  const mfp = useMfp();
+  const router = useRouter();
+  const [demoBusy, setDemoBusy] = useState(false);
   const series = useSeries();
   const calib = useQuery({ queryKey: ["copilot-calibration"], queryFn: () => api.get<CalibrationReport>("/risk/copilot/calibration"), retry: false, staleTime: Infinity });
   const methods = useQuery({ queryKey: ["methods"], queryFn: () => api.get<MethodsResp>("/methods"), staleTime: 3600_000 });
@@ -48,10 +54,18 @@ export default function Home() {
             Pajoru reads a MyFundedPerps account through the official API, read-only, and answers the questions that decide an evaluation:
             how likely you are to hit today&apos;s loss limit, how much to risk on the next trade, and what win rate the rules actually require.
           </p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link href="/mission" className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#1a1408] hover:bg-accent-strong">Open the desk</Link>
-            <Link href="/policy" className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:border-accent/60">Solve a risk policy</Link>
+          <div className="mt-6 flex flex-wrap items-center gap-3">
+            {mfp.held ? (
+              <Link href="/mission" className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#1a1408] hover:bg-accent-strong">Open the desk</Link>
+            ) : (
+              <button type="button" disabled={demoBusy} onClick={async () => { setDemoBusy(true); try { await mfp.connectDemo(); router.push("/mission"); } finally { setDemoBusy(false); } }}
+                className="rounded-md bg-accent px-4 py-2 text-sm font-semibold text-[#1a1408] hover:bg-accent-strong disabled:opacity-60">
+                {demoBusy ? "Loading the demo…" : "Try the demo, no key needed"}
+              </button>
+            )}
+            <Link href="/mission" className="rounded-md border border-line-strong px-4 py-2 text-sm font-medium text-ink hover:border-accent/60">{mfp.held ? "Size the next trade" : "Connect my account"}</Link>
           </div>
+          {!mfp.held ? <p className="mt-2 text-xs text-ink-3">The demo replays a real MyFundedPerps sandbox account recorded on 29 November 2026; prices stay live.</p> : null}
           {model && c ? (
             <dl className="mt-8 grid max-w-xl grid-cols-3 gap-4 border-t border-line pt-5">
               <div><dt className="text-xs text-ink-3">Situations tested</dt><dd className="num mt-1 text-xl font-semibold text-ink">{c.situations.toLocaleString("en-US")}</dd></div>

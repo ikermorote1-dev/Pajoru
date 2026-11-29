@@ -1,16 +1,30 @@
 # Pajoru
 
-Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts, plus a small lab for testing trading ideas on real perpetual-futures data.
+**Pajoru helps MyFundedPerps traders pass their evaluation without blowing the account.**
 
-It started with one question: how likely am I to hit today's loss limit before it resets at midnight New York? The rest grew around it: what win rate and payoff the plan's rules actually require, whether a bot still makes money once fees and swap are paid, and what a market's volatility looks like when you only use data that was available at the time.
+An evaluation is lost to its rules as often as to bad trades: one bad run on the wrong day hits the daily limit, and a risk that is fine at the start is too large near the floor. Pajoru reads your account through the official API (read-only) and answers the three questions that decide an evaluation:
 
-Pajoru reads accounts through the official MyFundedPerps API with `GET` requests only. It never places orders. Simulated numbers are labelled as simulated, and nothing here is investment advice.
+| Question | Where | What you get |
+|---|---|---|
+| Will I hit today's loss limit? | Desk, Breach risk | The chance of touching the floor before midnight New York, from your positions and stops |
+| How much should I risk on the next trade? | Risk policy | The exact risk, in % and dollars, from your equity, today's result and the days left |
+| What do the rules actually require? | Pass map | The win rate and payoff your plan demands, and where your own trades put you |
+
+**The evidence, not promises:**
+
+- **Sizing alone changes the odds.** With the same edge (42 % win rate, payoff 1.8) on the Signature rules, risking a fixed 0.75 % passes 52.5 % of the time; following the risk policy passes 71.2 %.
+- **It holds when you only estimate your edge.** In 240 simulated trader histories (30 to 120 trades each), the policy was never more than 1 point behind the best fixed risk chosen from the same trades, and was ahead by +9 to +23 points on average.
+- **The breach forecast is calibrated.** On 2,000 out-of-sample situations it scores Brier 0.119 and AUC 0.891; when it says 25 %, the floor was touched 26 % of the time.
+
+**Try it in a minute:** open Pajoru and press **Try the demo**. It replays a real MyFundedPerps sandbox account recorded on 29 November 2026, so every page works without a key; prices stay live. With your own account, paste a read-only key once: the server holds it and every page uses the same connection.
+
+Pajoru never places orders, labels every simulated number as simulated, and is not investment advice.
 
 ![Desk](docs/screenshots/desk.jpg)
 
 ## What's in it
 
-For your account:
+For your evaluation:
 
 - **Desk** (`/mission`): one screen with equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
 - **Breach risk** (`/copilot`): the same estimate step by step, with a "what if I add this order" check and the largest size that keeps the risk under your limit.
@@ -19,7 +33,7 @@ For your account:
 - **Pass map** (`/pass-map`): a heatmap of the chance of passing for every win rate and payoff, with your own trades placed on it.
 - **Trader card** (`/card`): a 1200 × 630 image summarising an account, which you can download or publish as a link.
 
-For strategies and markets:
+Before you trade, and the Lab (collapsed in the menu):
 
 - **Bot tester** (`/bot-lab`): three rule-based bots, tuned on the first 60 % of the data and judged on the last 40 %.
 - **Backtests** (`/quant`): walk-forward tests with deflated Sharpe ratios and probability of overfitting.
@@ -67,6 +81,17 @@ Example on the Signature rules ($100,000, 10 % target, 6 % static drawdown, 3 % 
 The policy was solved for that edge. If the real win rate is 5 points lower, it still passes 39.0 % of the time against 21.1 % for the best fixed risk. The page shows that table for every input.
 
 Two checks in the tests are worth mentioning. A fixed risk solved by the dynamic programme matches the evaluation simulator. And in a fair coin-flip game with a 5 % target and floor and bets of 0.5 % or 1 %, the best policy passes 52.4 %, not 50 %: losing past the floor costs nothing extra, so it pays to bet big near the floor and small near the target. That is the optional-stopping bound (5.5 / 10.5), and the solver finds it exactly.
+
+**When you only estimate your edge.** A trader knows their edge only from their own trades, so the policy is solved from an estimate. The robustness study draws 30, 60 or 120 trades from a true edge, solves the policy and picks the best fixed risk from those trades alone, then scores both on the true edge (20 histories per cell, Signature rules, payoff 1.8):
+
+| True win rate | Trades known | Policy | Best fixed risk | Gain |
+|---|---|---|---|---|
+| 40 % | 30 | 55.7 % | 32.4 % | +23.3 pts |
+| 42 % | 30 | 69.5 % | 46.8 % | +22.7 pts |
+| 45 % | 60 | 84.2 % | 68.8 % | +15.4 pts |
+| 48 % | 120 | 94.7 % | 85.9 % | +8.8 pts |
+
+The policy was never more than 1 point behind in any of the 240 histories. Knowing the true edge would add at most 4.5 points. Only the win rate is uncertain in this study; the full table is on the Risk policy page and in `backend/src/nexus/risk/data/policy_robustness.json`, and `nexus policy-robustness` reruns it.
 
 ![Risk policy](docs/screenshots/policy.jpg)
 
