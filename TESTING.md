@@ -58,6 +58,7 @@ cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
 | Frontend lint, types, unit tests, build | clean, 15 unit tests |
 | Playwright | 31 of 31 (0.15.0) |
 | `pip-audit`, `npm audit` | no known vulnerabilities (CI) |
+| Free hosting limits (0.1 CPU, 512 MB, both servers confined with cgroups) | demo flow passes: Desk readings 1.4 s after the click, next-trade risk 10 s, risk policy solve 10 s, 30 s of live refresh without errors, peak memory 212 MB. The image itself was not built here (no outbound network from containers) |
 | Docker images and the production stack (Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | built and started in CI, including an HTTPS login |
 | Accessibility (axe-core 4.10.3, WCAG 2.1 A/AA, contrast included) | 0 violations on 20 pages with the 0.15.0 colours, signed out |
 
