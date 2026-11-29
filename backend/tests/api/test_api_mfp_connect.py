@@ -108,6 +108,10 @@ def test_demo_replays_a_recorded_sandbox_account_without_any_network(api: Ctx) -
         "payouts_all_accounts": 0,
         "accounts": 1,
     }
+    # 17 own trades, topped up to 20 with the assumed edge; this sandbox account loses after costs
+    v = policy.json()["value"]
+    assert v["account"]["trades"] == 17 and v["account"]["assumed_trades"] == 3
+    assert v["account"]["own_expectancy_r"] < 0 and v["expectancy_after_costs_r"] < 0
 
 
 def test_demo_cards_cannot_be_published(api: Ctx) -> None:

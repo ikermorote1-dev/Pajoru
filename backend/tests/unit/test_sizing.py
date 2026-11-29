@@ -196,3 +196,23 @@ def test_shipped_robustness_report_is_consistent() -> None:
     report = json.loads((Path(policy_study.__file__).parent / "data" / "policy_robustness.json").read_text())
     assert len(report["cells"]) == len(policy_study.WIN_RATES) * len(policy_study.HISTORIES)
     assert all(c["gain"] > 0 for c in report["cells"])
+
+
+def test_blend_moves_from_the_assumption_to_the_own_trades_one_trade_at_a_time() -> None:
+    from nexus.risk.sizing import MIN_OWN_TRADES, binary_outcomes, blend_outcomes
+
+    prior = binary_outcomes(0.42, 1.8)
+    assert blend_outcomes([], prior) is prior
+    own = [1.5, -1.0, -1.0, 2.0, -0.5, -1.0, 0.8]
+    for n in range(1, len(own) + 1):
+        b = blend_outcomes(own[:n], prior)
+        assert b.p.sum() == pytest.approx(1.0) and len(b.r) <= 10
+        w = n / MIN_OWN_TRADES
+        assert b.expectancy == pytest.approx(w * float(np.mean(own[:n])) + (1 - w) * prior.expectancy)
+    # at 19 trades the blend is 95 % the trader's own record: no jump when 20 is reached
+    nineteen = [0.4] * 19
+    assert blend_outcomes(nineteen, prior).expectancy == pytest.approx(0.95 * 0.4 + 0.05 * prior.expectancy)
+    with pytest.raises(ValidationFailed):
+        blend_outcomes([0.1] * MIN_OWN_TRADES, prior)
+    with pytest.raises(ValidationFailed):
+        blend_outcomes([float("nan")], prior)

@@ -151,7 +151,7 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   await expect(page.getByText(/Demo · recorded sandbox account/)).toBeVisible();
   // the Today strip: room, breach risk, next-trade risk and chance of passing, without pressing anything
   await expect(page.getByText("You can still lose today")).toBeVisible({ timeout: 60_000 });
-  await expect(page.getByText(/assumes 42% wins, payoff 1\.8: \d+ of 20 closed trades so far/)).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/your \d+ trades \+ \d+ assumed \(42% wins, payoff 1\.8\) lose [\d.]+ R a trade after costs/)).toBeVisible({ timeout: 90_000 });
   await page.goto("/policy", { waitUntil: "networkidle" });
   // the page must be hydrated before clicks count: retry until the tab is really selected
   const tab = page.getByRole("tab", { name: "My MyFundedPerps account" });
@@ -162,6 +162,6 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   await expect(page.getByLabel("API key")).toHaveAttribute("placeholder", /Demo connected/);
   await page.getByRole("button", { name: "Solve" }).click();
   await expect(page.getByText("What to risk at the start of each day")).toBeVisible({ timeout: 90_000 });
-  await expect(page.getByText(/closed trades, fewer than 20/)).toBeVisible();
+  await expect(page.getByText(/topped up to 20 with \d+ trades at the win rate and payoff you entered/)).toBeVisible();
   await expect(page.getByText("Does it still work when you only estimate your edge?")).toBeVisible();
 });

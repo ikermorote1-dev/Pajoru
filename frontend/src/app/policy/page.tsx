@@ -25,7 +25,7 @@ interface PolicyValue {
   now: null | { state: "active" | "passed" | "breached"; risk: number | null; risk_usd?: number; equity_rel?: number; day_start_rel?: number; trades_left_today?: number; p_pass_dp?: number; p_pass_mc?: number; se?: number };
   inputs: { trades_per_day: number; days: number; target: number; drawdown: number; daily_loss: number | null; account_size: number; source: string | null };
   sensitivity: Array<{ win_shift: number; optimal_policy: number; best_fixed: number }>;
-  account?: { environment: string; account_number: string | null; trades: number; trades_today?: number; uses_own_trades: boolean; own_trades_unusable?: string;
+  account?: { environment: string; account_number: string | null; trades: number; trades_today?: number; uses_own_trades: boolean; own_trades_unusable?: string; assumed_trades?: number; own_expectancy_r?: number;
     funding?: { challenge_price: number | null; spent_all_accounts: number | null; payouts_all_accounts: number | null; accounts: number | null } };
 }
 interface Profile { id: string; name: string }
@@ -190,7 +190,9 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
         <div className="mb-3"><Notice>
           {v.account.uses_own_trades
             ? `Edge from the account's own ${v.account.trades} closed trades, costs included. Today's position is read from the account.`
-            : `${v.account.own_trades_unusable ? `The account's trades could not be used (${v.account.own_trades_unusable})` : `The account has ${v.account.trades} closed trades, fewer than 20`}, so the win rate and payoff you entered are used. Rules and today's position come from the account.`}
+            : v.account.assumed_trades
+              ? `Edge from the account's ${v.account.trades} closed trades (average ${v.account.own_expectancy_r?.toFixed(2)} R, costs included), topped up to 20 with ${v.account.assumed_trades} trades at the win rate and payoff you entered. Each new trade replaces one assumed trade. Today's position is read from the account.`
+              : `${v.account.own_trades_unusable ? `The account's trades could not be used (${v.account.own_trades_unusable})` : "The account has no closed trades yet"}, so the win rate and payoff you entered are used. Rules and today's position come from the account.`}
         </Notice></div>
       ) : null}
       {res.warnings.map((w) => <div key={w} className="mb-3"><Notice tone="warning">{w}</Notice></div>)}

@@ -126,6 +126,33 @@ def outcomes_from_r(r_multiples: list[float], atoms: int = 8) -> Outcomes:
     return Outcomes(r=r, p=p)
 
 
+def blend_outcomes(own_r: list[float], prior: Outcomes, full: int = MIN_OWN_TRADES) -> Outcomes:
+    """The account's own trades, topped up to ``full`` trades with an assumed edge.
+
+    With n < full trades each own trade weighs 1/full and the assumed edge fills the remaining
+    (full - n)/full, so the estimate moves from the assumption to the trader's own record one trade at a
+    time and reaches it, without a jump, at ``full`` trades. Both parts must already include costs.
+    """
+    xs = np.sort(np.asarray(own_r, dtype=np.float64))
+    n = len(xs)
+    if n == 0:
+        return prior
+    if n >= full:
+        raise ValidationFailed(f"with {full} trades or more, use the trades alone")
+    if not np.isfinite(xs).all() or np.abs(xs).max() > 50:
+        raise ValidationFailed("R-multiples must be finite and within ±50")
+    w = n / full
+    parts = np.array_split(xs, min(MAX_ATOMS - len(prior.r), n))
+    r = np.concatenate([[float(q.mean()) for q in parts], prior.r])
+    p = np.concatenate([[w * len(q) / n for q in parts], (1 - w) * prior.p])
+    return Outcomes(r=r, p=p)
+
+
+def cost_r(params: RuleParams, stop_distance_pct: float, hold_hours: float) -> float:
+    """Commission and swap of one trade, in R, for a stop at ``stop_distance_pct`` of the entry price."""
+    return (2 * params.commission_rate_per_fill + params.swap_rate_per_day * hold_hours / 24) / stop_distance_pct
+
+
 def pick_grid(params: RuleParams) -> tuple[float, int, int, int | None, bool]:
     """Equity grid step h, cells below the start to the floor, cells to the target and to the daily floor.
 
@@ -435,11 +462,7 @@ def optimal_sizing(
         raise ValidationFailed("hold_hours must be in [0, 720]")
     if not 1_000 <= n_paths <= 100_000:
         raise ValidationFailed("n_paths must be in [1000, 100000]")
-    fee = (
-        0.0
-        if costs_in_outcomes
-        else (2 * params.commission_rate_per_fill + params.swap_rate_per_day * hold_hours / 24) / stop_distance_pct
-    )
+    fee = 0.0 if costs_in_outcomes else cost_r(params, stop_distance_pct, hold_hours)
     h, down, _up, _daily_cells, exact = pick_grid(params)
     warnings: list[str] = []
     if params.time_limit_days is not None and days > params.time_limit_days:

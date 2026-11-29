@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.14.0 (2026-11-29)
+
+- The risk policy uses an account's own trades from the first one: with n < 20 closed trades, each weighs 1/20 and the assumed win rate and payoff fill the rest, so the estimate moves to the trader's record one trade at a time and reaches it at 20 without a jump. The response reports `assumed_trades` and the average R of the account's own trades.
+- When the edge after costs is negative, the Desk says "stop: losing edge" instead of a size, with the loss per trade and the bet size passing would take. On a losing edge the policy's only route to the target is maximum bets; Pajoru shows that and does not recommend it.
+
 ## 0.13.0 (2026-11-29)
 
 - Desk "today" strip: how much can still be lost today and against which limit, the chance of hitting it before the reset, the risk for the next trade in % and dollars, and the chance of passing from here. The risk policy is solved on its own when the Desk connects and again every 5 minutes; with fewer than 20 closed trades it uses a 42 % win rate and payoff 1.8 and says so next to the number.

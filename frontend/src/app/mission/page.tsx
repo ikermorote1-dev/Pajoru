@@ -75,7 +75,7 @@ export default function MissionControl() {
     staleTime: 300_000,
     refetchInterval: 300_000, // the policy moves with equity: re-solve every 5 minutes
     retry: false,
-    queryFn: async () => api.post<{ value: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } }>(
+    queryFn: async () => api.post<{ value: Sized }>(
       "/risk/policy", { mfp: { api_key: await mfp.credential() }, win_rate: ASSUMED.win, payoff: ASSUMED.payoff, days: 30, trades_per_day: 3, n_paths: 10_000 }),
   });
   const sized = sizing.data?.value;
@@ -252,28 +252,43 @@ export default function MissionControl() {
   );
 }
 
+interface Sized {
+  now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null;
+  expectancy_after_costs_r: number;
+  account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string; assumed_trades?: number; own_expectancy_r?: number };
+}
+
 /** Until the account has 20 closed trades the policy uses this edge; the strip says so next to the number. */
 const ASSUMED = { win: 0.42, payoff: 1.8 };
 
 /** The four numbers a trader needs before the next trade, in plain words. */
 function TodayStrip({ v, sized, sizing }: {
   v: CopilotView;
-  sized: { now: { state: string; risk: number | null; risk_usd?: number; p_pass_mc?: number } | null; account?: { trades: number; uses_own_trades: boolean; own_trades_unusable?: string } } | undefined;
+  sized: Sized | undefined;
   sizing: boolean;
 }) {
-  const own = sized?.account?.uses_own_trades;
-  const assumed = sized?.account?.own_trades_unusable
-    ? `assumes ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: own trades unusable (${sized.account.own_trades_unusable})`
-    : `assumes ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: ${sized?.account?.trades ?? 0} of 20 closed trades so far`;
+  const acc = sized?.account;
+  const own = acc?.uses_own_trades;
+  const edgeFrom = !acc ? "" : own ? `your ${acc.trades} trades`
+    : acc.assumed_trades ? `your ${acc.trades} trades + ${acc.assumed_trades} assumed (${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff})`
+    : acc.own_trades_unusable ? `assumed ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: own trades unusable (${acc.own_trades_unusable})`
+    : `assumed ${pctS(ASSUMED.win, 0)} wins, payoff ${ASSUMED.payoff}: no closed trades yet`;
+  // a losing edge makes bold bets the only route to the target: say stop instead of recommending them
+  const losing = sized !== undefined && sized.expectancy_after_costs_r <= 0;
+  const active = sized?.now?.state === "active" && sized.now.risk !== null;
   const nextTrade = !sized ? (sizing ? "solving…" : "—")
-    : sized.now?.state !== "active" || sized.now.risk === null ? "—"
-    : sized.now.risk === 0 ? "skip it" : `${pctS(sized.now.risk, 2)} · ${usd(sized.now.risk_usd)}`;
+    : losing ? "stop: losing edge"
+    : !active ? "—"
+    : sized.now!.risk === 0 ? "skip it" : `${pctS(sized.now!.risk!, 2)} · ${usd(sized.now!.risk_usd)}`;
+  const riskHint = !sized ? "risk policy for your rules and today's result"
+    : losing ? `${edgeFrom} lose ${Math.abs(sized.expectancy_after_costs_r).toFixed(2)} R a trade after costs; only ${active ? pctS(sized.now!.risk!, 1) : "maximum"} bets could still pass. Fix the edge first.`
+    : `risk policy from ${edgeFrom} and today's result`;
   const pass = sized?.now?.p_pass_mc !== undefined ? pctS(sized.now.p_pass_mc) : "—";
   const cells: Array<{ label: string; value: string; hint: string; tone: string }> = [
     { label: "You can still lose today", value: usd(v.account.room), hint: `before the ${v.account.binding === "daily_loss" ? "daily loss limit" : "drawdown floor"} at ${usd(v.account.floor)}`, tone: v.account.room > 0 ? "text-ink" : "text-critical" },
     { label: "Chance of hitting it before the reset", value: `${v.breach.complete === false ? "≥ " : ""}${pctS(v.breach.p)}`, hint: `reset in ${hm(v.account.minutes_to_reset)}, simulated from your positions and stops`, tone: toneOf(v.breach.p) },
-    { label: "Risk on your next trade", value: nextTrade, hint: !sized ? "risk policy for your rules and today's result" : own ? "risk policy, from your own trades and today's result" : assumed, tone: "text-accent" },
-    { label: "Chance of passing from here", value: pass, hint: own || !sized ? "following that policy, 30 days, up to 3 trades a day" : `simulated, same assumption, 30 days`, tone: "text-ink" },
+    { label: "Risk on your next trade", value: nextTrade, hint: riskHint, tone: losing ? "text-critical" : "text-accent" },
+    { label: "Chance of passing from here", value: pass, hint: losing ? "even with those bets, simulated over 30 days" : "following that policy, simulated over 30 days, up to 3 trades a day", tone: losing ? "text-critical" : "text-ink" },
   ];
   return (
     <div className="mt-2 grid grid-cols-2 gap-2 xl:grid-cols-4">

@@ -431,6 +431,7 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
 
     account: dict[str, Any] | None = None
     now: dict[str, float] | None = None
+    blended: Any = None  # sizing.Outcomes from own trades topped up with the assumed edge
     r_multiples, costs_in = body.r_multiples, body.costs_in_trades
     source: str | None = "r_multiples" if r_multiples else "manual"
     if body.mfp is not None:
@@ -480,6 +481,19 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
             r_multiples, costs_in, source = own_r, True, "myfundedperps"
         else:
             r_multiples, source = None, "manual"
+            if own_r and body.win_rate is not None and body.payoff is not None:
+                # fewer than 20 trades: the account's own trades, topped up to 20 with the assumed edge
+                fee = sizing.cost_r(params, body.stop_distance_pct, body.hold_hours)
+                prior = sizing.binary_outcomes(body.win_rate, body.payoff)
+                prior = sizing.Outcomes(r=prior.r - fee, p=prior.p)
+                try:
+                    blended = sizing.blend_outcomes(own_r, prior)
+                except ValidationFailed as exc:
+                    account["own_trades_unusable"] = str(exc)
+                else:
+                    costs_in, source = True, "myfundedperps+assumed"
+                    account["assumed_trades"] = sizing.MIN_OWN_TRADES - len(own_r)
+                    account["own_expectancy_r"] = float(np.mean(own_r))
         if equity is not None:
             x = (float(equity) - start) / start
             floor = risk.get("daily_loss_floor")
@@ -500,7 +514,7 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
                 "day_start_rel": body.now.equity_pct - body.now.day_pnl_pct,
                 **({"trades_left_today": body.now.trades_left_today} if body.now.trades_left_today else {}),
             }
-    outcomes = None
+    outcomes = blended
     if r_multiples is not None:
         try:
             outcomes = sizing.outcomes_from_r(r_multiples)
