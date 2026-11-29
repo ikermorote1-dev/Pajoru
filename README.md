@@ -162,7 +162,7 @@ The Investigator page works offline by default with a deterministic writer. Sett
 
 CI runs lint, type checks, about 360 backend and SDK tests (on SQLite, and on TimescaleDB with Redis), frontend unit tests, Playwright flows and Docker builds. [TESTING.md](TESTING.md) lists what ran and what hasn't been tested.
 
-More: [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
+Submission summary: [docs/submission.md](docs/submission.md) · More: [ARCHITECTURE.md](ARCHITECTURE.md) · [DECISIONS.md](DECISIONS.md) · [SECURITY.md](SECURITY.md) · [CHANGELOG.md](CHANGELOG.md) · [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## License
 

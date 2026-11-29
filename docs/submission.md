@@ -1,0 +1,58 @@
+# Pajoru: Build of the Month submission
+
+**Repository:** https://github.com/ikermorote1-dev/Pajoru (Apache 2.0)
+
+## In one paragraph
+
+Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. It reads the account through the official REST API, read-only (`GET` requests only, the key is never stored), and answers three questions that decide whether an evaluation passes: how likely am I to hit today's loss limit before the reset, how much should I risk on the next trade from where I stand, and what win rate and payoff do these rules actually require.
+
+## What is new
+
+**Risk policy (`/policy`).** Most traders risk a fixed amount per trade. Pajoru treats the evaluation as a sequence of decisions and solves it by dynamic programming. The state is equity, equity at the start of the day, trades left today and the day; the actions are the risk levels from skipping the trade to 3 %. The result is the risk to take in every situation. The policy is then checked in a simulation with exact equity and the exact rules.
+
+On the Signature rules ($100,000, 10 % target, 6 % static drawdown, 3 % daily limit), with a 42 % win rate, payoff 1.8, up to 3 trades a day and 30 days:
+
+| | Chance of passing, 20,000 simulated evaluations |
+|---|---|
+| Best fixed risk (0.75 % per trade) | 52.5 % |
+| Risk policy | 71.2 % |
+| Difference | +18.7 points |
+
+With a win rate 5 points lower than assumed, the policy still passes 39.0 % against 21.1 % for the best fixed risk. The solver reproduces the evaluation simulator for a fixed risk and finds the exact optional-stopping bound in a fair game (5.5 / 10.5 = 52.4 %, not 50 %). With a connected account that has 20 or more closed trades, the Desk shows the recommended risk for the next trade in dollars, from the account's own trades and today's position.
+
+**Breach risk (`/copilot`, `/mission`).** This is the live probability that the account touches its loss floor before midnight New York. It is computed from the open positions, their stops and targets, and 1-minute returns: filtered historical simulation, 2,000 paths, and a Brownian-bridge correction for touches inside a minute. It was scored out of sample on 2,000 random situations over 18 months of 1-minute Binance data, from 108 archives verified by SHA-256:
+
+| Model | Brier | AUC | Calibration slope |
+|---|---|---|---|
+| Pajoru | 0.119 | 0.891 | 0.99 |
+| Gaussian, constant volatility | 0.124 | 0.881 | 1.01 |
+| Rule of thumb (loss at stops vs room) | 0.542 | 0.628 | 1.60 |
+
+When it said 25 %, the floor was touched 26 % of the time.
+
+**Pass map (`/pass-map`).** This heatmap shows the chance of passing at every win rate and payoff, under the plan's rules. It marks the break-even line and the line the rules demand, and places your own trades on the map with a bootstrap cloud.
+
+**Also:** a bot tester (strategies tuned on 60 % of the data and judged on the 40 % they never saw, with MyFundedPerps fees and swap), trading history rebuilt from fills, and a shareable trader card.
+
+## How it uses the MyFundedPerps API
+
+- Endpoints: accounts, account, trading policy, fills, positions, orders, markets and quotes, all `GET`. The account stream (WebSocket) is used when reachable, with a REST fallback.
+- The account's own rules (target, floors, daily limit, reset time) override the built-in profiles.
+- Sandbox accounts are labelled as sandbox everywhere. Account numbers are masked unless the owner asks to show them.
+
+## How to check it
+
+```bash
+git clone https://github.com/ikermorote1-dev/Pajoru.git && cd Pajoru
+docker compose up -d --build && docker compose --profile demo run --rm seed
+open http://localhost:3000
+```
+
+On every push CI runs lint, strict typing, the backend tests (351 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 30 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
+
+## Limits, stated plainly
+
+- Simulations are not forecasts. The risk policy is optimal for the edge you give it; the page shows what happens if the edge is weaker.
+- The breach model was calibrated on crypto perpetuals only.
+- Trailing drawdowns, minimum trading days and consistency rules are not modelled by the risk policy (it says so when they are present).
+- It has not yet run on a public server with a real domain; CI starts the same production stack with HTTPS on every push.
