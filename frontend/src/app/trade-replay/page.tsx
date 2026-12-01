@@ -93,13 +93,21 @@ export default function TradeReplayPage() {
               ]} />
           </Panel>
 
+          <div className="mb-4 grid gap-4 xl:grid-cols-[1.4fr_1fr]">
+            <Breakdown v={v} />
+            <Panel title="Your biggest risks" subtitle="The loss at the stop as a share of the starting balance.">
+              <BiggestRisks v={v} />
+            </Panel>
+          </div>
+
           <div className="mb-4"><Notice tone="simulated">
             Hypothetical: the same trades with the same result in R, at the risk the policy would have advised. It did not happen, and a different size can change fills and decisions.
             Before each trade the policy knew only the trades closed by then, topped up to 20 with an assumed {pct(v.inputs.assumed_win_rate, 0)} win rate and payoff {v.inputs.assumed_payoff};
             when that estimate lost money after costs it stopped, as the <Link href="/mission">Desk</Link> advises. Rules are checked at trade closes.
           </Notice></div>
 
-          <Panel title="Trade by trade" subtitle="Your risk is the loss at the stop as a share of the starting balance.">
+          <Panel title="Trade by trade" subtitle="Your risk is the loss at the stop as a share of the starting balance."
+            actions={<Button size="sm" onClick={() => downloadCsv(v)}>Download CSV</Button>}>
             <Table dense head={["#", "Day", "Market", "R", "Result", "Your risk", "Pajoru's risk", "Edge known so far", "You", "Pajoru"]}
               rows={v.trades.map((t) => [
                 <span key="n" className="num">{t.n}</span>,
@@ -121,4 +129,80 @@ export default function TradeReplayPage() {
       ) : null}
     </div>
   );
+}
+
+/** Where the dollar difference comes from: each trade's result at Pajoru's size minus what it actually made. */
+function Breakdown({ v }: { v: Replay }) {
+  const start = v.rules.account_size;
+  const groups = new Map<string, { label: string; hint: string; n: number; usd: number }>([
+    ["avoided", { label: "Losses avoided by stopping", hint: "losing trades the policy did not take", n: 0, usd: 0 }],
+    ["missed", { label: "Wins missed by stopping", hint: "winning trades the policy did not take", n: 0, usd: 0 }],
+    ["smaller", { label: "Smaller size than yours", hint: "same trade, less risk", n: 0, usd: 0 }],
+    ["larger", { label: "Larger size than yours", hint: "same trade, more risk", n: 0, usd: 0 }],
+    ["ended", { label: "After one of the two runs ended", hint: "passed or hit a floor", n: 0, usd: 0 }],
+  ]);
+  for (const t of v.trades) {
+    const actualOn = t.actual_equity_rel !== null;
+    const policyOn = t.policy_equity_rel !== null && t.policy_risk !== null;
+    const pol = policyOn && t.r !== null ? (t.policy_risk as number) * t.r * start : 0;
+    const act = actualOn ? t.net : 0;
+    const d = pol - act;
+    if (Math.abs(d) < 0.005) continue;
+    const key = !actualOn || !policyOn ? "ended"
+      : t.policy_risk === 0 ? (t.net < 0 ? "avoided" : "missed")
+      : (t.policy_risk as number) < (t.actual_risk ?? 0) ? "smaller" : "larger";
+    const g = groups.get(key)!;
+    g.n += 1;
+    g.usd += d;
+  }
+  const rows = [...groups.values()].filter((g) => g.n > 0);
+  const total = rows.reduce((a, g) => a + g.usd, 0);
+  const signed = (x: number) => `${x >= 0 ? "+" : "−"}${usd(Math.abs(x))}`;
+  return (
+    <Panel title="Where the difference comes from" subtitle="Each trade's result at Pajoru's size minus what it actually made, grouped by why they differ.">
+      <Table dense head={["Why", "Trades", "Difference"]} rows={[
+        ...rows.map((g) => [
+          <span key="l"><span className="text-ink">{g.label}</span> <span className="text-[11px] text-ink-3">{g.hint}</span></span>,
+          <span key="n" className="num">{g.n}</span>,
+          <span key="u" className={`num ${g.usd >= 0 ? "text-good" : "text-critical"}`}>{signed(g.usd)}</span>,
+        ]),
+        [<span key="t" className="font-medium text-ink">Total</span>, "", <span key="tu" className={`num font-medium ${total >= 0 ? "text-good" : "text-critical"}`}>{signed(total)}</span>],
+      ]} />
+    </Panel>
+  );
+}
+
+function BiggestRisks({ v }: { v: Replay }) {
+  const yours = v.trades.filter((t) => t.actual_risk !== null).sort((a, b) => (b.actual_risk as number) - (a.actual_risk as number));
+  const top = yours[0];
+  const policyMax = Math.max(0, ...v.trades.map((t) => t.policy_risk ?? 0));
+  const daily = v.rules.daily_loss;
+  return (
+    <div className="space-y-3 text-sm">
+      <div className="grid grid-cols-2 gap-3">
+        <div><p className="label">Your largest</p><p className="num mt-1 text-2xl text-ink">{pct(top?.actual_risk, 2)}</p>
+          <p className="text-[11.5px] text-ink-3">{top ? `trade ${top.n}, ${top.market} ${top.side}` : "—"}</p></div>
+        <div><p className="label">Pajoru&apos;s largest</p><p className="num mt-1 text-2xl text-accent">{pct(policyMax, 2)}</p>
+          <p className="text-[11.5px] text-ink-3">never more than the policy&apos;s top level, 3%</p></div>
+      </div>
+      {top?.actual_risk && daily ? (
+        <p className="text-[12.5px] leading-relaxed text-ink-2">
+          Your largest trade risked <span className="num text-ink">{Math.round(((top.actual_risk as number) / daily) * 100)}%</span> of the daily loss limit on its own.
+          {" "}{yours.filter((t) => (t.actual_risk as number) > policyMax && policyMax > 0).length} of your {yours.length} trades risked more than Pajoru ever would have.
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+function downloadCsv(v: Replay) {
+  const head = ["n", "day", "market", "side", "r", "net_usd", "your_risk", "pajoru_risk", "pajoru_reason", "edge_known_r", "own_trades_known", "assumed_trades", "your_equity_rel", "pajoru_equity_rel"];
+  const cell = (x: unknown) => (x === null || x === undefined ? "" : typeof x === "string" && /[",\n]/.test(x) ? `"${x.replace(/"/g, '""')}"` : String(x));
+  const lines = [head.join(","), ...v.trades.map((t) => [t.n, t.day, t.market, t.side, t.r, t.net, t.actual_risk, t.policy_risk, t.policy_reason, t.edge_estimate_r, t.own_trades_known, t.assumed_trades, t.actual_equity_rel, t.policy_equity_rel].map(cell).join(","))];
+  const url = URL.createObjectURL(new Blob([`# Pajoru trade replay (hypothetical: same trades, policy size)\n${lines.join("\n")}\n`], { type: "text/csv" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "pajoru-trade-replay.csv";
+  a.click();
+  URL.revokeObjectURL(url);
 }

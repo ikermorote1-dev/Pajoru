@@ -2,6 +2,14 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.17.0 (2026-12-01)
+
+- Discipline checks on Account & rules, from the account's own fills: trades opened within 30 minutes of a losing trade against every other trade, the median risk on the trade after a loss against the trade after a win, and the longest losing and winning runs. A comparison needs 5 trades on each side; with fewer it says so.
+- Trade replay: where the dollar difference comes from (losses avoided and wins missed by stopping, smaller and larger sizes), your largest risk against Pajoru's, and a CSV download of every decision.
+- Risk policy: a risk card, the policy in ten lines (what to risk on the first trade of a day by where the account stands, with the chance of passing), to copy as text or print on its own.
+- Desk: the loss budget, how many full losses at the recommended size fit before the daily limit and the drawdown floor.
+- Home: "Pajoru never", five things it never does, each linked to where it is checked, with the robustness study read live.
+
 ## 0.16.0 (2026-11-29)
 
 - Trade replay (`/trade-replay`, `POST /api/v1/risk/policy/replay`): an account's own closed trades, in order and with the same result in R, at the risk the policy would have advised before each one, next to what actually happened under the same rules. Before each trade the policy knows only the trades closed by then (topped up to 20 with the assumed edge) and stops when that estimate loses money after costs, as the Desk advises. Shows both equity paths against the target and floors, where each ended, the dollar difference and every decision with its reason. Labelled hypothetical. On the demo account: −$1,437 actual, −$148 at the policy's size.

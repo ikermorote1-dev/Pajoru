@@ -86,6 +86,8 @@ export default function Home() {
         </div>
       </section>
 
+      <Guarantees />
+
       <div className="grid gap-4 xl:grid-cols-[1.4fr_1fr]">
         <Panel title="Market data on this server"
           subtitle={series.data ? `${items.length} series, ${real.length} real, ${num(bars, 0)} bars` : undefined}
@@ -111,5 +113,39 @@ export default function Home() {
         </Panel>
       </div>
     </div>
+  );
+}
+
+const REPO = "https://github.com/ikermorote1-dev/Pajoru/blob/HEAD";
+const NEVER = [
+  { title: "Places an order", text: "Every call to MyFundedPerps is a GET. A read-only key is all it needs.", href: `${REPO}/docs/myfundedperps-api.md`, proof: "API guide, rule by rule" },
+  { title: "Keeps your key", text: "Sent once, held in the server's memory behind an expiring token; never on disk, in logs or in the browser.", href: `${REPO}/docs/myfundedperps-api.md`, proof: "How keys are held" },
+  { title: "Looks ahead", text: "Signals, replays and the trade replay are tested to give the same answer when the future is cut off.", href: `${REPO}/TESTING.md`, proof: "No look-ahead tests" },
+  { title: "Hides a simulation", text: "Every figure carries its status: observed, calculated, estimated or simulated.", href: `${REPO}/TESTING.md`, proof: "What each suite checks" },
+  { title: "Backs a losing edge", text: "When your trades lose after costs it says stop, not the bold bets that are the only maths left.", href: `${REPO}/CHANGELOG.md`, proof: "Changelog 0.14.0" },
+];
+
+/** What Pajoru never does, each with the place where it is checked. */
+function Guarantees() {
+  const rob = useQuery({ queryKey: ["policy-robustness"], queryFn: () => api.get<{ cells: Array<{ share_policy_at_least_fixed: number; gain: number }>; reps: number }>("/risk/policy/robustness"), staleTime: Infinity, retry: false });
+  const r = rob.data;
+  const total = r ? r.cells.length * r.reps : 0;
+  const wins = r ? Math.round(r.cells.reduce((a, c) => a + c.share_policy_at_least_fixed * r.reps, 0)) : 0;
+  return (
+    <section className="mb-10">
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="label">Pajoru never</h2>
+        {r ? <p className="text-[12px] text-ink-3">Risk policy against the best fixed risk, edge estimated from 30–120 trades: never more than 1 point behind in <span className="num text-ink">{wins} of {total}</span> simulated histories.</p> : null}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {NEVER.map((n) => (
+          <div key={n.title} className="frame flex flex-col rounded-[var(--radius-panel)] border border-line p-4">
+            <p className="text-[15px] font-semibold text-ink"><span className="mr-1.5 text-critical" aria-hidden>×</span>{n.title}</p>
+            <p className="mt-1.5 flex-1 text-[13px] leading-relaxed text-ink-2">{n.text}</p>
+            <a href={n.href} target="_blank" rel="noopener noreferrer" className="mt-3 text-[12px] text-accent hover:text-accent-strong">{n.proof} →</a>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }

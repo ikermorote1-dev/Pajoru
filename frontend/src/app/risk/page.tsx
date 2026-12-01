@@ -124,6 +124,7 @@ interface History {
   by_market: HistGroup[]; by_side: HistGroup[]; by_hour_ny: HistGroup[]; by_weekday: HistGroup[]; trades: HistTrade[];
   simulation: { levels: Level[]; best_risk_per_trade: number; best_p_pass: number; trades_per_day: number; note: string } | null;
   simulation_needs: string | null; limitations: string[];
+  discipline?: Discipline;
 }
 
 function TradingHistory({ credential, accountId }: { credential: () => Promise<string>; accountId: string }) {
@@ -153,6 +154,7 @@ function TradingHistory({ credential, accountId }: { credential: () => Promise<s
                 <Stat label="Largest realized drawdown" status="calculated" value={usd(v.max_drawdown_realized)} />
                 <Stat label="Closest to the daily floor" status="calculated" tone={v.compliance?.closest_to_daily_floor !== null && v.compliance?.closest_to_daily_floor !== undefined && v.compliance.closest_to_daily_floor < 0 ? "critical" : undefined} value={v.compliance?.closest_to_daily_floor === null || v.compliance?.closest_to_daily_floor === undefined ? "—" : usd(v.compliance.closest_to_daily_floor)} hint={`drawdown floor: closest ${v.compliance ? usd(v.compliance.closest_to_drawdown_floor) : "—"}`} />
               </Grid>
+              {v.discipline ? <DisciplinePanel d={v.discipline} /> : null}
               <Grid cols={2}>
                 <Panel title="Realized equity" subtitle="At each closing fill (open P&L between fills is not available)">
                   <LineChart yFormat={(x) => usd(x)} series={[{ id: "eq", label: "Realized equity", points: v.equity, color: SERIES[0] }]} />
@@ -389,5 +391,53 @@ function MarketTail() {
         </>
       ) : null}
     </>
+  );
+}
+
+interface Discipline {
+  trades: number; min_group: number;
+  quick_reentry: { minutes: number; count: number; mean_r: number | null; net: number; rest_mean_r: number | null; verdict: string; gap_r: number | null };
+  after_loss: { count: number; mean_r: number | null; after_win_count: number; after_win_mean_r: number | null; verdict: string; gap_r: number | null; size_ratio: number | null };
+  streaks: { longest_losing: number; longest_winning: number };
+}
+
+const rFmt = (x: number | null) => (x === null ? "—" : `${x >= 0 ? "+" : ""}${x.toFixed(2)} R`);
+function Verdict({ verdict, min }: { verdict: string; min: number }) {
+  const map: Record<string, [string, string]> = {
+    worse: ["costs you", "text-critical border-critical/40"],
+    better: ["no harm seen", "text-good border-good/40"],
+    similar: ["no clear difference", "text-ink-2 border-line-strong"],
+    too_few: [`needs ${min}+ trades each side`, "text-ink-3 border-line-strong"],
+  };
+  const [label, cls] = map[verdict] ?? [verdict, "text-ink-3 border-line-strong"];
+  return <span className={`inline-flex rounded-[3px] border px-1.5 py-0.5 text-[11px] ${cls}`}>{label}</span>;
+}
+
+/** What happens after a loss, read from the fills: the habits that end evaluations. */
+function DisciplinePanel({ d }: { d: Discipline }) {
+  const q = d.quick_reentry, a = d.after_loss;
+  const ratio = a.size_ratio;
+  return (
+    <Panel title="Discipline checks" subtitle={`What you do after a loss, from your ${d.trades} closed trades. Plain counts and averages; a comparison needs ${d.min_group} trades on each side.`}
+      actions={<span className="text-[11px] text-st-calculated">calculated</span>}>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="frame rounded-[var(--radius-panel)] border border-line p-4">
+          <div className="flex items-center justify-between gap-2"><p className="label">Back in within {q.minutes} min of a loss</p><Verdict verdict={q.verdict} min={d.min_group} /></div>
+          <p className="num mt-2 text-[26px] leading-none text-ink">{q.count}<span className="ml-1 text-sm text-ink-3">trades</span></p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">They averaged <span className="num text-ink">{rFmt(q.mean_r)}</span> ({usd(q.net)} in all), against <span className="num text-ink">{rFmt(q.rest_mean_r)}</span> for every other trade.</p>
+        </div>
+        <div className="frame rounded-[var(--radius-panel)] border border-line p-4">
+          <div className="flex items-center justify-between gap-2"><p className="label">Size after a loss</p>
+            {ratio === null ? <Verdict verdict="too_few" min={d.min_group} /> : <span className={`inline-flex rounded-[3px] border px-1.5 py-0.5 text-[11px] ${ratio > 1.2 ? "border-critical/40 text-critical" : "border-good/40 text-good"}`}>{ratio > 1.2 ? "sizing up" : "steady"}</span>}</div>
+          <p className="num mt-2 text-[26px] leading-none text-ink">{ratio === null ? "—" : `×${ratio.toFixed(2)}`}</p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">Median risk on the trade after a loss, against the trade after a win ({a.count} and {a.after_win_count} trades). Above ×1.2 means you press after losing.</p>
+        </div>
+        <div className="frame rounded-[var(--radius-panel)] border border-line p-4">
+          <div className="flex items-center justify-between gap-2"><p className="label">Trades after a loss</p><Verdict verdict={a.verdict} min={d.min_group} /></div>
+          <p className="num mt-2 text-[26px] leading-none text-ink">{rFmt(a.mean_r)}</p>
+          <p className="mt-2 text-[12.5px] leading-relaxed text-ink-2">Average after a loss, against <span className="num text-ink">{rFmt(a.after_win_mean_r)}</span> after a win. Longest runs: <span className="num text-critical">{d.streaks.longest_losing}</span> losses, <span className="num text-good">{d.streaks.longest_winning}</span> wins in a row.</p>
+        </div>
+      </div>
+    </Panel>
   );
 }

@@ -142,11 +142,14 @@ test("the risk policy solves the rules and checks itself by simulation", async (
   await expect(page.getByText("What to risk at the start of each day")).toBeVisible({ timeout: 90_000 });
   await expect(page.getByRole("img", { name: /Recommended risk per trade at the start of each day/ })).toBeVisible();
   await expect(page.getByText("Gain from adapting")).toBeVisible();
+  await expect(page.getByText("Your risk card")).toBeVisible();
+  await expect(page.getByText("at the start", { exact: true })).toBeVisible();
 });
 
 test("the demo works without a key, across pages, from a recorded sandbox account", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/");
+  await expect(page.getByText("Pajoru never")).toBeVisible();
   await page.getByRole("button", { name: /Try the demo, no key needed/ }).click();
   await page.waitForURL(/mission/);
   await expect(page.getByText(/Demo · recorded sandbox account/)).toBeVisible();
@@ -157,6 +160,16 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   await page.goto("/trade-replay");
   await expect(page.getByText("At Pajoru's size").first()).toBeVisible({ timeout: 90_000 });
   await expect(page.getByText("stop: edge so far loses").first()).toBeVisible();
+  await expect(page.getByText("Where the difference comes from")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Download CSV" })).toBeVisible();
+  // discipline checks read from the same recorded fills
+  await page.goto("/risk", { waitUntil: "networkidle" });
+  await expect(async () => {
+    await page.getByRole("button", { name: "Connect", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Analyse my trading history" })).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Analyse my trading history" }).click();
+  await expect(page.getByText("Discipline checks")).toBeVisible({ timeout: 60_000 });
   await page.goto("/policy", { waitUntil: "networkidle" });
   // the page must be hydrated before clicks count: retry until the tab is really selected
   const tab = page.getByRole("tab", { name: "My MyFundedPerps account" });

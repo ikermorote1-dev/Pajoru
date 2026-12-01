@@ -13,6 +13,7 @@ A look-ahead bug or a mis-scaled estimator still returns a believable number, so
 | Bot tester | `test_botlab.py`, `test_api_botlab.py` | Next-bar entry, stop first when a bar touches both levels, gap fills, exact commission and swap, parameter choice unaffected by test-period data, no edge found on noise. |
 | Pass map | `test_pass_map.py`, `test_api_pass_map.py` | A one-square map equals the evaluation simulator exactly; odds never fall as win rate or payoff rise; layers add up to 1; lines and the bootstrap position. |
 | Breach risk | `test_breach.py`, `test_mfp_stream.py`, `test_copilot.py`, `test_api_copilot.py` | Matches the reflection-principle probability only with the in-minute correction; a stop above the floor removes the breach; a perfect hedge can't breach; reruns are identical; the size solver stays under its target. The stream client sends the key in a header, resumes correctly and stops on 401. GET requests only. |
+| Discipline checks | `test_discipline.py` | Streaks follow the order of closing; quick re-entries after a loss are found and compared; sizing up after losses shows in the ratio; groups under 5 trades are not judged. |
 | Trade replay | `test_replay.py`, `test_api_mfp_connect.py` | Decisions never change when later trades change (no look-ahead); the policy path is the same trades resized; it stops once the trades so far lose after costs; breaches and passes are found at the trade that crossed, including a target reached exactly; trades without R are refused. |
 | Risk policy | `test_sizing.py`, `test_api_policy.py` | A fixed risk matches the evaluation simulator; the policy's value is confirmed by simulation with exact rules; a fair game reaches the optional-stopping bound 0.055/0.105; a losing game prefers bold play; fewer than 20 own trades are topped up with the assumed edge, one trade at a time, with no jump at 20; risk shrinks near the daily floor; today's state is read from a MyFundedPerps account with GET only. |
 | MyFundedPerps API guide | `test_mfp_guide.py`, `test_api_mfp_connect.py`, `test_mfp_stream.py`, `test_mfp_bot_guide.py` | Per-key GET pacing, public catalogue without the key, Retry-After with jitter, error codes and request ids, rate-limit warnings, rules from the trading policy, fill paging within budget, shared account reads, server-held keys behind tokens, stream close codes, replay de-duplication, one socket per key, and the bot's idempotent retries, reconciliation by client order id and bulk resumes. |
@@ -54,14 +55,14 @@ cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
 
 | Check | Result |
 |---|---|
-| Backend tests | 0.16.0: 396 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
+| Backend tests | 0.17.0: 400 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
 | ruff, ruff format, mypy --strict | clean |
 | Frontend lint, types, unit tests, build | clean, 15 unit tests |
-| Playwright | 32 of 32 (0.16.0) |
+| Playwright | 32 of 32 (0.17.0) |
 | `pip-audit`, `npm audit` | no known vulnerabilities (CI) |
 | Free hosting limits (0.1 CPU, 512 MB, both servers confined with cgroups) | demo flow passes: Desk readings 1.4 s after the click, next-trade risk 10 s, risk policy solve 10 s, 30 s of live refresh without errors, peak memory 212 MB. The image itself was not built here (no outbound network from containers) |
 | Docker images and the production stack (Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | built and started in CI, including an HTTPS login |
-| Accessibility (axe-core 4.10.3, WCAG 2.1 A/AA, contrast included) | 0 violations on 20 pages with the 0.15.0 colours, signed out |
+| Accessibility (axe-core 4.10.3, WCAG 2.1 A/AA, contrast included) | 0 violations on 21 pages (0.17.0), signed out |
 
 The Actions tab has the result for every commit.
 

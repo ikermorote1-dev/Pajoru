@@ -206,6 +206,8 @@ function PolicyResult({ res, v }: { res: Result<PolicyValue>; v: PolicyValue }) 
           hint={`costs ${v.fee_per_risk.toFixed(3)} R per trade`} />
       </div>
 
+      <CheatSheet v={v} />
+
       <FundingCost v={v} />
 
       <Panel className="mb-4" title="What to risk at the start of each day"
@@ -313,6 +315,44 @@ function FundingCost({ v }: { v: PolicyValue }) {
           ) : !price ? <p className="mt-3 text-xs text-ink-3">Enter the price to see the cost in dollars.</p> : null}
         </div>
       </div>
+    </Panel>
+  );
+}
+
+/** The start-of-day policy on day 1 as a short card a trader can keep next to the chart. */
+function CheatSheet({ v }: { v: PolicyValue }) {
+  const [copied, setCopied] = useState(false);
+  const eq = v.grid.equity;
+  const { target, drawdown, account_size: size } = v.inputs;
+  const levels = [-0.05, -0.04, -0.03, -0.02, -0.01, 0, 0.02, 0.04, 0.06, 0.08].filter((x) => x > -drawdown + 1e-9 && x < target - 1e-9);
+  const rows = levels.map((x) => {
+    let i = 0;
+    for (let k = 0; k < eq.length; k++) if (Math.abs(eq[k] - x) < Math.abs(eq[i] - x)) i = k;
+    return { x, risk: v.start_of_day.risk[0]?.[i] ?? null, p: v.start_of_day.p_pass[0]?.[i] ?? null };
+  });
+  const fmtX = (x: number) => (x === 0 ? "at the start" : `${x > 0 ? "+" : "−"}${(Math.abs(x) * 100).toFixed(0)}%`);
+  const fmtR = (r: number | null) => (r === null ? "—" : r === 0 ? "skip" : `${(r * 100).toFixed(2)}% · ${usd(r * size)}`);
+  const text = [
+    `Pajoru risk card · target +${(target * 100).toFixed(0)}%, floor −${(drawdown * 100).toFixed(0)}%${v.inputs.daily_loss ? `, daily −${(v.inputs.daily_loss * 100).toFixed(0)}%` : ""} · up to ${v.inputs.trades_per_day} trades a day`,
+    ...rows.map((r) => `${fmtX(r.x).padEnd(13)} risk ${fmtR(r.risk).padEnd(18)} chance of passing ${r.p === null ? "—" : `${(r.p * 100).toFixed(0)}%`}`),
+    "First trade of the day. Simulated for the edge entered; not a forecast.",
+  ].join("\n");
+  return (
+    <Panel className="print-card mb-4" title="Your risk card" subtitle="The policy in ten lines: what to risk on the first trade of a day, by where the account stands. Keep it next to the chart."
+      actions={<>
+        <Button size="sm" onClick={async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setCopied(false); } }}>{copied ? "Copied" : "Copy as text"}</Button>
+        <Button size="sm" variant="ghost" onClick={() => window.print()}>Print</Button>
+      </>}>
+      <div className="grid gap-x-8 gap-y-0 sm:grid-cols-2">
+        {rows.map((r) => (
+          <div key={r.x} className="flex items-baseline justify-between gap-3 border-b border-line/70 py-2">
+            <span className={`num text-[13px] ${r.x === 0 ? "text-ink" : r.x > 0 ? "text-good" : "text-critical"}`}>{fmtX(r.x)}</span>
+            <span className="num text-[15px] text-accent">{fmtR(r.risk)}</span>
+            <span className="num w-14 text-right text-[12px] text-ink-3">{r.p === null ? "—" : `${(r.p * 100).toFixed(0)}%`}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11.5px] text-ink-3">Equity against the starting balance · risk on the first trade of the day · chance of passing from there. Simulated for the edge entered; not a forecast.</p>
     </Panel>
   );
 }

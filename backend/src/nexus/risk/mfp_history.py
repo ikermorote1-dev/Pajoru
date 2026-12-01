@@ -326,6 +326,12 @@ def history(
     return summarise_account(load_account(client, resolved, risk_amount=risk_amount), seed=seed)
 
 
+def _discipline(trades: list[RoundTrip]) -> dict[str, Any]:
+    from nexus.risk.discipline import discipline
+
+    return discipline(trades)
+
+
 def summarise_account(data: AccountData, *, seed: int = 1) -> dict[str, Any]:
     account, params, fills, trades, basis = data.account, data.params, data.fills, data.trades, data.r_basis
     start = float(account["starting_balance"])
@@ -397,6 +403,7 @@ def summarise_account(data: AccountData, *, seed: int = 1) -> dict[str, Any]:
             for t in sorted(trades, key=lambda t: t.closed_at, reverse=True)[:200]
         ],
         "simulation": simulation,
+        "discipline": _discipline(trades),
         "simulation_needs": None
         if simulation
         else f"at least {MIN_TRADES_FOR_SIMULATION} closed trades with an R value",

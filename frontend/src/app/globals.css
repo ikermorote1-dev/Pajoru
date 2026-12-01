@@ -202,3 +202,13 @@ main :where(p, li, span, small, td) > a {
   text-decoration-thickness: 1px;
   text-underline-offset: 2px;
 }
+
+/* "Print" on the risk card prints the card alone, black on white. */
+@media print {
+  body:has(.print-card) * { visibility: hidden; }
+  body:has(.print-card) .print-card,
+  body:has(.print-card) .print-card * { visibility: visible; color: #000 !important; background: #fff !important; box-shadow: none !important; }
+  body:has(.print-card) .print-card { position: absolute; inset: 0 auto auto 0; width: 100%; border-color: #999 !important; }
+  body:has(.print-card) .print-card button { display: none; }
+  body::before { display: none; }
+}
