@@ -4,6 +4,8 @@
 
 **Repository:** https://github.com/ikermorote1-dev/Pajoru (Apache 2.0)
 
+**Demo video (1:46, no sound):** https://github.com/ikermorote1-dev/Pajoru/blob/HEAD/docs/demo/pajoru-demo.mp4
+
 ## In one paragraph
 
 Pajoru is a set of risk tools for traders on MyFundedPerps evaluation accounts. It reads the account through the official REST API, read-only (`GET` requests only, the key is never stored), and answers three questions that decide whether an evaluation passes: how likely am I to hit today's loss limit before the reset, how much should I risk on the next trade from where I stand, and what win rate and payoff do these rules actually require.

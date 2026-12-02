@@ -18,6 +18,8 @@ An evaluation is lost to its rules as often as to bad trades: one bad run on the
 - **It holds when you only estimate your edge.** In 240 simulated trader histories (30 to 120 trades each), the policy was never more than 1 point behind the best fixed risk chosen from the same trades, and was ahead by +9 to +23 points on average.
 - **The breach forecast is calibrated.** On 2,000 out-of-sample situations it scores Brier 0.119 and AUC 0.891; when it says 25 %, the floor was touched 26 % of the time.
 
+**Watch the 1:46 demo:** [docs/demo/pajoru-demo.mp4](docs/demo/pajoru-demo.mp4) (the real app on the demo account: Desk, pre-trade gate, trade replay, risk policy, discipline checks, MCP).
+
 **Try it in a minute:** open **[pajoru.onrender.com](https://pajoru.onrender.com)** and press **Try the demo** (free hosting: the first visit after a quiet spell can take about a minute to wake up). It replays a real MyFundedPerps sandbox account recorded on 29 November 2026, so every page works without a key; prices stay live. With your own account, paste a read-only key once: the server holds it and every page uses the same connection.
 
 Pajoru never places orders, labels every simulated number as simulated, and is not investment advice.
