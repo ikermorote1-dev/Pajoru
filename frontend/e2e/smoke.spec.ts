@@ -156,6 +156,10 @@ test("the demo works without a key, across pages, from a recorded sandbox accoun
   // the Today strip: room, breach risk, next-trade risk and chance of passing, without pressing anything
   await expect(page.getByText("Room left today")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByText(/your \d+ trades \+ \d+ assumed \(42% wins, payoff 1\.8\) lose [\d.]+ R a trade after costs/)).toBeVisible({ timeout: 90_000 });
+  // the pre-trade gate blocks: the recorded trades lose after costs
+  await page.getByRole("button", { name: "Check order" }).click();
+  await expect(page.getByText("BLOCK", { exact: true })).toBeVisible({ timeout: 90_000 });
+  await expect(page.getByText(/Edge after costs\./)).toBeVisible();
   // trade replay starts on its own with the connected demo account
   await page.goto("/trade-replay");
   await expect(page.getByText("At Pajoru's size").first()).toBeVisible({ timeout: 90_000 });

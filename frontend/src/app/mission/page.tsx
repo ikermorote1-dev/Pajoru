@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { makePacer } from "@/lib/pace";
@@ -134,6 +134,7 @@ export default function MissionControl() {
         <LossBudget v={v} sized={sized} />
         <Link href="/trade-replay" className="hover:text-accent">What would these sizes have done to your past trades? Trade replay →</Link>
       </div>
+      <OrderGate markets={v.markets ?? []} credential={mfp.credential} />
       <div className="mt-2 grid grid-cols-1 gap-2 xl:grid-cols-12">
         <Box title="Chance of hitting the limit today" tag="simulated" tagTone="text-st-simulated" className="xl:col-span-3">
           <div className="flex justify-center"><RiskGauge p={v.breach.p} se={v.breach.se} lowerBound={v.breach.complete === false} label="Breach probability before the reset" /></div>
@@ -323,5 +324,87 @@ function LossBudget({ v, sized }: { v: CopilotView; sized: Sized | undefined }) 
       at {usd(risk)} a trade: <span className="num text-ink">{daily ?? "—"}</span> full losses before the daily limit
       {dd !== null ? <>, <span className="num text-ink">{dd}</span> before the drawdown floor</> : null}
     </span>
+  );
+}
+
+interface GateCheck { id: string; label: string; status: "pass" | "fail" | "resize"; detail: string }
+interface GateOut {
+  gate: { decision: "GO" | "RESIZE" | "BLOCK"; size: number; suggested_size: number | null; loss_at_suggested: number | null; headline: string; checks: GateCheck[] };
+  order: { market_id: string; side: string; price: number; stop: number | null };
+  breach: { limit: number; p_without: number; p_with_order: number | null; max_size: number | null };
+}
+const DECISION: Record<string, { cls: string; frame: string; text: string }> = {
+  GO: { cls: "text-good", frame: "border-good/40", text: "send it as it is" },
+  RESIZE: { cls: "text-accent", frame: "border-accent/50", text: "place a smaller size" },
+  BLOCK: { cls: "text-critical", frame: "border-critical/50", text: "do not place this order" },
+};
+const MARK: Record<string, [string, string]> = { pass: ["✓", "text-good"], fail: ["✕", "text-critical"], resize: ["↓", "text-accent"] };
+
+/** One verdict for an order before it is sent: the same check bots and AI agents call (API and MCP). */
+function OrderGate({ markets, credential }: { markets: Array<{ market_id: string; symbol: string | null }>; credential: () => Promise<string> }) {
+  const [market, setMarket] = useState("binance|BTCUSDT");
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [size, setSize] = useState("0.05");
+  const [stopPct, setStopPct] = useState("1.5");
+  const [limit, setLimit] = useState("5");
+  const [limitsOnly, setLimitsOnly] = useState(false);
+  const check = useMutation({
+    mutationFn: async () => api.post<GateOut>("/risk/gate", {
+      api_key: await credential(), mode: limitsOnly ? "limits" : "full", breach_limit: Number(limit) / 100,
+      order: { market_id: market, side, size: Number(size), ...(stopPct ? { stop_pct: Number(stopPct) } : {}) },
+    }),
+  });
+  const g = check.data?.gate;
+  const d = g ? DECISION[g.decision] : null;
+  const options = markets.length ? markets : [{ market_id: "binance|BTCUSDT", symbol: "BTC" }];
+  const field = "h-8 rounded-[3px] border border-line-strong bg-bg/60 px-2 text-[13px] text-ink outline-none focus:border-accent";
+  return (
+    <section className="frame mt-2 rounded-[var(--radius-panel)] border border-line px-4 py-3" aria-label="Pre-trade gate">
+      <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+        <div className="mr-2 min-w-[180px]">
+          <p className="label">Pre-trade gate</p>
+          <p className="mt-0.5 text-[12px] text-ink-3">GO, RESIZE or BLOCK before you send it</p>
+        </div>
+        <label className="flex flex-col gap-1"><span className="label">Market</span>
+          <select className={`${field} w-40`} value={market} onChange={(e) => setMarket(e.target.value)}>
+            {options.map((m) => <option key={m.market_id} value={m.market_id}>{m.symbol ?? m.market_id}</option>)}
+          </select></label>
+        <div className="flex flex-col gap-1"><span className="label">Side</span>
+          <div className="flex rounded-[3px] border border-line-strong p-0.5" role="group" aria-label="Side">
+            {(["buy", "sell"] as const).map((s) => (
+              <button key={s} type="button" aria-pressed={side === s} onClick={() => setSide(s)}
+                className={`rounded-[2px] px-3 py-1 text-[12px] ${side === s ? (s === "buy" ? "bg-good/15 text-good" : "bg-critical/15 text-critical") : "text-ink-3 hover:text-ink"}`}>{s}</button>
+            ))}
+          </div></div>
+        <label className="flex flex-col gap-1"><span className="label">Size</span><input className={`${field} w-24`} type="number" min={0} step="any" value={size} onChange={(e) => setSize(e.target.value)} /></label>
+        <label className="flex flex-col gap-1"><span className="label">Stop, % away</span><input className={`${field} w-24`} type="number" min={0} step="any" value={stopPct} onChange={(e) => setStopPct(e.target.value)} placeholder="none" /></label>
+        <label className="flex flex-col gap-1"><span className="label">Breach limit %</span><input className={`${field} w-20`} type="number" min={1} max={50} value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+        <label className="mb-1.5 flex items-center gap-1.5 text-[12px] text-ink-2"><input type="checkbox" checked={limitsOnly} onChange={(e) => setLimitsOnly(e.target.checked)} />limits only</label>
+        <Button size="sm" variant="primary" disabled={check.isPending || !(Number(size) > 0)} onClick={() => check.mutate()}>{check.isPending ? "Checking…" : "Check order"}</Button>
+        <a href="https://github.com/ikermorote1-dev/Pajoru/blob/HEAD/README.md#pre-trade-gate" target="_blank" rel="noopener noreferrer" className="mb-1.5 ml-auto text-[11.5px] text-ink-3 hover:text-accent">Same check for bots and AI agents (API, MCP) →</a>
+      </div>
+      {check.isError ? <div className="mt-3"><ErrorState error={check.error} /></div> : null}
+      {g && d ? (
+        <div className={`mt-3 grid gap-3 rounded-[3px] border ${d.frame} bg-bg/40 p-3 md:grid-cols-[220px_1fr]`}>
+          <div>
+            <p className={`num text-[34px] font-semibold leading-none tracking-[-0.02em] ${d.cls}`}>{g.decision}</p>
+            <p className="mt-1 text-[12px] text-ink-3">{d.text}</p>
+            {g.decision === "RESIZE" && g.suggested_size !== null ? <p className="mt-2 text-[13px] text-ink">size <span className="num text-accent">{g.suggested_size}</span>{g.loss_at_suggested !== null ? <span className="text-ink-3"> · {usd(g.loss_at_suggested)} at the stop</span> : null}</p> : null}
+          </div>
+          <div>
+            <p className="text-[13px] leading-relaxed text-ink">{g.headline}</p>
+            <ul className="mt-2 grid gap-x-6 gap-y-1 lg:grid-cols-2">
+              {g.checks.map((c) => (
+                <li key={c.id} className="flex gap-2 text-[12px] leading-snug text-ink-2">
+                  <span className={`num w-3 shrink-0 ${MARK[c.status][1]}`} aria-label={c.status}>{MARK[c.status][0]}</span>
+                  <span><span className="text-ink">{c.label}.</span> {c.detail}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11px] text-st-simulated">Simulated check of the order against your limits and the policy; not a forecast of the trade.</p>
+          </div>
+        </div>
+      ) : null}
+    </section>
   );
 }

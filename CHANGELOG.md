@@ -2,6 +2,14 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.18.0 (2026-12-02)
+
+- Pre-trade gate (`POST /api/v1/risk/gate`): one verdict for an order before it is sent, GO, RESIZE or BLOCK, from six checks (stop attached, room left today, edge after costs, the policy's skip, the breach chance with the order against the trader's limit, the size against the policy), each with its numbers and the suggested size. `mode: "limits"` keeps the stop, room and breach checks. On a losing edge the policy's maximum bet is never used to size.
+- On the Desk: a gate panel under the readings.
+- MCP server (`sdk/mcp/pajoru_mcp.py`): `check_order`, `account_today`, `find_market` and `trade_replay` for AI agents, with instructions to check every order first. Works with mcp 1.x and 2.x; tested end to end with an in-memory MCP client.
+- Sandbox bot: `--gate URL` checks every entry first, resizes on RESIZE, skips on BLOCK and fails closed.
+- Demo mode: orders can be tested on Breach risk and the gate (markets map to the live public price feed; the recording has no MyFundedPerps quotes).
+
 ## 0.17.0 (2026-12-01)
 
 - Discipline checks on Account & rules, from the account's own fills: trades opened within 30 minutes of a losing trade against every other trade, the median risk on the trade after a loss against the trade after a win, and the longest losing and winning runs. A comparison needs 5 trades on each side; with fewer it says so.

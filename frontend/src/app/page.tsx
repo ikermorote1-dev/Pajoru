@@ -59,6 +59,9 @@ export default function Home() {
             )}
             <Link href="/mission" className="rounded-[3px] border border-line-strong bg-surface/60 px-4 py-2.5 text-sm font-medium text-ink hover:border-accent/60">{mfp.held ? "Size the next trade" : "Connect my account"}</Link>
           </div>
+          <p className="mt-5 max-w-xl border-l-2 border-accent/60 pl-3 text-[13.5px] leading-relaxed text-ink-2">
+            <span className="text-ink">Before every order, one answer: GO, RESIZE or BLOCK.</span> The same pre-trade gate runs on the Desk, inside your bot and as an MCP tool your AI agent calls first.
+          </p>
           {!mfp.held ? <p className="mt-2 text-xs text-ink-3">The demo replays a real MyFundedPerps sandbox account recorded on 29 November 2026; prices stay live.</p> : null}
           {model && c ? (
             <dl className="mt-9 grid max-w-xl grid-cols-3 gap-4 border-t border-line pt-5">

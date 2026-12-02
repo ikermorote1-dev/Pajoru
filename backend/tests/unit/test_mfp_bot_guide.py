@@ -105,3 +105,75 @@ def test_bulk_close_is_repeated_with_the_same_key(bot: ModuleType, monkeypatch: 
     out = bot.bulk(bot.Api(bot.SANDBOX), "/v1/accounts/a1/close-all-positions")
     assert out["data"]["status"] == "completed" and len(sent) == 3
     assert len({s["headers"]["Idempotency-Key"] for s in sent}) == 1
+
+
+class _Api:
+    def __init__(self) -> None:
+        self.calls: list[str] = []
+
+    def call(self, method: str, path: str, body: Any = None, *, idem: bool = False) -> dict[str, Any]:
+        self.calls.append(f"{method} {path}")
+        quote = {"fillable": True, "estimated_fill_price": 100.0, "ask": 100.0, "bid": 99.9, "mid": 99.95, "fee_bps": 3}
+        return {"data": quote}
+
+
+class _Gate:
+    def __init__(self, reply: Any) -> None:
+        self.reply = reply
+        self.seen: list[tuple[Any, ...]] = []
+
+    def check(self, *args: Any) -> dict[str, Any]:
+        self.seen.append(args)
+        if isinstance(self.reply, Exception):
+            raise self.reply
+        return dict(self.reply)
+
+
+def gated_bot(bot: ModuleType, gate: Any) -> Any:
+    b = object.__new__(bot.Bot)
+    b.api, b.dry, b.gate, b.acct = _Api(), True, gate, "acc1"
+    b.blocked, b.state, b.last_margin = {}, {}, 0.0
+    m = {
+        "symbol": "BTC",
+        "min_size": 0.001,
+        "size_step": 0.001,
+        "size_decimals": 3,
+        "max_leverage": 5,
+        "min_notional": 10.0,
+        "tick_size": 0.1,
+    }
+    b.universe = {"binance|BTCUSDT": m}
+    return b
+
+
+def enter(b: Any) -> float:
+    day, mid = "2026-12-02", "binance|BTCUSDT"
+    return float(b.enter(day, mid, 1, atr=2.0, equity=100_000.0, free=2_000.0, available=50_000.0))
+
+
+def test_gate_block_places_nothing(bot: ModuleType) -> None:
+    gate = _Gate({"decision": "BLOCK", "suggested_size": None, "headline": "Do not place it: edge"})
+    b = gated_bot(bot, gate)
+    assert enter(b) == 0.0 and gate.seen and b.blocked == {"binance|BTCUSDT": "2026-12-02"}
+
+
+def test_gate_resize_sends_the_smaller_size(bot: ModuleType) -> None:
+    free = gated_bot(bot, None)
+    full = enter(free)
+    gate = _Gate({"decision": "RESIZE", "suggested_size": 0.5, "headline": "Place 0.5"})
+    b = gated_bot(bot, gate)
+    worst = enter(b)
+    size_asked = gate.seen[0][3]
+    assert size_asked > 0.5 and 0 < worst < full
+    assert worst == pytest.approx(full * 0.5 / size_asked, rel=1e-6)
+
+
+def test_gate_fails_closed(bot: ModuleType) -> None:
+    b = gated_bot(bot, _Gate(RuntimeError("down")))
+    assert enter(b) == 0.0
+
+
+def test_gate_url_must_be_https_or_local(bot: ModuleType) -> None:
+    with pytest.raises(ValueError):
+        bot.PajoruGate("http://pajoru.example.com", "fp_test_x")
+    assert bot.PajoruGate("http://localhost:8000", "fp_test_x").base == "http://localhost:8000/api/v1"

@@ -683,6 +683,91 @@ def mfp_copilot_what_if(body: WhatIfIn, principal: ReadPrincipal, services: Serv
     return _copilot(body, principal, services, body.order, body.target)
 
 
+class GateOrderIn(CopilotOrderIn):
+    size: float = Field(gt=0, description="size you are about to send")
+
+
+class GateIn(CopilotIn):
+    order: GateOrderIn
+    breach_limit: float = Field(
+        default=0.05, gt=0, lt=1, description="largest breach chance before the reset you accept"
+    )
+    win_rate: float = Field(default=0.42, gt=0, lt=1, description="assumed edge while under 20 trades")
+    payoff: float = Field(default=1.8, gt=0, le=20)
+    trades_per_day: int = Field(default=3, ge=1, le=10)
+    mode: str = Field(default="full", pattern="^(full|limits)$", description="limits: stop, room and breach only")
+
+
+@router.post("/gate", summary="Pre-trade gate: GO, RESIZE or BLOCK for an order, with the reasons")
+def pre_trade_gate(body: GateIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
+    from nexus.risk import gate
+
+    view = _copilot(body, principal, services, body.order, body.breach_limit)
+    w = view.get("what_if")
+    if not w:
+        raise ValidationFailed("no one-minute price history for this market, so the order cannot be simulated")
+    pol: dict[str, Any] = (
+        {}
+        if body.mode == "limits"
+        else policy_route(
+            PolicyIn(
+                mfp=MfpHistoryIn(api_key=body.api_key, account_id=body.account_id),
+                win_rate=body.win_rate,
+                payoff=body.payoff,
+                trades_per_day=body.trades_per_day,
+                days=30,
+                n_paths=2_000,
+            ),
+            principal,
+            s,
+            services,
+        )["value"]
+    )
+    now = pol.get("now") or {}
+    acc = pol.get("account") or {}
+    result = gate.verdict(
+        size=body.order.size,
+        loss_at_stop=w.get("loss_at_stop"),
+        room=float(view["account"]["room"]),
+        p_without=float(w["p_without"]),
+        p_with_order=w.get("p_with_order"),
+        max_size=w.get("max_size"),
+        breach_limit=body.breach_limit,
+        policy_state=now.get("state"),
+        policy_risk_usd=now.get("risk_usd"),
+        edge_after_costs_r=pol.get("expectancy_after_costs_r"),
+        own_trades=int(acc.get("trades") or 0),
+        assumed_trades=int(acc.get("assumed_trades") or 0),
+    )
+    return {
+        "status": "simulated",
+        "method_id": "risk.pre_trade_gate",
+        "gate": result,
+        "order": {k: w.get(k) for k in ("market_id", "side", "price", "stop", "take")} | {"size": body.order.size},
+        "breach": {
+            "limit": body.breach_limit,
+            "p_without": w["p_without"],
+            "p_with_order": w.get("p_with_order"),
+            "max_size": w.get("max_size"),
+        },
+        "policy": {
+            "state": now.get("state"),
+            "risk": now.get("risk"),
+            "risk_usd": now.get("risk_usd"),
+            "edge_after_costs_r": pol.get("expectancy_after_costs_r"),
+        },
+        "account": {
+            "environment": view.get("environment"),
+            "room": view["account"]["room"],
+            "minutes_to_reset": view["account"]["minutes_to_reset"],
+            "demo_recorded_at": view.get("demo_recorded_at"),
+        },
+        "warnings": [
+            "Simulated: a check of the order against your limits and the policy, not a forecast of the trade."
+        ],
+    }
+
+
 @router.get("/copilot/calibration", summary="Out-of-sample calibration report of the Risk Copilot")
 def copilot_calibration(_: ReadPrincipal) -> dict[str, Any]:
     import json

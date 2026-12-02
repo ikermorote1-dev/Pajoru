@@ -44,6 +44,8 @@ With a win rate 5 points lower than assumed, the policy still passes 39.0 % agai
 
 When it said 25 %, the floor was touched 26 % of the time.
 
+**Pre-trade gate (Desk, `POST /risk/gate`, MCP, bot).** One verdict before an order is sent: GO, RESIZE or BLOCK, from six checks with their numbers (stop, today's room, edge after costs, the policy, the breach chance with the order, the size against the policy). The same check is an MCP tool for AI agents (`sdk/mcp/pajoru_mcp.py`, with instructions to check every order first) and a `--gate` flag for the sandbox bot, which fails closed. Pajoru becomes the risk layer other tools call, not one more dashboard.
+
 **Pass map (`/pass-map`).** This heatmap shows the chance of passing at every win rate and payoff, under the plan's rules. It marks the break-even line and the line the rules demand, and places your own trades on the map with a bootstrap cloud.
 
 **Trader card (`/card`).** It summarises an account on one 1200 × 630 image built from its fills. The example below is the sandbox account traded by the demo bot (17 trades): it loses money after commissions, and the card shows a simulated 0 % chance of passing rather than a flattering number.
@@ -66,7 +68,7 @@ docker compose up -d --build && docker compose --profile demo run --rm seed
 open http://localhost:3000
 ```
 
-On every push CI runs lint, strict typing, the backend tests (400 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 32 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
+On every push CI runs lint, strict typing, the backend tests (417 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 32 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
 
 ## Limits, stated plainly
 

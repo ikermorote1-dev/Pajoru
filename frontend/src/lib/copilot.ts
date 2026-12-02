@@ -24,6 +24,8 @@ export interface CopilotView {
   rate_warning?: { warning: string; seconds_ago: number } | null;
   data: { prices: string; history_minutes: number | null; minute_volatility: Record<string, number> };
   correlation: { markets: string[]; matrix: number[][] } | null;
+  /** MyFundedPerps markets the account can trade */
+  markets?: Array<{ market_id: string; symbol: string | null }>;
   trace: Array<{ step: string; ms: number; at_ms: number; detail: string }>;
   notes: string[];
   computed_at: number;

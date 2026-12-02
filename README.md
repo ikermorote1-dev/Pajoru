@@ -10,6 +10,8 @@ An evaluation is lost to its rules as often as to bad trades: one bad run on the
 | How much should I risk on the next trade? | Risk policy | The exact risk, in % and dollars, from your equity, today's result and the days left |
 | What do the rules actually require? | Pass map | The win rate and payoff your plan demands, and where your own trades put you |
 
+**And before every order, one answer:** the [pre-trade gate](#pre-trade-gate) says GO, RESIZE or BLOCK, with the reasons. It runs on the Desk, behind the API, inside the sandbox bot and as an MCP tool for AI agents, so Pajoru is the risk layer other tools call, not one more dashboard.
+
 **The evidence, not promises:**
 
 - **Sizing alone changes the odds.** With the same edge (42 % win rate, payoff 1.8) on the Signature rules, risking a fixed 0.75 % passes 52.5 % of the time; following the risk policy passes 71.2 %.
@@ -26,7 +28,7 @@ Pajoru never places orders, labels every simulated number as simulated, and is n
 
 For your evaluation:
 
-- **Desk** (`/mission`): four numbers on top, refreshed on their own: how much you can still lose today, the chance of hitting that limit before the reset, what to risk on the next trade (in % and dollars) and your chance of passing from here. It uses your own trades from the first one, and if they lose money after costs it tells you to stop instead of giving a size. Below them: equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
+- **Desk** (`/mission`): the pre-trade gate (GO, RESIZE or BLOCK for an order before you send it), and four numbers on top, refreshed on their own: how much you can still lose today, the chance of hitting that limit before the reset, what to risk on the next trade (in % and dollars) and your chance of passing from here. It uses your own trades from the first one, and if they lose money after costs it tells you to stop instead of giving a size. Below them: equity, room to each floor, open positions and the chance of breaching before the reset, refreshed every 5 seconds. Below it, from the account's own fills: P&L since the start and today, fill activity by market and hour, markets ranked by your edge (t-statistic), recent fills, a Kalman filter on R that shows whether the edge is changing, exposure through time, and the risk policy's chance of passing after each trade.
 - **Breach risk** (`/copilot`): the same estimate step by step, with a "what if I add this order" check and the largest size that keeps the risk under your limit.
 - **Trade replay** (`/trade-replay`): your own past trades, same order and same result in R, at the size Pajoru would have advised before each one, knowing only the trades closed by then. Both equity paths against the rules, where each ended, where the dollar difference comes from, and a CSV of every decision. Hypothetical, and labelled so.
 - **Risk policy** (`/policy`): how much to risk on the next trade given your equity, today's result and the days left, solved exactly for the plan's rules. It also prices the evaluation: attempts and expected cost to get funded with the policy and with a fixed risk, and what the key's accounts have cost and paid out (`GET /v1/account-summary`).
@@ -41,6 +43,43 @@ Research pages, out of the menu and still reachable by URL:
 
 - **Backtests** (`/quant`): walk-forward tests with deflated Sharpe ratios and probability of overfitting.
 - **Volatility & regimes**, **Correlations**, **Replay**, **Scenarios**, **Events**, **Investigator**: analysis pages on stored market data. Replay never shows a bar after the cursor.
+
+## Pre-trade gate
+
+One check before an order is sent, with one answer: **GO**, **RESIZE** (to a size it gives) or **BLOCK**, and every reason with its numbers. The same check runs on the Desk, behind an API, inside the sandbox bot and as an MCP tool, so a person, a bot and an AI agent all ask the same question before they trade.
+
+| Check | Fails when | Then |
+|---|---|---|
+| Stop attached | the order has no stop, so its loss is not capped | BLOCK |
+| Room left today | a stop-out alone would take today's room to the floor | BLOCK |
+| Edge after costs | the trades so far lose money after costs (fewer than 20 are topped up with a stated edge) | BLOCK |
+| Risk policy | the policy advises skipping from where the account stands | BLOCK |
+| Breach before the reset | with the order, the simulated chance of touching the floor before midnight New York is above your limit | RESIZE to the largest size under it, or BLOCK |
+| Size against the policy | the loss at the stop is more than 25 % above the policy's risk | RESIZE to the policy's risk |
+
+![Pre-trade gate](docs/screenshots/pre-trade-gate.jpg)
+
+`mode: "limits"` keeps only the stop, room and breach checks. On the demo account every order is blocked: its 17 recorded trades lose 0.23 R a trade after costs.
+
+**API**
+
+```bash
+TOKEN=$(curl -s -X POST https://pajoru.onrender.com/api/v1/risk/mfp/connect -H 'content-type: application/json' \
+  -d '{"api_key":"demo"}' | jq -r .connection)
+curl -s -X POST https://pajoru.onrender.com/api/v1/risk/gate -H 'content-type: application/json' \
+  -d "{\"api_key\":\"$TOKEN\",\"order\":{\"market_id\":\"binance|BTCUSDT\",\"side\":\"buy\",\"size\":0.05,\"stop_pct\":2}}" | jq .gate
+```
+
+**AI agents (MCP).** [`sdk/mcp/pajoru_mcp.py`](sdk/mcp/pajoru_mcp.py) is a one-file MCP server with four tools: `check_order`, `account_today`, `find_market` and `trade_replay`. Its instructions tell the agent to call `check_order` before any order and to respect BLOCK and RESIZE. It cannot trade.
+
+```json
+{"mcpServers": {"pajoru": {"command": "python", "args": ["/path/to/sdk/mcp/pajoru_mcp.py"],
+  "env": {"PAJORU_URL": "https://pajoru.onrender.com", "MFP_API_KEY": "fp_test_..."}}}}
+```
+
+Install with `pip install "mcp>=1.20" httpx`. Without `MFP_API_KEY` it uses the demo account.
+
+**Bots.** `python bots/mfp_bot.py --gate https://pajoru.onrender.com` asks the gate before every entry: it skips on BLOCK, sends the suggested size on RESIZE, and places nothing when the gate cannot answer (it fails closed).
 
 ## Trade replay
 

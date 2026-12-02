@@ -212,8 +212,16 @@ class CopilotSession:
         market = self.markets.get(market_id)
         if market is None:
             raise ValidationFailed(f"unknown market {market_id}")
-        mid = self.quote_mid(market_id)
         mids = self.mids()
+        if getattr(self.client, "demo", False):
+            # the demo recording has no MyFundedPerps quotes; its prices are the live public feed anyway
+            for coin in hl_candidates(market):
+                if coin in mids:
+                    with _MAPPING_LOCK:
+                        _MAPPING[market_id] = coin
+                    return coin
+            raise ValidationFailed(f"no public price feed for {market.get('symbol')}")
+        mid = self.quote_mid(market_id)
         for coin in hl_candidates(market):
             if coin in mids and 0.97 <= mids[coin] / mid <= 1.03:
                 with _MAPPING_LOCK:

@@ -140,3 +140,20 @@ def test_demo_replay_resizes_the_recorded_trades_without_look_ahead(api: Ctx) ->
     assert any(t["policy_reason"] == "stop: losing edge" for t in v["trades"])
     assert v["policy"]["equity_usd"] > v["actual"]["equity_usd"]
     assert v["difference_usd"] == v["policy"]["equity_usd"] - v["actual"]["equity_usd"]
+
+
+def test_demo_gate_blocks_on_the_recorded_accounts_losing_edge(api: Ctx, monkeypatch: pytest.MonkeyPatch) -> None:
+    from nexus.risk import copilot
+
+    from ..unit.test_copilot import FakeFeed
+
+    monkeypatch.setattr(copilot, "HyperliquidFeed", lambda *a, **kw: FakeFeed({"BTC": 90_000.0, "ETH": 3_000.0}))
+    token = api.post("/api/v1/risk/mfp/connect", json={"api_key": "demo"}).json()["connection"]
+    order = {"market_id": "binance|BTCUSDT", "side": "buy", "size": 0.05, "stop_pct": 2}
+    r = api.post("/api/v1/risk/gate", json={"api_key": token, "order": order})
+    assert r.status_code == 200, r.text
+    g = r.json()["gate"]
+    assert g["decision"] == "BLOCK"
+    assert {c["id"]: c["status"] for c in g["checks"]}["edge"] == "fail"
+    limits = api.post("/api/v1/risk/gate", json={"api_key": token, "order": order, "mode": "limits"}).json()["gate"]
+    assert limits["decision"] in ("GO", "RESIZE") and not any(c["id"] == "edge" for c in limits["checks"])

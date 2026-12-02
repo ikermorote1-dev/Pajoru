@@ -167,6 +167,56 @@ class Api:
         return self.request(method, path, body, idem_key=str(uuid.uuid4()) if idem else None)[1]
 
 
+class PajoruGate:
+    """Asks a Pajoru server before every entry (POST /api/v1/risk/gate): GO, RESIZE or BLOCK.
+
+    Fails closed: when the gate cannot answer, the bot does not place the order. The key goes to the Pajoru
+    server once (POST /risk/mfp/connect), which holds it and answers with a token.
+    """
+
+    def __init__(self, base: str, key: str, breach_limit: float = 0.05) -> None:
+        self.base = base.rstrip("/") + "/api/v1"
+        local = self.base.startswith(("http://127.0.0.1", "http://localhost"))
+        if not (self.base.startswith("https://") or local):
+            raise ValueError("the gate URL must be HTTPS (or http://localhost for a local Pajoru)")
+        self.key, self.limit = key, breach_limit
+        self.token: str | None = None
+
+    def _post(self, path: str, body: dict) -> tuple[int, dict]:
+        req = urllib.request.Request(  # noqa: S310 (scheme checked in __init__)
+            self.base + path,
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json", "Accept": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:  # noqa: S310 (scheme checked in __init__)
+                return r.status, json.loads(r.read() or b"{}")
+        except urllib.error.HTTPError as e:
+            try:
+                return e.code, json.loads(e.read() or b"{}")
+            except ValueError:
+                return e.code, {}
+
+    def check(self, account_id: str, market_id: str, side: str, size: float, stop: float) -> dict:
+        for _ in range(2):
+            if self.token is None:
+                status, out = self._post("/risk/mfp/connect", {"api_key": self.key})
+                if status >= 400:
+                    raise RuntimeError(f"gate connect -> {status} {str(out)[:200]}")
+                self.token = out["connection"]
+            order = {"market_id": market_id, "side": side, "size": size, "stop": stop}
+            body = {"api_key": self.token, "account_id": account_id, "order": order, "breach_limit": self.limit}
+            status, out = self._post("/risk/gate", body)
+            if status == 401:  # the token expired: connect again once
+                self.token = None
+                continue
+            if status >= 400:
+                raise RuntimeError(f"gate -> {status} {str(out)[:200]}")
+            return dict(out["gate"])
+        raise RuntimeError("gate: the connection was refused twice")
+
+
 def q(market_id: str) -> str:
     return urllib.request.quote(market_id, safe="")
 
@@ -207,8 +257,15 @@ def signal(cs: list[dict]) -> tuple[int, float, float]:
 
 
 class Bot:
-    def __init__(self, api: Api, dry_run: bool, until_closed: int | None = None, deadline_hours: float = 12.0) -> None:
-        self.api, self.dry = api, dry_run
+    def __init__(
+        self,
+        api: Api,
+        dry_run: bool,
+        until_closed: int | None = None,
+        deadline_hours: float = 12.0,
+        gate: PajoruGate | None = None,
+    ) -> None:
+        self.api, self.dry, self.gate = api, dry_run, gate
         self.until_closed = until_closed
         self.deadline = time.time() + deadline_hours * 3600
         accts = [a for a in api.call("GET", "/v1/accounts")["data"] if a["status"] == "active"]
@@ -467,6 +524,27 @@ class Bot:
             "take_profit_price": round_to(px + side * 2 * stop_dist, m["tick_size"]),
             "client_order_id": f"mfpbot-{uuid.uuid4().hex[:16]}",
         }
+        if self.gate is not None:
+            try:
+                g = self.gate.check(self.acct, mid, order["side"], size, order["stop_loss_price"])
+            except Exception as exc:  # fail closed: no answer, no order
+                log("gate_unavailable", market=m["symbol"], error=str(exc)[:200])
+                return 0.0
+            if g["decision"] == "BLOCK":
+                log("gate_block", market=m["symbol"], size=size, reason=g["headline"])
+                self.blocked[mid] = day
+                return 0.0
+            if g["decision"] == "RESIZE":
+                steps = math.floor(float(g["suggested_size"]) / m["size_step"])
+                new = round(steps * m["size_step"], int(m["size_decimals"]))
+                if new < m["min_size"] or new * px < max(10.0, m["min_notional"]):
+                    why = f"resized below the market minimum: {g['headline']}"
+                    log("gate_block", market=m["symbol"], size=size, reason=why)
+                    return 0.0
+                log("gate_resize", market=m["symbol"], size=size, to=new, reason=g["headline"])
+                size, order["size"], worst = new, new, new * per_unit
+            else:
+                log("gate_go", market=m["symbol"], size=size)
         log(
             "entry",
             market=m["symbol"],
@@ -582,7 +660,13 @@ if __name__ == "__main__":
     ap.add_argument(
         "--deadline-hours", type=float, default=12.0, help="with --until-closed-trades: close and exit after"
     )
+    ap.add_argument(
+        "--gate", default=None, help="Pajoru URL to check every entry first, e.g. https://pajoru.onrender.com"
+    )
+    ap.add_argument("--breach-limit", type=float, default=0.05, help="with --gate: largest breach chance accepted")
     a = ap.parse_args()
     if a.until_closed_trades is not None and a.until_closed_trades < 1:
         sys.exit("--until-closed-trades must be at least 1")
-    Bot(Api(LIVE if a.live_host else SANDBOX), a.dry_run, a.until_closed_trades, a.deadline_hours).run()
+    api = Api(LIVE if a.live_host else SANDBOX)
+    gate = PajoruGate(a.gate, api.key, a.breach_limit) if a.gate else None
+    Bot(api, a.dry_run, a.until_closed_trades, a.deadline_hours, gate).run()
