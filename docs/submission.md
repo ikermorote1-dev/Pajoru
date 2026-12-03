@@ -4,7 +4,7 @@
 
 **Repository:** https://github.com/ikermorote1-dev/Pajoru (Apache 2.0)
 
-**Demo video (1:46, no sound):** https://github.com/ikermorote1-dev/Pajoru/blob/HEAD/docs/demo/pajoru-demo.mp4
+**Demo film (1:50, no sound):** https://github.com/ikermorote1-dev/Pajoru/blob/HEAD/docs/demo/pajoru-demo.mp4
 
 ## In one paragraph
 
