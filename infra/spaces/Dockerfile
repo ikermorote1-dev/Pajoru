@@ -18,7 +18,15 @@ FROM node:22-bookworm-slim AS web
 ARG REPO
 ARG REF
 RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-RUN git clone --depth 1 --branch "$REF" "$REPO" /src
+# Render builds from the repository, so its files are in the build context: use them. COPY changes with every
+# commit, so a cached build can never serve old code. A Hugging Face Space has only this file in its context,
+# so there the code is cloned instead.
+COPY . /ctx
+RUN if [ -f /ctx/frontend/package.json ] && [ -f /ctx/backend/pyproject.toml ]; then \
+      mv /ctx /src; \
+    else \
+      rm -rf /ctx && git clone --depth 1 --branch "$REF" "$REPO" /src; \
+    fi
 WORKDIR /src/frontend
 # the API runs in the same container; Hugging Face shows the app inside an iframe on huggingface.co
 ENV NEXT_TELEMETRY_DISABLED=1 NEXUS_API_URL=http://127.0.0.1:8000 NEXUS_FRAME_ANCESTORS=https://huggingface.co
