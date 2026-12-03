@@ -12,7 +12,7 @@
 # start, which signs everyone out when the Space restarts.
 
 ARG REPO=https://github.com/ikermorote1-dev/Pajoru.git
-ARG REF=claude/nexus-omega-platform-ivxf89
+ARG REF=main
 
 FROM node:22-bookworm-slim AS web
 ARG REPO
