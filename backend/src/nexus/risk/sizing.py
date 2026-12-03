@@ -623,6 +623,51 @@ def optimal_sizing(
     )
 
 
+def advise_now(
+    params: RuleParams,
+    outcomes: Outcomes,
+    *,
+    trades_per_day: int = 3,
+    days: int = 30,
+    stop_distance_pct: float = 0.01,
+    hold_hours: float = 0.0,
+    costs_in_outcomes: bool = False,
+    now: dict[str, float] | None = None,
+) -> dict[str, Any]:
+    """The policy's advice for the next trade only: one solve, no comparison simulations.
+
+    The same risk ``optimal_sizing`` reports in ``now`` (same grid, same lookup), for callers that need an
+    answer in a fraction of the time, such as the pre-trade gate.
+    """
+    if params.profit_target_pct is None:
+        raise ValidationFailed("the rules need a profit target")
+    if params.drawdown_type != "static" or params.min_trading_days:
+        raise ValidationFailed("the policy supports static drawdown floors without minimum trading days")
+    fee = 0.0 if costs_in_outcomes else cost_r(params, stop_distance_pct, hold_hours)
+    if params.time_limit_days is not None:
+        days = min(days, params.time_limit_days)
+    out: dict[str, Any] = {"expectancy_after_costs_r": float(outcomes.expectancy - fee), "now": None}
+    if now is None:
+        return out
+    x0, s0 = float(now["equity_rel"]), float(now["day_start_rel"])
+    k0 = int(min(max(1, int(now.get("trades_left_today") or trades_per_day)), trades_per_day))
+    if not floor_ok(params, x0, s0):
+        out["now"] = {"state": "breached", "risk": None}
+    elif x0 >= params.profit_target_pct:
+        out["now"] = {"state": "passed", "risk": None}
+    else:
+        sol = solve(params, outcomes, fee_per_risk=fee, trades_per_day=trades_per_day, days=days, with_fixed=False)
+        ii, jj = alive_index(sol, np.array([x0]), np.array([s0]))
+        a = int(sol.policy[0, k0 - 1, int(ii[0]), int(jj[0])])
+        out["now"] = {
+            "state": "active",
+            "risk": float(sol.actions[a]),
+            "risk_usd": float(sol.actions[a] * params.account_size),
+            "p_pass_dp": _value_at(sol, k0, x0, s0),
+        }
+    return out
+
+
 def floor_ok(params: RuleParams, x: float, s: float) -> bool:
     if x <= -params.max_drawdown_pct:
         return False

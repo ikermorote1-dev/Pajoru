@@ -637,7 +637,18 @@ def _what_if(
     )
     cand.validate()
     m = replace(model, n_paths=1200)
-    solved = max_size(hist, positions, cand, acct, m, target=target, iterations=10)
+    p_with = simulate(hist, [*positions, cand], acct, m)["p_breach"] if order.get("size") else None
+    if order.get("lazy_max") and p_with is not None and p_with <= target:
+        # the pre-trade gate only needs the largest safe size when the order is over the limit
+        p_without = simulate(hist, positions, acct, m)["p_breach"] if positions else 0.0
+        solved: dict[str, Any] = {
+            "p_without": p_without,
+            "size": None,
+            "p_breach": None,
+            "reason": "the order is under the limit",
+        }
+    else:
+        solved = max_size(hist, positions, cand, acct, m, target=target, iterations=10)
     out: dict[str, Any] = {
         "market_id": order["market_id"],
         "feed": coin,
@@ -648,13 +659,13 @@ def _what_if(
         "target": target,
         "p_without": solved["p_without"],
         "max_size": solved["size"],
-        "max_notional": round(solved["size"] * price, 2),
+        "max_notional": None if solved["size"] is None else round(float(solved["size"]) * price, 2),
         "p_at_max_size": solved["p_breach"],
         "note": solved["reason"],
     }
     if order.get("size"):
         out["size"] = float(order["size"])
-        out["p_with_order"] = simulate(hist, [*positions, cand], acct, m)["p_breach"]
+        out["p_with_order"] = p_with
         out["loss_at_stop"] = (
             None if cand.stop is None else round(loss_at_stop(cand, m.stop_slippage_bps / 1e4, m.commission_rate), 2)
         )

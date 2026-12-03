@@ -56,10 +56,10 @@ cd frontend && E2E_PASSWORD=e2e-researcher-pass npx playwright test --trace off
 
 | Check | Result |
 |---|---|
-| Backend tests | 0.18.0: 417 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
+| Backend tests | 0.18.1: 418 passed, 17 skipped (no PostgreSQL or Redis in this run). 0.7.2: 356 passed with PostgreSQL 16 and Redis 7. CI runs them on TimescaleDB with Redis |
 | ruff, ruff format, mypy --strict | clean |
 | Frontend lint, types, unit tests, build | clean, 15 unit tests |
-| Playwright | 32 of 32 (0.18.0) |
+| Playwright | 32 of 32 (0.18.1) |
 | `pip-audit`, `npm audit` | no known vulnerabilities (CI) |
 | Free hosting limits (0.1 CPU, 512 MB, both servers confined with cgroups) | demo flow passes: Desk readings 1.4 s after the click, next-trade risk 10 s, risk policy solve 10 s, 30 s of live refresh without errors, peak memory 212 MB. The image itself was not built here (no outbound network from containers) |
 | Docker images and the production stack (Caddy HTTPS, TimescaleDB, Redis, API, worker, web) | built and started in CI, including an HTTPS login |

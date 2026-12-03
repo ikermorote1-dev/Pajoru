@@ -2,6 +2,11 @@
 
 Versions follow SemVer. The HTTP API is versioned separately under `/api/v1`; the OpenAPI contract test fails on breaking changes.
 
+## 0.18.1 (2026-12-03)
+
+- The pre-trade gate answers in about 10 s on a 0.1-CPU free instance instead of timing out: it takes the policy's advice from one solve (`sizing.advise_now`, tested to give the same risk as the full policy) and searches the largest safe size only when the order is over the limit. The web proxy waits up to 120 s.
+- The single-container image builds from the repository's own files when they are in the build context (Render), so a cached clone can no longer serve old code.
+
 ## 0.18.0 (2026-12-02)
 
 - Pre-trade gate (`POST /api/v1/risk/gate`): one verdict for an order before it is sent, GO, RESIZE or BLOCK, from six checks (stop attached, room left today, edge after costs, the policy's skip, the breach chance with the order against the trader's limit, the size against the policy), each with its numbers and the suggested size. `mode: "limits"` keeps the stop, room and breach checks. On a losing edge the policy's maximum bet is never used to size.

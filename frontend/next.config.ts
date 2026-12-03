@@ -29,6 +29,8 @@ const securityHeaders = [
 const config: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // a small hosting plan can take longer than the 30 s default to answer a simulation (the pre-trade gate)
+  experimental: { proxyTimeout: 120_000 },
   reactStrictMode: true,
   async rewrites() {
     // Same-origin API: cookies and CSRF tokens work without CORS (ADR-010).

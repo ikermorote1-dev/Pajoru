@@ -70,7 +70,7 @@ docker compose up -d --build && docker compose --profile demo run --rm seed
 open http://localhost:3000
 ```
 
-On every push CI runs lint, strict typing, the backend tests (417 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 32 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
+On every push CI runs lint, strict typing, the backend tests (418 pass locally; 17 more need PostgreSQL and Redis, which CI provides), frontend unit tests, 32 Playwright flows against the running app, and Docker builds. `TESTING.md` lists what each suite checks and what has not been tested. The calibration study can be rerun with `nexus calibrate-breach`.
 
 ## Limits, stated plainly
 

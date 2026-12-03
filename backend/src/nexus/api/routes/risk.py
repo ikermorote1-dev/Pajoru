@@ -423,6 +423,32 @@ class PolicyIn(BaseModel):
     summary="Risk policy: the risk per trade that maximises the chance of passing",
 )
 def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
+    from nexus.risk import sizing
+
+    params, outcomes, costs_in, now, account, source = _policy_inputs(body, principal, s, services)
+    res = sizing.optimal_sizing(
+        params,
+        outcomes,
+        trades_per_day=body.trades_per_day,
+        days=body.days,
+        stop_distance_pct=body.stop_distance_pct,
+        hold_hours=body.hold_hours,
+        costs_in_outcomes=costs_in,
+        now=now,
+        n_paths=body.n_paths,
+        seed=body.seed,
+        source=source,
+    )
+    out = _out(res)
+    if account is not None:
+        out["value"]["account"] = account
+    return out
+
+
+def _policy_inputs(
+    body: PolicyIn, principal: Any, s: Any, services: Any
+) -> tuple[Any, Any, bool, dict[str, float] | None, dict[str, Any] | None, str | None]:
+    """Rules, trade outcomes, today's state and the account summary the policy is solved from."""
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
@@ -530,23 +556,7 @@ def policy_route(body: PolicyIn, principal: ReadPrincipal, s: SessionDep, servic
             raise ValidationFailed("give a win rate and payoff, or R-multiples")
         outcomes = sizing.binary_outcomes(body.win_rate, body.payoff)
         costs_in = False
-    res = sizing.optimal_sizing(
-        params,
-        outcomes,
-        trades_per_day=body.trades_per_day,
-        days=body.days,
-        stop_distance_pct=body.stop_distance_pct,
-        hold_hours=body.hold_hours,
-        costs_in_outcomes=costs_in,
-        now=now,
-        n_paths=body.n_paths,
-        seed=body.seed,
-        source=source,
-    )
-    out = _out(res)
-    if account is not None:
-        out["value"]["account"] = account
-    return out
+    return params, outcomes, bool(costs_in), now, account, source
 
 
 class ReplayIn(MfpHistoryIn):
@@ -660,14 +670,19 @@ class WhatIfIn(CopilotIn):
 
 
 def _copilot(
-    body: CopilotIn, principal: Any, services: Any, order: CopilotOrderIn | None, target: float
+    body: CopilotIn,
+    principal: Any,
+    services: Any,
+    order: CopilotOrderIn | None,
+    target: float,
+    lazy_max: bool = False,
 ) -> dict[str, Any]:
     from nexus.risk import copilot
 
     return copilot.view(
         _mfp_key(body.api_key, principal, services),
         body.account_id,
-        order=order.model_dump() if order else None,
+        order=(order.model_dump() | ({"lazy_max": True} if lazy_max else {})) if order else None,
         target=target,
         feed=copilot.HyperliquidFeed(services.settings.hyperliquid_api_url),
     )
@@ -702,27 +717,34 @@ class GateIn(CopilotIn):
 def pre_trade_gate(body: GateIn, principal: ReadPrincipal, s: SessionDep, services: ServicesDep) -> dict[str, Any]:
     from nexus.risk import gate
 
-    view = _copilot(body, principal, services, body.order, body.breach_limit)
+    view = _copilot(body, principal, services, body.order, body.breach_limit, lazy_max=True)
     w = view.get("what_if")
     if not w:
         raise ValidationFailed("no one-minute price history for this market, so the order cannot be simulated")
-    pol: dict[str, Any] = (
-        {}
-        if body.mode == "limits"
-        else policy_route(
-            PolicyIn(
-                mfp=MfpHistoryIn(api_key=body.api_key, account_id=body.account_id),
-                win_rate=body.win_rate,
-                payoff=body.payoff,
-                trades_per_day=body.trades_per_day,
-                days=30,
-                n_paths=2_000,
-            ),
-            principal,
-            s,
-            services,
-        )["value"]
-    )
+    pol: dict[str, Any] = {}
+    if body.mode != "limits":
+        from nexus.risk import sizing
+
+        pin = PolicyIn(
+            mfp=MfpHistoryIn(api_key=body.api_key, account_id=body.account_id),
+            win_rate=body.win_rate,
+            payoff=body.payoff,
+            trades_per_day=body.trades_per_day,
+            days=30,
+        )
+        params, outcomes, costs_in, state, acc_in, _src = _policy_inputs(pin, principal, s, services)
+        # the advice for this trade only: one solve, without the comparison simulations of /policy
+        pol = sizing.advise_now(
+            params,
+            outcomes,
+            trades_per_day=pin.trades_per_day,
+            days=pin.days,
+            stop_distance_pct=pin.stop_distance_pct,
+            hold_hours=pin.hold_hours,
+            costs_in_outcomes=costs_in,
+            now=state,
+        )
+        pol["account"] = acc_in or {}
     now = pol.get("now") or {}
     acc = pol.get("account") or {}
     result = gate.verdict(

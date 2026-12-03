@@ -216,3 +216,19 @@ def test_blend_moves_from_the_assumption_to_the_own_trades_one_trade_at_a_time()
         blend_outcomes([0.1] * MIN_OWN_TRADES, prior)
     with pytest.raises(ValidationFailed):
         blend_outcomes([float("nan")], prior)
+
+
+def test_quick_advice_is_the_same_risk_as_the_full_policy() -> None:
+    from nexus.risk.sizing import advise_now, binary_outcomes, optimal_sizing
+
+    p = RuleParams(account_size=100_000, profit_target_pct=0.1, max_drawdown_pct=0.06, daily_loss_pct=0.03)
+    o = binary_outcomes(0.45, 1.8)
+    for now in (
+        {"equity_rel": 0.0, "day_start_rel": 0.0, "trades_left_today": 3},
+        {"equity_rel": -0.035, "day_start_rel": -0.01, "trades_left_today": 2},
+        {"equity_rel": 0.06, "day_start_rel": 0.07, "trades_left_today": 1},
+    ):
+        full = optimal_sizing(p, o, trades_per_day=3, days=10, now=now, n_paths=1_000).value["now"]
+        quick = advise_now(p, o, trades_per_day=3, days=10, now=now)["now"]
+        assert quick["risk"] == full["risk"] and quick["risk_usd"] == full["risk_usd"]
+        assert quick["p_pass_dp"] == pytest.approx(full["p_pass_dp"])
